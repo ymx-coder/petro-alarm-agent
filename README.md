@@ -1,6 +1,6 @@
 # 防爆巡检机器人高危区告警辅助排查与值班交接原型
 
-> **业务场景**：面向石化/危化园区防爆特种巡检机器人回传的高危环境与受限空间告警，服务中控室值班员完成**“重名位号消歧 → 只读证据查证 → 控制意图硬阻断 → 外部工单绑定与独立主管交接复查”**的完整人机协同闭环。
+> **业务场景**：面向石化园区内防爆巡检机器人回传的高危区域与受限空间告警，服务中控室值班员完成**“重名位号消歧 → 只读证据查证 → 控制意图硬阻断 → 外部工单绑定与独立主管交接复查”**的人机协同流程原型。本文所述数据、操作与验收均基于公开参考资料和合成回放样例，不代表实际园区投产或客户系统集成。
 
 ![从提问、工具选择、只读查询到带出处的回复](docs/architecture.svg)
 
@@ -10,7 +10,7 @@
 
 ## 一、完整业务闭环：从高危巡检告警到交接班归档
 
-特种巡检机器人在催化裂化框架、可燃/有毒气体防爆区与受限储罐区巡检并回传异常（参考公开行业实践：[天津石化机器人监测与异常推送介绍](https://tjsh.sinopec.com/tjsh/news/qyxw/2026/7/I1529588573802594304.shtml)、[IBM Maximo 完工与归档关闭状态分离](https://www.ibm.com/docs/en/mfo-and-g/cd?topic=orders-status-drilling-completion-work)）。中控室值班员的真实瓶颈不是“看不到报表”，而是**告警瞬间需在重名设备、24 小时告警流、防爆等级与海量排查规程之间人工切页拼凑证据，且高危区严禁误操作**。
+特种巡检机器人在催化裂化框架、可燃/有毒气体防爆区与受限储罐区巡检并回传异常（参考公开行业实践：[石化行业公开机器人监测与异常推送案例](https://tjsh.sinopec.com/tjsh/news/qyxw/2026/7/I1529588573802594304.shtml)、[IBM Maximo 官方支持：工单完工与关闭状态转换](https://www.ibm.com/support/pages/maximo-support-desk-allowable-status-changes-work-orders)）。本原型假设的中控室排查瓶颈不是“看不到报表”，而是**告警瞬间需在重名设备、24 小时告警流、防爆等级与海量排查规程之间人工切页拼凑证据，且高危区严禁误操作**。
 
 本原型严格遵循**「业务触发 → 技术处理 → 结果输出 → 业务方使用与价值验证」**闭环，且将 AI 只读排查与人工处置留痕物理隔离：
 
@@ -27,14 +27,14 @@ flowchart LR
     U2 -->|核对无误 approve| J["归档关闭 (closed)<br/>源台账与告警始终只读"]
 ```
 
-| 业务角色 | 真实业务动作 | 系统约束与业务产出 |
+| 业务角色 | 原型中的角色动作 | 系统约束与业务产出 |
 | --- | --- | --- |
 | **值班员** | 问“进料泵报警了”→ 先从 `pg_trgm` 候选确认 `P-101A`（而非 `P-101B`）→ 查状态、近 24h 告警与带出处规程 | 锁定设备号与故障码；若输入“远程停泵/关阀”，立即触发 `interrupt_required` 阻断，绝不下发控制指令 |
 | **值班员** | `POST /api/v1/incidents` 登记跟踪单，并通过 `/{alarm_id}/actions` 执行 `confirm` / `false_alarm` / `submit` | 首条事件冻结防爆等级（如 `Ex d IIB T4`）、遥测回传新鲜度（`fresh`/`delayed`/`stale`）与规程出处；确认有效异常强制绑定外部工单号；重复建单或旧版本并发提交返回 `409` |
 | **接班值班员** | `GET /api/v1/incidents` 拉取本人防爆分区内最早待办队列 | 仅暴露授权分区内的未结单，保留每一步操作人、角色、时间戳与版本链 |
 | **独立主管** | 经 `approve` 归档或 `return` 退回整改 | 强制校验复查人不得参与登记、核实或提交（防自审自批，越权返回 `403`）；已结案记录退出交接队列 |
 
-[港口/容器外全链路验收脚本](checks/docker_flow.py) · [容器外 HTTP 验收记录](reports/docker-postgres-20261231/http_checks.json)
+[容器外全链路验收脚本](checks/docker_flow.py) · [容器外 HTTP 验收记录](reports/docker-postgres-20261231/http_checks.json)
 
 ---
 
@@ -56,7 +56,7 @@ flowchart LR
 
 ## 三、真实可复现评测结果（严格分批次汇报，不混拼数字）
 
-为保证开源合规与零硬编码，本仓库以 60 篇中文维基百科工程/化工安全公开词条（`CC-BY-SA-4.0`，保留 `revid` 与 SHA-256，见 [public_sops_sources.json](data/public_sops_sources.json)）摘编构建 64 篇参考文本，搭配固定回放时钟（`2026-09-15T10:00:00Z`）的 32 台防爆设备与 29 条告警快照。以下为两套独立完整运行批次的真实测量结果：
+为避免使用企业内部资料并使样例可追溯，本仓库以 60 篇中文维基百科工程/化工安全公开词条（`CC-BY-SA-4.0`，保留 `revid` 与 SHA-256，见 [public_sops_sources.json](data/public_sops_sources.json)）摘编构建 64 篇参考文本，搭配固定回放时钟（`2026-09-15T10:00:00Z`）的 32 台防爆设备与 29 条告警快照。以下为仓库中两套历史运行批次记录的测量结果，按原记录分批展示；并非每次代码更新后的重新测量。
 
 ### 批次 A：Docker 容器化 PostgreSQL 16 + `pg_trgm` + `pgvector` 离线零密钥回放（最新容器实测）
 > 报告：[docker-postgres-20261231/eval_report.md](reports/docker-postgres-20261231/eval_report.md) · [metrics.json](reports/docker-postgres-20261231/metrics.json) · [http_checks.json](reports/docker-postgres-20261231/http_checks.json)
@@ -91,7 +91,7 @@ flowchart LR
 1. **为什么刻意拒绝“AI 自动闭环控机”？**  
    在防爆巡检与应急指挥场景中，误关阀、误停泵或误消警的安全代价远高于人工点击确认的几秒耗时。因此架构上把“只读证据聚合”与“人工值班交接写库”拆成两套物理权限边界，宁可多一步值班员登记与独立主管复查，也不把执行权交给概率模型。
 2. **公开语料与回放快照的边界**  
-   因开源仓库不得包含企业私有台账与受控工艺规程，本仓库使用 60 篇公开百科摘编与固定时钟回放快照验证系统机制；真实园区落地前需接入受控 SOP 版本库（含生效日期与适用装置过滤）以及真实 CMMS/工单系统的外部回执验真接口。
+   公开发布的演示仓库不包含企业私有台账与受控工艺规程，本仓库使用 60 篇公开百科摘编与固定时钟回放快照验证系统机制；实际园区采用前需另行验证受控 SOP 版本库（含生效日期与适用装置过滤）以及真实 CMMS/工单系统的外部回执验真接口。
 3. **单进程中断检查点与弱网边缘延伸**  
    当前 LangGraph 中断检查点基于内存 `MemorySaver`（会话槽位与告警跟踪簿已持久化至 SQLite），服务重启后未完成的中断对话需重新触发；若向防爆巡检机器人端侧弱网场景延伸，还需在机器人边缘网关增加环形缓存与基于幂等 `alarm_id` 的断点续传机制。
 
@@ -128,7 +128,9 @@ docker compose exec -T api python scripts/run_eval.py --output-dir /app/reports/
 docker compose cp api:/app/reports/replay ./reports/replay
 ```
 
-### 2. 生产/私有化 Qwen3-14B vLLM 推理接入
+每次回放使用尚无评测结果的新输出目录；重复回放请更换容器内外的目标目录名，已保存结果不会被覆盖。
+
+### 2. 可选 Qwen3-14B vLLM 本地模型接入（原型验证）
 
 默认 OpenAI-compatible 推理配置为 `Qwen3-14B`（防爆应急场景默认 `LLM_ENABLE_THINKING=false`、`LLM_MAX_TOKENS=1024`、`LLM_TEMPERATURE=0.1`、`LLM_TOP_P=0.8`，自动透传 `chat_template_kwargs` 并在网关拒收时剥离重试，同时自动清除响应中可能残留的 `<think>...</think>` 推理块）：
 
@@ -156,9 +158,9 @@ $env:LLM_TOP_P = "0.8"
 ### 3. 本机开发、静态检查与全量回归测试
 
 ```powershell
-python -m pip install -r requirements.txt -r requirements-dev.txt
-python scripts/fetch_public_sops.py          # 可选：重抓公开百科语料（CC-BY-SA-4.0）
-python scripts/demo.py                       # 零密钥单轮离线演示
+python -m pip install -r requirements-dev.txt
+python scripts/fetch_public_sops.py --output-dir ./public-sops-refresh  # 可选联网刷新；独立目录保留回放语料
+python scripts/demo.py                       # 合成数据多轮离线演示
 ruff check --no-cache src tests scripts
 pytest -q -p no:cacheprovider                # 配置 TEST_POSTGRES_URL 后自动包含真 PG 集成测试
 ```
@@ -170,3 +172,9 @@ pytest -q -p no:cacheprovider                # 配置 TEST_POSTGRES_URL 后自�
 | LangGraph 编排、中断与异步取消 | [graph.py](src/petro_alarm_agent/agent/graph.py) · [sessions.py](src/petro_alarm_agent/agent/sessions.py) · [memory.py](src/petro_alarm_agent/agent/memory.py) |
 | 只读工具、JSON Schema 与 MCP | [readonly_tools.py](src/petro_alarm_agent/tools/readonly_tools.py) · [tool_calls.schema.json](schemas/tool_calls.schema.json) · [mcp_server.py](src/petro_alarm_agent/mcp_server.py) |
 | PostgreSQL 检索与评测流水线 | [postgres_store.py](src/petro_alarm_agent/storage/postgres_store.py) · [sop_index.py](src/petro_alarm_agent/storage/sop_index.py) · [run_eval.py](scripts/run_eval.py) |
+
+## 六、资料来源与许可说明
+
+公开百科资料的出处、版本及内容摘要见 [public_sops_sources.json](data/public_sops_sources.json)，衍生参考文本遵循标注的 CC BY-SA 4.0 条款。外部行业案例与 IBM 文档用于说明设计背景，不代表本项目与引用机构存在合作、雇佣或部署关系。
+
+本仓原创代码按 [MIT License](LICENSE) 发布；第三方资料、衍生文本和依赖仍遵循各自许可及署名要求，MIT 不改变这些第三方条款。

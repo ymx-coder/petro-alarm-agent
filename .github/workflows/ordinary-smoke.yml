@@ -1,0 +1,38 @@
+name: Ordinary synthetic smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src:scripts
+      EMBEDDING_MODE: offline
+      LLM_MODE: mock
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Check Python syntax
+        run: python -m compileall -q src scripts
+      - name: Ordinary synthetic regressions
+        run: >-
+          python -m pytest -q -p no:cacheprovider
+          tests/test_edge_data_integrity.py
+          tests/test_edge_file_integrity.py
+          tests/test_extra_data_matrix.py
+          tests/test_pg_json_contract.py
