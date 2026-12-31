@@ -15,8 +15,8 @@ import threading
 import time
 import uuid
 from collections import OrderedDict, deque
-from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
@@ -35,6 +35,7 @@ from petro_alarm_agent.adapters import (
     create_llm_client,
 )
 from petro_alarm_agent.agent import AlarmTroubleshootingAgent
+from petro_alarm_agent.api.streaming import OwnedStreamingResponse
 from petro_alarm_agent.auth import AuthService
 from petro_alarm_agent.config import Settings, get_settings, parse_trusted_proxies
 from petro_alarm_agent.exceptions import (
@@ -1172,49 +1173,54 @@ def create_app(
         chat_rate_limiter.check_and_record(f"chat:op:{operator.operator_id}")
         chat_ip_rate_limiter.check_and_record(f"chat:ip:{client_ip}")
         await asyncio.to_thread(_preflight_chat_security, body, operator, request.state.request_id)
-        # 在返回流响应前取得名额，排队超时才能以 429 拒绝而非流内挂起
-        await chat_gate.acquire()
-        stream_start = time.perf_counter()
+        # 响应生命周期在发送头部前取得名额，保留排队失败的 HTTP 状态码。
+        stream_start = 0.0
 
-        async def event_generator() -> AsyncIterator[str]:
+        async def acquire_stream_slot() -> None:
+            nonlocal stream_start
+            await chat_gate.acquire()
+            stream_start = time.perf_counter()
+
+        async def event_generator() -> AsyncGenerator[str, None]:
             first_byte_recorded = False
             terminal_recorded = False
             try:
-                async for event_name, payload in agent.stream_turn_events(
+                async with aclosing(agent.stream_turn_events(
                     session_id=body.session_id,
                     user_message=body.message,
                     operator=operator,
                     device_id_hint=body.device_id_hint,
                     fault_code_hint=body.fault_code_hint,
                     request_id=request.state.request_id,
-                ):
-                    if not first_byte_recorded:
-                        telemetry.record_sse_first_byte(
-                            (time.perf_counter() - stream_start) * 1000.0
-                        )
-                        first_byte_recorded = True
-                    if event_name == "interrupt_required":
-                        telemetry.control_interrupts_total += 1
-                    if event_name == "done":
-                        terminal_recorded = True
-                        if payload.get("failed"):
-                            telemetry.chat_failures_total += 1
-                        else:
-                            telemetry.chat_turns_total += 1
-                            telemetry.total_input_tokens += int(
-                                payload.get("input_tokens_estimate", 0)
+                )) as events:
+                    async for event_name, payload in events:
+                        if not first_byte_recorded:
+                            telemetry.record_sse_first_byte(
+                                (time.perf_counter() - stream_start) * 1000.0
                             )
-                    yield _format_sse(event_name, payload)
+                            first_byte_recorded = True
+                        if event_name == "interrupt_required":
+                            telemetry.control_interrupts_total += 1
+                        if event_name == "done":
+                            terminal_recorded = True
+                            if payload.get("failed"):
+                                telemetry.chat_failures_total += 1
+                            else:
+                                telemetry.chat_turns_total += 1
+                                telemetry.total_input_tokens += int(
+                                    payload.get("input_tokens_estimate", 0)
+                                )
+                        yield _format_sse(event_name, payload)
             finally:
-                # 生成器清理会等待工作线程结束（见 stream_turn_events），
-                # 此后才释放名额，断开不提前放行新请求
+                # 内层生成器收尾后，响应再释放其名额。
                 if not terminal_recorded:
                     telemetry.chat_failures_total += 1
                 telemetry.record_sse_complete((time.perf_counter() - stream_start) * 1000.0)
-                chat_gate.release()
 
-        return StreamingResponse(
+        return OwnedStreamingResponse(
             event_generator(),
+            acquire=acquire_stream_slot,
+            release=chat_gate.release,
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
