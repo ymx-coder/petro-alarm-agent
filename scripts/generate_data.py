@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,7 @@ from fixtures.cases import (  # noqa: E402
     build_sop_eval_50,
     build_tool_regression_80,
 )
+from fixtures.manifest import validate_source_manifest  # noqa: E402
 from fixtures.plant import REFERENCE_NOW as REFERENCE_NOW  # noqa: E402
 from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
 from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
@@ -33,35 +35,29 @@ from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepositor
 
 
 def _write_json_no_overwrite(path: Path, data: object) -> None:
-    """O_EXCL 独占创建写入（73）：检查与写入之间不存在覆盖竞态窗口。
-
-    文件已存在时只接受内容完全相同（幂等重跑/并发同内容胜者），内容不同
-    直接报错，绝不 os.replace 覆盖人工修改或并发进程刚写好的文件。
-    """
+    """Publish complete JSON without overwriting an existing file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, ensure_ascii=False, indent=2)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    except FileExistsError:
-        existing = path.read_text(encoding="utf-8")
-        try:
-            same = json.loads(existing) == data
-        except json.JSONDecodeError:
-            same = False
-        if not same:
-            raise FileExistsError(
-                f"{path.name} 已被修改或被并发进程以不同内容创建，请指定新的 --output-dir"
-            ) from None
-        return
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-    except BaseException:
-        # 独占创建后写失败：清掉自己刚建的残缺文件，避免毒化后续重跑。
-        path.unlink(missing_ok=True)
-        raise
+        try:
+            os.link(tmp_path, path)
+        except FileExistsError:
+            try:
+                same = json.loads(path.read_text(encoding="utf-8")) == data
+            except json.JSONDecodeError:
+                same = False
+            if not same:
+                raise FileExistsError(
+                    f"{path.name} 已被修改或被并发进程以不同内容创建，请指定新的 --output-dir"
+                ) from None
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 # 兼容旧名：语义已改为不覆盖独占写，不再是 replace 式原子覆盖。
@@ -82,10 +78,10 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     if (output_dir / "public_sops_sources.json").is_file() and public_sops_path.is_file():
         from petro_alarm_agent.schemas import SOPDocument
 
-        sops = [
-            SOPDocument.model_validate(item)
-            for item in json.loads(public_sops_path.read_text(encoding="utf-8"))
-        ]
+        raw_sops = json.loads(public_sops_path.read_text(encoding="utf-8"))
+        source_manifest = json.loads((output_dir / "public_sops_sources.json").read_text(encoding="utf-8"))
+        validate_source_manifest(source_manifest, raw_sops)
+        sops = [SOPDocument.model_validate(item) for item in raw_sops]
     else:
         sops = build_sops()
     fixtures = {

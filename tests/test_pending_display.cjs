@@ -18,6 +18,7 @@ function makeUi() {
     return elements.get(id);
   };
   const sandbox = vm.createContext({
+    AbortController,
     document: { getElementById: get, createElement, createTextNode: text => ({ text }) },
     fetch: url => {
       if (url === "/readyz") return Promise.resolve({ json: async () => ({}) });
@@ -30,7 +31,7 @@ function makeUi() {
 }
 
 function response(items, total) {
-  return { ok: true, json: async () => items, headers: {
+  return { ok: true, text: async () => JSON.stringify(items), json: async () => items, headers: {
     get: name => name === "X-Total-Count" ? String(total) : null
   }};
 }
@@ -54,7 +55,7 @@ test("network failure leaves an explicit queue error", async () => {
   const pending = ui.run("loadPending(0)");
   ui.requests[0].reject(new Error("mock connection failure"));
   await pending;
-  assert.match(ui.get("queueSummary").textContent, /查询异常/);
+  assert.match(ui.get("queueSummary").textContent, /队列刷新异常/);
 });
 
 test("empty obsolete page jumps directly to the last available page", async () => {

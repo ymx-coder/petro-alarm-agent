@@ -19,9 +19,13 @@ _TOKEN_ESTIMATE_FALLBACK_USED = False
 
 
 @lru_cache(maxsize=1)
-def _encoding() -> tiktoken.Encoding:
+def _encoding() -> tiktoken.Encoding | None:
     """首次计量才加载词表，导入 API 工厂时不下载依赖。"""
-    return tiktoken.get_encoding("cl100k_base")
+    try:
+        return tiktoken.get_encoding("cl100k_base")
+    except Exception:
+        logger.warning("Tokenizer unavailable; using character-based token estimates.")
+        return None
 
 
 def is_token_estimate_fallback() -> bool:
@@ -44,7 +48,11 @@ def count_tokens(text: str) -> int:
     if not text:
         return 0
     try:
-        return len(_encoding().encode_ordinary(text))
+        encoding = _encoding()
+        if encoding is None:
+            _TOKEN_ESTIMATE_FALLBACK_USED = True
+            return _fallback_count_tokens(text)
+        return len(encoding.encode_ordinary(text))
     except Exception as exc:
         if not _TOKEN_ESTIMATE_FALLBACK_USED:
             logger.warning("tiktoken 词表加载或编码不可用（%s），自动回退字符 Token 估算。", exc)

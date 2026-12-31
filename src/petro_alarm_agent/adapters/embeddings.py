@@ -278,9 +278,9 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
                 f"向量接口形状 {arr.shape} 与预期 ({expected_count}, {self.dimension}) 不符或含非法数值。"
                 "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
             )
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        norms = np.linalg.norm(arr.astype(np.float64), axis=1, keepdims=True)
         norms = np.where(norms > 1e-8, norms, 1.0)
-        return arr / norms
+        return (arr / norms).astype(np.float32)
 
     def _post_limited(
         self, client: httpx.Client, headers: dict[str, str], payload: dict[str, Any]

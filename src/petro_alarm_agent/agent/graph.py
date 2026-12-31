@@ -718,6 +718,7 @@ class AlarmTroubleshootingAgent:
         """以 SSE 事件流形式推送排查过程、人工中断提示与最终引用，覆盖全生命周期取消与异常安全清理。"""
         completed = False
         cancelled = False
+        request_id = request_id or f"req-{uuid.uuid4().hex[:8]}"
         worker_task: asyncio.Task[ChatTurnResponse] | None = None
         worker_started = False
         worker_thread_done = asyncio.Event()
@@ -828,6 +829,7 @@ class AlarmTroubleshootingAgent:
             if turn.citations:
                 yield ("citations", {"citations": turn.citations})
 
+            completed = True
             yield (
                 "done",
                 {
@@ -839,7 +841,6 @@ class AlarmTroubleshootingAgent:
                     "model_mode": turn.model_mode,
                 },
             )
-            completed = True
         except asyncio.CancelledError:
             cancelled = True
             raise

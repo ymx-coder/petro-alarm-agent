@@ -21,6 +21,10 @@ from petro_alarm_agent.schemas import OperatorContext
 
 logger = logging.getLogger("petro_alarm_agent.agent.sessions")
 
+
+class _SessionVersionConflict(StorageError):
+    """The ordinary cached snapshot no longer matches the persisted revision."""
+
 # 恢复的槽位会进入 system 槽位头，必须与 security 中的标准格式一致，非法值一律丢弃。
 _DEVICE_SLOT_PATTERN = re.compile(r"^[A-Z]{1,6}-\d{2,4}[A-Z]?$")
 _FAULT_SLOT_PATTERN = re.compile(
@@ -113,8 +117,12 @@ class SessionStore:
     def _connect(self) -> sqlite3.Connection:
         assert self._db_path is not None
         conn = sqlite3.connect(self._db_path)
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+        except BaseException:
+            conn.close()
+            raise
         return conn
 
     def _init_db(self) -> None:
@@ -285,7 +293,7 @@ class SessionStore:
                         (serialized, now_ts, key_text, entry.version),
                     )
                     if cur.rowcount == 0:
-                        raise StorageError("会话状态已被其他实例更新，请重试。")
+                        raise _SessionVersionConflict("会话状态已被其他实例更新，请重试。")
                     new_version = entry.version + 1
                 else:
                     # 新会话不得用 ON CONFLICT 无条件覆盖：库里已有同 key 记录说明
@@ -300,7 +308,7 @@ class SessionStore:
                             (key_text, key[-1], serialized, now_ts),
                         )
                     except sqlite3.IntegrityError as exc:
-                        raise StorageError(
+                        raise _SessionVersionConflict(
                             "会话状态已被其他实例更新，请重试。"
                         ) from exc
                     new_version = 1
@@ -309,6 +317,42 @@ class SessionStore:
         except sqlite3.Error as exc:
             raise StorageError("会话状态持久化失败，已回滚内存快照。") from exc
         entry.version = new_version
+        entry.persisted = True
+
+    def _refresh_ordinary_snapshot(
+        self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry
+    ) -> None:
+        """Refresh only an ordinary snapshot with the same persisted session key."""
+        if self._db_path is None:
+            return
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT payload_json, version, updated_at FROM session_snapshots "
+                "WHERE session_key = ? AND updated_at >= ?",
+                (_key_str(key), time.time() - self._ttl),
+            ).fetchone()
+        if row is None:
+            return
+        data = json.loads(row[0])
+        if not isinstance(data, dict) or data.get("interrupted_before_restart") or data.get("pending_interrupt_thread_id"):
+            return
+        raw_summary = data.get("rolling_summary", "")
+        raw_entries = data.get("summary_entries", [])
+        raw_recent = data.get("recent_messages", [])
+        raw_turn_count = data.get("turn_count", 0)
+        snapshot = SessionSlotSnapshot(
+            active_device_id=_validated_slot(data.get("active_device_id"), _DEVICE_SLOT_PATTERN),
+            active_fault_code=_validated_slot(data.get("active_fault_code"), _FAULT_SLOT_PATTERN),
+            rolling_summary=raw_summary if isinstance(raw_summary, str) else "",
+            summary_entries=[dict(e) for e in raw_entries if isinstance(e, dict)]
+            if isinstance(raw_entries, list) else [],
+            recent_messages=filter_recent_messages(raw_recent) if isinstance(raw_recent, list) else [],
+            turn_count=max(0, raw_turn_count)
+            if isinstance(raw_turn_count, int) and not isinstance(raw_turn_count, bool) else 0,
+        )
+        version = max(1, int(row[1]))
+        last_used = time.monotonic() - max(0.0, time.time() - float(row[2]))
+        entry.snapshot, entry.version, entry.last_used = snapshot, version, last_used
         entry.persisted = True
 
     def _delete_persisted(
@@ -370,7 +414,7 @@ class SessionStore:
                     entry.last_used = time.monotonic()
                     self._persist_entry(key, entry)
                     succeeded = True
-                except Exception:
+                except Exception as exc:
                     # 业务失败或 SQLite 持久化异常时原子回滚内存快照与乐观锁状态，
                     # 防止污染状态或拿着未落库的 version/persisted 继续运行。
                     failed_snapshot = entry.snapshot
@@ -392,6 +436,20 @@ class SessionStore:
                             failed_snapshot.pending_interrupt_operator_id
                         )
                         entry.snapshot.interrupted_before_restart = False
+                    # Keep interruption/checkpoint semantics unchanged. Refresh
+                    # only ordinary snapshots after a version conflict, so the
+                    # next explicit caller retry sees the committed revision.
+                    if (
+                        isinstance(exc, _SessionVersionConflict)
+                        and not backup_snapshot.pending_interrupt_thread_id
+                        and not backup_snapshot.interrupted_before_restart
+                        and not failed_snapshot.pending_interrupt_thread_id
+                        and not failed_snapshot.interrupted_before_restart
+                    ):
+                        try:
+                            self._refresh_ordinary_snapshot(key, entry)
+                        except Exception:
+                            logger.warning("Could not reload ordinary session revision.")
                     raise
         finally:
             with self._registry_lock:

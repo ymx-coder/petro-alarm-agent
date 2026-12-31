@@ -269,11 +269,11 @@ def test_eval_detects_snapshot_drift_between_full_and_compact():
     }
     unchanged = {"device_id": "D-100", "name": "fixture", "zone": "ZONE_A", "status": "NORMAL",
                  "latest_metrics": {"temperature": 10}, "last_reported_at": "2026-01-01T00:00:00Z"}
-    tools = SimpleNamespace(get_device_status=lambda **kwargs: unchanged.copy())
+    tools = SimpleNamespace(get_device_status=lambda **kwargs: unchanged.copy(), get_recent_alarms=lambda **kwargs: [])
     assert _full_tool_payload(
         tools=tools, operator=_operator(), tool_name="get_device_status",
         device_id="D-100", compact_payload=compact,
-    ) == {"status": unchanged}
+    ) == {"status": unchanged, "alarms": []}
     unchanged["latest_metrics"] = {"temperature": 11}
     with pytest.raises(ValueError, match="精简状态已变化"):
         _full_tool_payload(
@@ -392,7 +392,7 @@ def test_eval_detects_alarm_snapshot_drift_and_preserves_timestamps():
         "severity": "LOW", "title": "normal sample", "triggered_at": "2026-01-01T00:00:00+00:00",
     }
     full = [dict(row, triggered_at="2026-01-01T00:00:00Z", description="synthetic")]
-    tools = SimpleNamespace(get_recent_alarms=lambda **kwargs: full)
+    tools = SimpleNamespace(get_recent_alarms=lambda **kwargs: full, get_device_status=lambda **kwargs: {"device_id": "D-100"})
     compact = {"hours": 24, "alarms": [row], "total_alarm_count": 1}
     assert _full_tool_payload(
         tools=tools, operator=_operator(), tool_name="get_recent_alarms",

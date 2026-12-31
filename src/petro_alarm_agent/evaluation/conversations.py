@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from statistics import fmean
 from typing import Any
 
@@ -35,25 +36,52 @@ def _full_tool_payload(
     if not compact_payload:
         return None
     if tool_name == "get_device_status" and device_id:
-        return {
-            "status": tools.get_device_status(
-                device_id=device_id, operator=operator, compact=False
-            ),
-            "alarms": tools.get_recent_alarms(
-                device_id=device_id, operator=operator, hours=24, compact=False
-            ),
-        }
+        status = tools.get_device_status(device_id=device_id, operator=operator, compact=False)
+        compact_status = compact_payload.get("status", {})
+        if any(
+            key in compact_status and status.get(key) != compact_status[key]
+            for key in ("device_id", "name", "zone", "status")
+        ) or (
+            "key_metrics" in compact_status
+            and status.get("latest_metrics") != compact_status["key_metrics"]
+        ) or (
+            "last_reported_at" in compact_status
+            and datetime.fromisoformat(status["last_reported_at"])
+            != datetime.fromisoformat(compact_status["last_reported_at"])
+        ):
+            raise ValueError("精简状态已变化: full and compact device snapshots differ.")
+        alarms = tools.get_recent_alarms(
+            device_id=device_id, operator=operator, hours=24, compact=False
+        )
+        if "alarm_count_24h" in compact_status and len(alarms) != compact_status["alarm_count_24h"]:
+            raise ValueError("精简告警数量已变化: full and compact alarm counts differ.")
+        return {"status": status, "alarms": alarms}
     if tool_name == "get_recent_alarms" and device_id:
         hours = int(compact_payload.get("hours", 24))
+        alarms = tools.get_recent_alarms(
+            device_id=device_id, operator=operator, hours=hours, compact=False
+        )
+        compact_alarms = compact_payload.get("alarms", [])
+        if (
+            len(alarms) != compact_payload.get("total_alarm_count", len(compact_alarms))
+            or len(alarms) < len(compact_alarms)
+            or any(
+                any(full.get(field) != compact.get(field) for field in (
+                    "alarm_id", "device_id", "fault_code", "severity", "title"
+                ))
+                or datetime.fromisoformat(full["triggered_at"])
+                != datetime.fromisoformat(compact["triggered_at"])
+                for full, compact in zip(alarms, compact_alarms, strict=False)
+            )
+        ):
+            raise ValueError("精简告警已变化: full and compact alarm snapshots differ.")
         return {
             "device": tools.get_device_status(
                 device_id=device_id, operator=operator, compact=False
             ),
             "device_id": device_id,
             "hours": hours,
-            "alarms": tools.get_recent_alarms(
-                device_id=device_id, operator=operator, hours=hours, compact=False
-            ),
+            "alarms": alarms,
         }
     if tool_name == "resolve_device":
         devices = []

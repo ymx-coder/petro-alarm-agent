@@ -48,10 +48,15 @@ class OfflineSQLiteRepository(PetroRepository):
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+        except BaseException:
+            # A failed or interrupted setup must close the connection.
+            conn.close()
+            raise
         return conn
 
     @staticmethod
@@ -243,6 +248,9 @@ class OfflineSQLiteRepository(PetroRepository):
     ) -> None:
         if not self.is_empty():
             return
+        device_ids = {device.device_id.strip().upper() for device in devices}
+        if any(alarm.device_id.strip().upper() not in device_ids for alarm in alarms):
+            raise StorageError("告警样例包含未在设备台账中登记的设备。")
         # 两种后端采用同一语料次序，避免随机 SVD 在行置换后出现不同的近邻排序。
         sops = sorted(sops, key=lambda doc: doc.doc_id)
         sop_vectors = self._index.embed_documents(sops)

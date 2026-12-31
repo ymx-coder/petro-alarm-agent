@@ -88,6 +88,8 @@ def eval_sop_retrieval_50(
     top_k: int = 5,
 ) -> dict[str, Any]:
     """每条问询只记一次命中，单独统计前 k 条内首个相关规程的倒数排名。"""
+    if not queries_data:
+        raise ValueError("规程检索评测至少需要一条问询样例。")
     ranks = []
     vec_hits = 0
     hybrid_hits = 0
