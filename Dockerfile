@@ -26,6 +26,8 @@ COPY prompts ./prompts
 COPY schemas ./schemas
 COPY scripts ./scripts
 COPY sql ./sql
+# 新卷只带仓库的公开参考文本与出处。样例台账由 seed 生成，旧卷保持不变。
+COPY data/sops.json data/public_sops_sources.json ./data/
 
 RUN mkdir -p /app/data /app/reports /app/tokenizer-cache && chown -R appuser:appgroup /app/data /app/reports /app/tokenizer-cache
 

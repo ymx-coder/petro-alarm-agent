@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 from petro_alarm_agent.exceptions import AuthorizationError, DeviceNotFoundError, ValidationError
 from petro_alarm_agent.logging_utils import audit_log
@@ -46,6 +46,23 @@ class ReadonlyToolService:
         self._repo = repository
         self._audit = audit_store
         self._reference_time = reference_time
+
+    @property
+    def reference_time(self) -> datetime | None:
+        """当前回放或实时参考时钟。"""
+        return self._reference_time
+
+    def assess_telemetry_freshness(
+        self, last_reported_at: datetime
+    ) -> tuple[int, Literal["fresh", "delayed", "stale"]]:
+        """评估高危区设备/机器人遥测回传新鲜度，避免依据陈旧数据误判现场。"""
+        now = self._reference_time or datetime.now(UTC)
+        age_sec = max(0, int((now - last_reported_at).total_seconds()))
+        if age_sec <= 300:
+            return age_sec, "fresh"
+        if age_sec <= 1800:
+            return age_sec, "delayed"
+        return age_sec, "stale"
 
     def _audit_event(
         self,

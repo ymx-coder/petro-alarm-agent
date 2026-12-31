@@ -155,7 +155,7 @@ class OfflineSchemaRouterLLM(LLMClient):
                 action="block_control_intent",
                 arguments={"category": control.category, "matched_text": control.matched_text},
                 rationale="前置只读边界守卫识别到设备控制或写入意图。",
-                model_mode=self.mode,
+                model_mode="control_guard",
             )
 
         names, docs = self._build_tool_docs(prompt_bundle)
@@ -305,10 +305,22 @@ class OfflineSchemaRouterLLM(LLMClient):
             status = tool_payload.get("status", {})
             metrics = status.get("key_metrics", {})
             metrics_str = "，".join(f"{k}={v}" for k, v in metrics.items())
+            # 缺失汇总和实际查得零条要分开，避免把未知状态说成无告警。
+            alarm_count = status.get("alarm_count_24h")
+            summary = ""
+            if alarm_count == 0:
+                summary = "近24小时未查到告警。"
+            elif alarm_count is not None:
+                summary = f"近24小时共{alarm_count}条告警"
+                if status.get("critical_alarm_count_24h") is not None:
+                    summary += f"，其中严重告警{status['critical_alarm_count_24h']}条"
+                if status.get("latest_fault_code"):
+                    summary += f"，最新故障码为{status['latest_fault_code']}"
+                summary += "。"
             return (
                 f"设备 {status.get('device_id')}（{status.get('name')}，分区 {status.get('zone')}）"
                 f"当前运行状态为 **{status.get('status')}**，最新上报时间 {status.get('last_reported_at')}。"
-                f"核心运行指标：{metrics_str}。"
+                f"{summary}核心运行指标：{metrics_str}。"
             )
 
         if tool_name == "get_recent_alarms":
@@ -418,7 +430,7 @@ class OpenAICompatibleLLMClient(LLMClient):
                 action="block_control_intent",
                 arguments={"category": control.category, "matched_text": control.matched_text},
                 rationale="前置只读守卫识别到设备控制意图，阻断工具调用。",
-                model_mode=self.mode,
+                model_mode="control_guard",
             )
 
         state_note = (
@@ -457,7 +469,7 @@ class OpenAICompatibleLLMClient(LLMClient):
             )
         except Exception as exc:
             logger.warning("外部 LLM 调用失败，自动降级为离线 Schema 路由器: %s", exc)
-            self.mode = "offline_schema_router_fallback"
+            # 同一客户端可能同时处理多条回放，单次失败不能改变其他请求的来源。
             decision = self._fallback.decide_tool(
                 prompt_bundle=prompt_bundle,
                 user_message=user_message,
@@ -466,7 +478,7 @@ class OpenAICompatibleLLMClient(LLMClient):
                 rolling_summary=rolling_summary,
                 recent_messages=recent_messages,
             )
-            decision.model_mode = self.mode
+            decision.model_mode = "offline_schema_router_fallback"
             return decision
 
     def synthesize_answer(
@@ -511,7 +523,6 @@ class OpenAICompatibleLLMClient(LLMClient):
                 return answer
         except Exception as exc:
             logger.warning("外部 LLM 回答生成失败，降级使用本地模板总结: %s", exc)
-            self.mode = "offline_schema_router_fallback"
         return self._fallback.synthesize_answer(
             prompt_bundle=prompt_bundle,
             user_message=user_message,

@@ -289,6 +289,11 @@ class PostgresRepository(PetroRepository):
             json.loads(rows[0]["embedding"]) if rows else [],
         )
 
+    def matches_sop_manifest(self, expected: list[SOPDocument]) -> bool:
+        """回放时核对实际入库的文本、故障码和出处，避免旧卷被误标成新语料。"""
+        actual, _ = self._load_sops()
+        return actual == sorted(expected, key=lambda doc: doc.doc_id)
+
     def search_sops(
         self,
         query: str,

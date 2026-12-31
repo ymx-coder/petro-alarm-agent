@@ -67,11 +67,19 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
         )
     ]
     files.extend(sorted(cfg.prompts_dir.glob("*.json")))
+    if (data / "public_sops_sources.json").is_file():
+        files.append(data / "public_sops_sources.json")
     manifest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
     with TemporaryDirectory(prefix="alarm-eval-") as scratch:
         # SQLite 在临时目录用同一份样例重建；PostgreSQL 只读取单独初始化过的演示库。
-        cfg = cfg.model_copy(update={"offline_db_path": Path(scratch) / "replay.sqlite3"})
+        # 在线会话与评测必须隔离。相同 session_id 重跑也应从空上下文开始。
+        cfg = cfg.model_copy(
+            update={
+                "offline_db_path": Path(scratch) / "replay.sqlite3",
+                "session_db_path": None,
+            }
+        )
         embedding = create_embedding_client(cfg)
         repo = create_repository(cfg, embedding)
         if isinstance(repo, OfflineSQLiteRepository):
@@ -83,6 +91,13 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
             )
         elif repo.is_empty():
             raise ValueError("请先向独立的 PostgreSQL 演示库导入样例")
+        elif not repo.matches_sop_manifest(
+            [
+                SOPDocument.model_validate(row)
+                for row in json.loads((data / "sops.json").read_text(encoding="utf-8"))
+            ]
+        ):
+            raise ValueError("PostgreSQL 规程与评测清单不一致，请使用独立的 Compose 项目初始化。")
         llm = create_llm_client(cfg)
         audit = AuditStore(Path(scratch) / "audit.sqlite3")
         tools = ReadonlyToolService(repo, audit_store=audit, reference_time=REFERENCE_NOW)

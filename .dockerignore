@@ -9,5 +9,7 @@ data/.dev_jwt_secret
 tests
 reports
 .env.*
-data/
+data/*
+!data/sops.json
+!data/public_sops_sources.json
 *.onnx

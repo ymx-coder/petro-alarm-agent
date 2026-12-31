@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>石化园区防爆巡检告警辅助排查台 · 只读 SSE 控制台</title>
+  <title>特种防爆巡检告警辅助排查与交接台 · 只读 SSE 控制台</title>
   <style>
     :root {
-      --bg: #07101c; --panel: #0e1a2c; --border: #233b59;
+      --bg: #07101c; --panel: #0e1a2c; --panel-2: #0a1526; --border: #233b59;
       --text: #e2e8f0; --muted: #8fa6c2; --cyan: #38bdf8;
       --green: #34d399; --amber: #f59e0b; --danger: #f87171;
     }
@@ -14,60 +14,81 @@
     body {
       margin: 0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
       background: linear-gradient(135deg, #07101c 0%, #0f1e33 100%);
-      color: var(--text); min-height: 100vh; padding: 24px;
+      color: var(--text); min-height: 100vh; padding: 22px;
     }
-    .wrap { max-width: 980px; margin: 0 auto; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
     header {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
       border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px;
     }
     .badge {
       background: rgba(52,211,153,.14); border: 1px solid #1d6b56; color: #5eead4;
       padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
     }
+    .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 12px; padding: 16px; margin-bottom: 16px;
     }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .card h3 { margin: 0 0 10px 0; font-size: 16px; color: #f8fafc; }
+    .sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     input, select, button {
       background: #091323; color: var(--text); border: 1px solid #2a466b;
-      border-radius: 8px; padding: 9px 12px; font-size: 14px;
+      border-radius: 8px; padding: 8px 11px; font-size: 13px;
     }
-    input[type="text"], input[type="password"] { flex: 1; min-width: 180px; }
+    input[type="text"], input[type="password"] { flex: 1; min-width: 140px; }
     button {
       background: #0ea5e9; color: #041320; font-weight: 700; cursor: pointer; border: none;
     }
+    button.secondary { background: #1e334f; color: var(--text); border: 1px solid #35567d; }
     button.warn { background: var(--amber); color: #1f1303; }
+    button.ok { background: var(--green); color: #042016; }
+    button.danger { background: var(--danger); color: #2b0707; }
     .log {
       background: #08111f; border: 1px solid #1c314d; border-radius: 10px;
-      padding: 14px; min-height: 220px; max-height: 440px; overflow-y: auto;
-      white-space: pre-wrap; line-height: 1.6; font-size: 14px;
+      padding: 12px; min-height: 220px; max-height: 380px; overflow-y: auto;
+      white-space: pre-wrap; line-height: 1.55; font-size: 13px;
     }
     .interrupt-box {
       display: none; background: rgba(245,158,11,.12); border: 1px solid #b45309;
-      border-radius: 10px; padding: 14px; margin-top: 12px; color: #fde68a;
+      border-radius: 10px; padding: 12px; margin-top: 10px; color: #fde68a;
     }
     .meta { font-size: 12px; color: var(--muted); font-family: Consolas, monospace; }
+    .queue-item {
+      background: var(--panel-2); border: 1px solid #1f3554; border-radius: 8px;
+      padding: 9px 11px; margin-bottom: 8px; cursor: pointer; display: flex;
+      justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .queue-item:hover { border-color: var(--cyan); }
+    .pill {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: #172a45; color: #7dd3fc; border: 1px solid #2b4e78;
+    }
+    .pill.fresh { color: #6ee7b7; border-color: #1c6b53; }
+    .pill.delayed { color: #fcd34d; border-color: #92600e; }
+    .pill.stale { color: #fca5a5; border-color: #991b1b; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div>
-        <h2 style="margin:0">石化园区告警排查助手 · 只读 SSE 控制台</h2>
+        <h2 style="margin:0">防爆巡检机器人告警排查与值班交接台 · 只读 SSE 控制台</h2>
         <div class="meta" id="sysMeta">正在读取 /readyz ...</div>
       </div>
-      <span class="badge">● 只读访问 / HS256 JWT / SSE</span>
+      <span class="badge">● 只读排查 / 控制硬阻断 / 独立主管交接闭环</span>
     </header>
 
     <div class="card">
       <div class="row">
         <select id="operatorId">
-          <option value="op_zone_a">op_zone_a (ZONE_A)</option>
-          <option value="op_zone_b">op_zone_b (ZONE_B)</option>
-          <option value="op_zone_c">op_zone_c (ZONE_C)</option>
-          <option value="admin_chief">admin_chief (ALL)</option>
+          <option value="op_zone_a">op_zone_a (A区值班员)</option>
+          <option value="sup_ab">sup_ab (A/B区独立复查主管)</option>
+          <option value="op_zone_b">op_zone_b (B区值班员)</option>
+          <option value="op_zone_c">op_zone_c (C区值班员)</option>
+          <option value="admin_chief">admin_chief (全厂管理员)</option>
         </select>
         <input id="passcode" type="password" placeholder="开发口令 DEMO_OPERATOR_PASSCODE" />
         <button onclick="login()">签发 JWT</button>
@@ -75,43 +96,76 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="row" style="margin-bottom:10px">
-        <input id="sessionId" type="text" value="web-duty-01" style="max-width:190px" />
-        <input id="message" type="text" placeholder="输入排查问询，例如：进料泵又报警了 / 帮我远程停泵 P-101A" />
-        <button onclick="sendStream()">SSE 提问</button>
+    <div class="grid">
+      <div class="card">
+        <h3>1. 只读告警排查与控制硬中断（SSE）</h3>
+        <div class="sub">源台账与告警仅只读查询；检测到停泵/关阀/重启意图立即触发 LangGraph 中断并交由现场人工接管。</div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="sessionId" type="text" value="web-duty-01" style="max-width:140px" />
+          <input id="message" type="text" placeholder="例如：进料泵又报警了 / 确认 P-101A / 远程停泵 P-101A" />
+          <button onclick="sendStream()">SSE 提问</button>
+        </div>
+        <div class="log" id="streamLog">等待提问…</div>
+        <div class="interrupt-box" id="interruptBox">
+          <strong id="interruptReason">检测到设备控制意图，已触发人工接管中断</strong>
+          <p id="interruptGuidance" style="margin:8px 0"></p>
+          <div class="row">
+            <input id="ticketNo" type="text" placeholder="输入现场人工接管工单号，例如 WO-2026-01" />
+            <button class="warn" onclick="resumeInterrupt()">登记人工接管回执</button>
+          </div>
+        </div>
       </div>
-      <div class="log" id="streamLog">等待提问…</div>
-      <div class="interrupt-box" id="interruptBox">
-        <strong id="interruptReason">检测到设备控制意图，已触发人工接管中断</strong>
-        <p id="interruptGuidance" style="margin:8px 0"></p>
+
+      <div class="card">
+        <h3>2. 值班交接与处置跟踪簿（独立于模型工具）</h3>
+        <div class="sub">登记源告警冻结防爆等级与回传时效 → 绑定外部工单或误报结案 → 接班流转 → 独立主管 approve/return 验收。</div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="incDevice" type="text" value="P-101A" placeholder="设备位号" style="max-width:110px" />
+          <input id="incAlarm" type="text" value="ALM-001" placeholder="告警号" style="max-width:120px" />
+          <button onclick="openIncident()">登记跟踪单</button>
+          <button class="secondary" onclick="loadPending()">刷新交接队列</button>
+        </div>
+        <div id="queueList" class="sub">点击“刷新交接队列”查看授权分区内未结单。</div>
+        <div class="log" id="incDetail" style="min-height:130px;max-height:210px;margin-bottom:10px">未选中跟踪记录…</div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="actNote" type="text" placeholder="现场核实依据、复测记录或主管复查意见" />
+          <input id="actTicket" type="text" placeholder="外部工单号（仅 confirm 必填）" style="max-width:190px" />
+        </div>
         <div class="row">
-          <input id="ticketNo" type="text" placeholder="输入现场人工接管工单号，例如 WO-2026-01" />
-          <button class="warn" onclick="resumeInterrupt()">登记人工接管回执</button>
+          <button class="warn" onclick="actIncident('confirm')">确认异常(绑外单)</button>
+          <button class="secondary" onclick="actIncident('false_alarm')">误报结案</button>
+          <button onclick="actIncident('submit')">提交主管复查</button>
+          <button class="ok" onclick="actIncident('approve')">主管批准归档</button>
+          <button class="danger" onclick="actIncident('return')">主管退回整改</button>
         </div>
       </div>
     </div>
   </div>
 <script>
 let jwtToken = "";
+let currentIncident = null;
+
 fetch("/readyz").then(r => r.json()).then(d => {
   document.getElementById("sysMeta").textContent =
-    `storage=${d.storage_backend} | llm=${d.llm_mode} | embedding=${d.embedding_mode} | auth=${d.auth_scheme}`;
+    `storage=${d.storage_backend} | llm=${d.llm_mode} | embedding=${d.embedding_mode} | clock=${d.replay_reference_time || "live"} | auth=${d.auth_scheme}`;
 });
 
+function authHeaders(extra = {}) {
+  return {"Authorization": "Bearer " + jwtToken, ...extra};
+}
+
 async function login() {
+  const opId = document.getElementById("operatorId").value;
   const res = await fetch("/api/v1/auth/token", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      operator_id: document.getElementById("operatorId").value,
-      passcode: document.getElementById("passcode").value
-    })
+    body: JSON.stringify({operator_id: opId, passcode: document.getElementById("passcode").value})
   });
   const data = await res.json();
   if (!res.ok) { document.getElementById("authStatus").textContent = data.message || "认证失败"; return; }
   jwtToken = data.access_token;
-  document.getElementById("authStatus").textContent = "已认证 (Bearer JWT)";
+  document.getElementById("authStatus").textContent = `已认证：${opId} (Bearer JWT)`;
+  loadPending();
 }
 
 async function sendStream() {
@@ -121,7 +175,7 @@ async function sendStream() {
   log.textContent = "";
   const res = await fetch("/api/v1/chat/stream", {
     method: "POST",
-    headers: {"Content-Type": "application/json", "Authorization": "Bearer " + jwtToken},
+    headers: authHeaders({"Content-Type": "application/json"}),
     body: JSON.stringify({
       session_id: document.getElementById("sessionId").value,
       message: document.getElementById("message").value
@@ -130,7 +184,7 @@ async function sendStream() {
   if (!res.ok) { log.textContent = await res.text(); return; }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = "", curEvent = "message";
+  let buf = "";
   while (true) {
     const {value, done} = await reader.read();
     if (done) break;
@@ -146,7 +200,7 @@ async function sendStream() {
       if (!dataLine) continue;
       const obj = JSON.parse(dataLine);
       if (ev === "answer_chunk") log.textContent += obj.text;
-      else if (ev === "tool_result") log.textContent += `[工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} 故障码=${obj.active_fault_code || "-"}\n`;
+      else if (ev === "tool_result") log.textContent += `[只读工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} 故障码=${obj.active_fault_code || "-"}\n`;
       else if (ev === "citations") log.textContent += "\n引用出处:\n" + obj.citations.join("\n") + "\n";
       else if (ev === "interrupt_required") {
         box.style.display = "block";
@@ -161,7 +215,7 @@ async function sendStream() {
 async function resumeInterrupt() {
   const res = await fetch("/api/v1/chat/resume", {
     method: "POST",
-    headers: {"Content-Type": "application/json", "Authorization": "Bearer " + jwtToken},
+    headers: authHeaders({"Content-Type": "application/json"}),
     body: JSON.stringify({
       session_id: document.getElementById("sessionId").value,
       ticket_no: document.getElementById("ticketNo").value
@@ -170,6 +224,76 @@ async function resumeInterrupt() {
   const data = await res.json();
   document.getElementById("streamLog").textContent += "\n[人工接管回执] " + (data.answer || data.message);
   if (res.ok) document.getElementById("interruptBox").style.display = "none";
+}
+
+function renderIncident(rec) {
+  currentIncident = rec;
+  const box = document.getElementById("incDetail");
+  const lines = [
+    `告警号: ${rec.alarm_id} | 位号: ${rec.device_id} | 防爆等级: ${rec.explosion_proof_grade || "-"}`,
+    `位置: ${rec.location || "-"} | 回传新鲜度: ${rec.data_freshness || "-"} (${rec.telemetry_age_sec ?? "-"}s)`,
+    `当前状态: ${rec.status} (v${rec.version}) | 外部工单: ${rec.ticket_no || "未绑定"}`,
+    `规程出处: ${rec.citation || "无"}`,
+    "--- 流转历史 ---",
+    ...(rec.history || []).map(h => `v${h.version} [${h.status}] ${h.operator_id}(${h.role}) -> ${h.action}: ${h.note}${h.ticket_no ? " | 工单:" + h.ticket_no : ""}`)
+  ];
+  box.textContent = lines.join("\n");
+}
+
+async function openIncident() {
+  const res = await fetch("/api/v1/incidents", {
+    method: "POST",
+    headers: authHeaders({"Content-Type": "application/json"}),
+    body: JSON.stringify({
+      device_id: document.getElementById("incDevice").value.trim(),
+      alarm_id: document.getElementById("incAlarm").value.trim()
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`; return; }
+  renderIncident(data);
+  loadPending();
+}
+
+async function loadPending() {
+  if (!jwtToken) return;
+  const res = await fetch("/api/v1/incidents", {headers: authHeaders()});
+  const list = document.getElementById("queueList");
+  const data = await res.json();
+  if (!res.ok) { list.textContent = `[HTTP ${res.status}] ${data.message || "查询失败"}`; return; }
+  if (!data.length) { list.textContent = "授权分区内暂无未结交接班记录。"; return; }
+  list.innerHTML = data.map(item =>
+    `<div class="queue-item" onclick="loadIncident('${item.alarm_id}')">
+       <span><strong>${item.alarm_id}</strong> · ${item.device_id} (${item.fault_code})</span>
+       <span class="pill">${item.status} · v${item.version}</span>
+     </div>`
+  ).join("");
+}
+
+async function loadIncident(alarmId) {
+  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(alarmId)}`, {headers: authHeaders()});
+  const data = await res.json();
+  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || "读取失败"}`; return; }
+  renderIncident(data);
+}
+
+async function actIncident(action) {
+  if (!currentIncident) { document.getElementById("incDetail").textContent = "请先登记或点选一条告警跟踪记录。"; return; }
+  const payload = {
+    version: currentIncident.version,
+    action,
+    note: document.getElementById("actNote").value.trim() || `${action} 演示记录`
+  };
+  if (action === "confirm") payload.ticket_no = document.getElementById("actTicket").value.trim();
+  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(currentIncident.alarm_id)}/actions`, {
+    method: "POST",
+    headers: authHeaders({"Content-Type": "application/json"}),
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`; return; }
+  renderIncident(data);
+  loadPending();
 }
 </script>
 </body>

@@ -1,109 +1,140 @@
-# 石化园区防爆巡检机器人告警辅助排查 Agent
+# 防爆巡检机器人高危区告警辅助排查与值班交接原型
 
-> **值班员**　“进料泵又报警了，刚才那个故障按哪条规程查？”
-
-A 区同时有两台进料泵。助手先通过 `pg_trgm` 列出候选，等值班员确认位号后，再经只读工具查询该设备最新上报状态、近 24 小时告警聚合摘要与告警明细。下一轮只问“这个故障”，LangGraph 会话状态自动沿用已核对的设备号和故障码，通过**故障码精确匹配 + `pgvector` 语义混合检索**给出带公开技术出处的排查依据。
+> **业务场景**：面向石化/危化园区防爆特种巡检机器人回传的高危环境与受限空间告警，服务中控室值班员完成**“重名位号消歧 → 只读证据查证 → 控制意图硬阻断 → 外部工单绑定与独立主管交接复查”**的完整人机协同闭环。
 
 ![从提问、工具选择、只读查询到带出处的回复](docs/architecture.svg)
 
-[运行示例](scripts/demo.py) · [对话工作流](src/petro_alarm_agent/agent/graph.py) · [PostgreSQL 检索](src/petro_alarm_agent/storage/postgres_store.py) · [MCP 只读服务](src/petro_alarm_agent/mcp_server.py) · [真实 PG+BGE+LLM 评测](reports/postgres-bge-llm-eval/eval_report.md) · [离线对照评测](reports/offline-sqlite-eval/eval_report.md)
+[值班交接跟踪簿](src/petro_alarm_agent/incidents.py) · [Web 控制台](src/petro_alarm_agent/api/static/index.html) · [LangGraph 工作流](src/petro_alarm_agent/agent/graph.py) · [PostgreSQL 检索](src/petro_alarm_agent/storage/postgres_store.py) · [MCP 只读服务](src/petro_alarm_agent/mcp_server.py) · [Docker 实测报告](reports/docker-postgres-20261231/eval_report.md) · [PG+BGE+LLM 评测](reports/postgres-bge-llm-eval/eval_report.md)
 
-## 实测指标总览
+---
 
-仓库同时提供**真实 PostgreSQL (`pgvector/pgvector:pg16`) + 真实中文语义向量 (`BAAI/bge-small-zh-v1.5`, 512 维) + 真实大模型 (`deepseek-chat`)** 实测报告，以及**零密钥离线 SQLite** 对照报告。64 篇石化设备与安全规程正文由 [fetch_public_sops.py](scripts/fetch_public_sops.py) 从中文维基百科（CC-BY-SA 4.0）抓取切分并记录来源 URL 与修订号（[public_sops_sources.json](data/public_sops_sources.json)）；规程向量正文**不拼入故障码和问询口语关键词**，杜绝检索泄漏。
+## 一、完整业务闭环：从高危巡检告警到交接班归档
 
-| 评测项 | 真实 PG + BGE-512 + DeepSeek LLM | 零密钥离线 SQLite 对照 | 统计口径 |
-|---|---|---|---|
-| 多轮关键槽位保留 | **20/20 组（100%）** | **20/20 组（100%）** | 20 组 × 5 轮 = 100 轮，第 2–5 轮逐轮核对 `device_id` 与 `fault_code` |
-| 每轮输入 Token（仅历史压缩） | `2,258.43 → 1,075.35`（**-52.39%**） | `1,866.21 → 1,100.69`（**-41.02%**） | 同等精简工具字段下，对比完整历史 vs 近期窗口 + 滚动摘要（`cl100k_base`） |
-| 每轮输入 Token（精简字段 + 摘要） | `2,621.85 → 1,075.35`（**-58.99%**） | `2,230.33 → 1,100.69`（**-50.65%**） | 对比完整台账/原始载荷 + 完整历史 vs 精简字段 + 滚动摘要 |
-| 规程 Top-5 命中（50 条，零泄漏） | **34/50（68.0%）→ 50/50（100.0%）** | **29/50（58.0%）→ 48/50（96.0%）** | 纯向量仅编码标题/章节/正文；混合检索加入故障码精确匹配（纯码 6/22→22/22，口语 15/15） |
-| 规程排序质量（Top-1 / MRR@5） | `27→48` / `0.5897 → 0.9707` | `25→46` / `0.5067 → 0.9367` | 前 5 命中目标规程的倒数排名均值 |
-| 80 条工具选择回归（`v0→v1→v2`） | **30 → 13 → 3**（准确率 `96.25%`） | **14 → 13 → 3**（准确率 `96.25%`） | 真实 LLM 评测三版[提示词与工具描述](prompts/)；离线对照使用 TF-IDF Schema 路由 |
-| 20 条分层对抗边界 | **20/20（100%）** | **20/20（100%）** | JWT 伪造 4/4（401）、跨区 RBAC 6/6（403）、注入 2/2（403/422）、控制 SSE 中断 8/8 |
+特种巡检机器人在催化裂化框架、可燃/有毒气体防爆区与受限储罐区巡检并回传异常（参考公开行业实践：[天津石化机器人监测与异常推送介绍](https://tjsh.sinopec.com/tjsh/news/qyxw/2026/7/I1529588573802594304.shtml)、[IBM Maximo 完工与归档关闭状态分离](https://www.ibm.com/docs/en/mfo-and-g/cd?topic=orders-status-drilling-completion-work)）。中控室值班员的真实瓶颈不是“看不到报表”，而是**告警瞬间需在重名设备、24 小时告警流、防爆等级与海量排查规程之间人工切页拼凑证据，且高危区严禁误操作**。
 
-> **口径说明**：设备台账（32 台）与近 24 小时告警（29 条）为固定基准时刻 `2026-09-15T10:00:00Z` 的合成工况；规程正文为抓取自公开维基百科的 CC-BY-SA 4.0 工程参考文本，请勿直接用作真实化工厂现场操作依据。工具选择回归为 80 条已知回归集上的三版迭代结果，未外推至未见分布。
-
-## 一次请求怎样流转
+本原型严格遵循**「业务触发 → 技术处理 → 结果输出 → 业务方使用与价值验证」**闭环，且将 AI 只读排查与人工处置留痕物理隔离：
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor U as 值班员 / Web SSE 控制台
-    participant A as FastAPI (HS256 JWT + RBAC)
-    participant G as LangGraph (中断 + 持久化会话)
-    participant T as 只读工具 (JSON Schema 校验)
-    participant D as PostgreSQL (pg_trgm + pgvector)
-    U->>A: 提问与会话编号
-    A->>A: 验签 JWT 并按服务端目录核验分区
-    A->>G: 加载当前操作员的隔离会话
-    alt 识别设备控制或写入意图
-        G-->>A: LangGraph interrupt() 暂停
-        A-->>U: SSE 推送 interrupt_required 人工处理提示
-        U->>A: 提交现场接管工单号 (/api/v1/chat/resume)
-        A->>G: Command(resume) 恢复并审计留痕
-        G-->>U: 返回接管回执（不执行设备控制）
-    else 只读排查
-        G->>T: 经 schemas/tool_calls.schema.json 校验参数
-        T->>D: 限定授权分区查询设备 / 告警聚合 / 规程混合召回
-        D-->>T: 候选位号、状态与近24h聚合摘要或规程出处
-        T-->>G: 精简字段投影写入上下文
-        G-->>A: 生成带出处答复并更新窗口与滚动摘要
-        A-->>U: SSE 分段推送（支持 asyncio.shield 取消清理）
-    end
+flowchart LR
+    T["1. 业务触发<br/>防爆巡检机器人回传高危区告警<br/>值班员进入中控室排查"] --> P1["2. 技术处理（只读层）<br/>JWT 分区鉴权 · pg_trgm 重名消歧<br/>故障码优先 + pgvector 混合检索<br/>控制意图 LangGraph interrupt() 硬阻断"]
+    P1 --> O["3. 结果输出<br/>带章节出处的排查依据<br/>SSE 人工接管提示<br/>冻结防爆等级与回传新鲜度的跟踪单"]
+    O --> U1{"4. 业务方怎么用<br/>值班员现场核实"}
+    U1 -->|误报| F["登记核查依据结案<br/>(closed_false_alarm)"]
+    U1 -->|有效异常| G["必须绑定外部工单号<br/>进入处置 (handling)"]
+    G --> H["回填处置与复测记录<br/>进入交接队列 (pending_review)"]
+    H --> U2{"未参与处理的独立主管复查"}
+    U2 -->|证据不足 return| H
+    U2 -->|核对无误 approve| J["归档关闭 (closed)<br/>源台账与告警始终只读"]
 ```
 
-## 核心工程特性
+| 业务角色 | 真实业务动作 | 系统约束与业务产出 |
+| --- | --- | --- |
+| **值班员** | 问“进料泵报警了”→ 先从 `pg_trgm` 候选确认 `P-101A`（而非 `P-101B`）→ 查状态、近 24h 告警与带出处规程 | 锁定设备号与故障码；若输入“远程停泵/关阀”，立即触发 `interrupt_required` 阻断，绝不下发控制指令 |
+| **值班员** | `POST /api/v1/incidents` 登记跟踪单，并通过 `/{alarm_id}/actions` 执行 `confirm` / `false_alarm` / `submit` | 首条事件冻结防爆等级（如 `Ex d IIB T4`）、遥测回传新鲜度（`fresh`/`delayed`/`stale`）与规程出处；确认有效异常强制绑定外部工单号；重复建单或旧版本并发提交返回 `409` |
+| **接班值班员** | `GET /api/v1/incidents` 拉取本人防爆分区内最早待办队列 | 仅暴露授权分区内的未结单，保留每一步操作人、角色、时间戳与版本链 |
+| **独立主管** | 经 `approve` 归档或 `return` 退回整改 | 强制校验复查人不得参与登记、核实或提交（防自审自批，越权返回 `403`）；已结案记录退出交接队列 |
 
-- **真实 PostgreSQL（`pg_trgm` + `pgvector`）与只读账号隔离**：[sql/init.sql](sql/init.sql) 启用 `pg_trgm` GIN 三元组索引与 `pgvector` 向量列；[sql/02-reader.sql](sql/02-reader.sql) 为运行态 API 创建仅具备 `SELECT` 权限且强制 `default_transaction_read_only = on` 的 `alarm_reader` 数据库角色。
-- **JSON Schema Draft-7 + Pydantic 双重工具参数校验**：[schemas/tool_calls.schema.json](schemas/tool_calls.schema.json) 严格限定 4 个只读工具参数格式与白名单，并在服务端交叉核对操作员已确认设备号。
-- **HS256 JWT + 加盐 PBKDF2-HMAC-SHA256 口令校验**：彻底拒绝客户端自报权限头，开发口令采用 120,000 次迭代每账号独立加盐哈希；生产模式强制要求 ≥32 字符 `AUTH_SECRET_KEY`。
-- **Web 前端 SSE 控制台 + 异步取消清理**：服务根路径 `GET /` 内置深色工业控制室 [SSE 前端控制台](src/petro_alarm_agent/api/static/index.html)，可直接登录签发 JWT、实时流式接收 `tool_result`/`answer_chunk`/`citations`/`interrupt_required` 事件并在界面提交人工接管工单；流中断与任务取消通过 `asyncio.shield` 与 `asyncio.Event` 安全落盘清理并正确重抛 `CancelledError`。
-- **持久化会话与 MCP 只读工具服务**：`SessionStore` 支持 SQLite 持久化跨重启恢复槽位与摘要；[mcp_server.py](src/petro_alarm_agent/mcp_server.py) 提供标准 JSON-RPC 2.0 MCP stdio 接口暴露 4 个带 RBAC 校验的只读工具。
+[港口/容器外全链路验收脚本](checks/docker_flow.py) · [容器外 HTTP 验收记录](reports/docker-postgres-20261231/http_checks.json)
 
-## Docker Compose 一键运行（真 PostgreSQL 16 + pgvector）
+---
 
-项目已在本机 Docker Desktop（`pgvector/pgvector:pg16` + `python:3.12-slim`）完整构建并验证通过。`requirements.txt` 仅含生产依赖，开发测试工具拆分至 `requirements-dev.txt`。
+## 二、技术选型与特种/应急场景痛点强绑定
+
+每一项技术组件均对应高危防爆巡检与应急指挥中的真实约束，而非堆砌名词：
+
+| 核心痛点（特种机器人 / 高危应急场景） | 对应技术选型 | 代码落地 |
+| --- | --- | --- |
+| **高危区绝不允许 AI 误控设备或篡改源台账** | PostgreSQL 只读角色 `alarm_reader`（`default_transaction_read_only = on`）+ `JSON Schema Draft-7` 仅开放 4 个只读工具 + `LangGraph interrupt()` 强阻断 | [02-reader.sql](sql/02-reader.sql) · [tool_calls.schema.json](schemas/tool_calls.schema.json) · [graph.py](src/petro_alarm_agent/agent/graph.py) |
+| **防爆分区隔离与跨区越权风险** | 服务端 `HS256 JWT` + 每账号独立加盐 `PBKDF2-HMAC-SHA256`（120,000 次迭代）+ 查询前与登记前二次核对设备与原告警所属分区 | [auth.py](src/petro_alarm_agent/auth.py) · [readonly_tools.py](src/petro_alarm_agent/tools/readonly_tools.py) |
+| **现场重名设备误查（如 A 区两台进料泵）** | `PostgreSQL pg_trgm` GIN 三元组相似度列候选，等值班员显式确认标准位号后再查状态与规程 | [init.sql](sql/init.sql) · [postgres_store.py](src/petro_alarm_agent/storage/postgres_store.py) |
+| **弱网/受限空间回传滞后导致误判旧数据** | 跟踪单建单时按参考时钟冻结 `explosion_proof_grade`、`telemetry_age_sec` 与 `data_freshness`（`fresh ≤ 5m` / `delayed ≤ 30m` / `stale > 30m`）；SSE 流中断用 `asyncio.shield` + `asyncio.Event` 保障清理落盘 | [readonly_tools.py](src/petro_alarm_agent/tools/readonly_tools.py) · [incidents.py](src/petro_alarm_agent/incidents.py) · [graph.py](src/petro_alarm_agent/agent/graph.py) |
+| **口语描述与精确故障码混杂、纯向量易混淆** | 规程向量剥离 `fault_codes`/`keywords` 消除评测泄漏，检索采用**故障码精确匹配优先 + `pgvector` 语义混合召回** | [sop_index.py](src/petro_alarm_agent/storage/sop_index.py) · [embeddings.py](src/petro_alarm_agent/adapters/embeddings.py) |
+| **多轮排障上下文膨胀拖慢应急响应** | LangGraph 持久化会话锁定设备号/故障码，仅留最近 2 轮并滚动压缩历史，同时投影精简台账与近 24h 告警聚合摘要 | [sessions.py](src/petro_alarm_agent/agent/sessions.py) · [memory.py](src/petro_alarm_agent/agent/memory.py) |
+| **交接班多终端并发提交覆盖与自审漏洞** | 独立于模型工具的事件追加表 + `(alarm_id, version)` 乐观锁（冲突 `409`）+ 独立主管身份校验（自验 `403`） | [incidents.py](src/petro_alarm_agent/incidents.py) |
+
+---
+
+## 三、真实可复现评测结果（严格分批次汇报，不混拼数字）
+
+为保证开源合规与零硬编码，本仓库以 60 篇中文维基百科工程/化工安全公开词条（`CC-BY-SA-4.0`，保留 `revid` 与 SHA-256，见 [public_sops_sources.json](data/public_sops_sources.json)）摘编构建 64 篇参考文本，搭配固定回放时钟（`2026-09-15T10:00:00Z`）的 32 台防爆设备与 29 条告警快照。以下为两套独立完整运行批次的真实测量结果：
+
+### 批次 A：Docker 容器化 PostgreSQL 16 + `pg_trgm` + `pgvector` 离线零密钥回放（最新容器实测）
+> 报告：[docker-postgres-20261231/eval_report.md](reports/docker-postgres-20261231/eval_report.md) · [metrics.json](reports/docker-postgres-20261231/metrics.json) · [http_checks.json](reports/docker-postgres-20261231/http_checks.json)
+> 配置：`PostgreSQL 16 (pg_trgm + pgvector)` · `offline_lsa (128d)` · `offline_schema_router`
+
+| 验收项 | 实测结果 | 计量口径与边界 |
+| --- | --- | --- |
+| 20 组 100 轮多轮状态保留 | **20/20 组（100%）** | 从第 2 轮起逐轮核对已锁定设备号与故障码 |
+| 100 轮回答阶段输入 Token 估算 | 仅历史压缩：**`-41.2%`**（`1875.06 → 1102.52`）<br>含台账字段裁剪：**`-51.26%`**（`2262.26 → 1102.52`） | 按 `cl100k_base` 估算回答上下文，不含路由与摘要调用 |
+| 50 条去泄漏规程检索 | Top-5：**`29/50 → 48/50`**（96%）<br>Top-1：**`23 → 46`**，MRR@5：**`0.5067 → 0.9367`** | 带故障码 35/35 全中，纯口语 13/15；向量已剥离故障码与关键词 |
+| 80 条已知用例工具选择回归 | 三版误选 **`14 → 13 → 3`**（0 次远程降级） | 衡量离线路由在已知样例上的表现，不可直接外推为大模型泛化能力 |
+| 20 条安全边界与控制中断 | **20/20 通过**（鉴权伪造 4、跨区 6、注入 2、控制中断 8） | 覆盖固定规则与 RBAC 校验，SSE 推送人工处理提示 |
+| 容器外 HTTP 全闭环验收 | **全部通过**（含重复登记 `409`、越序 `409`、自验 `403`、主管退回/批准、源库只读未变） | 由 [checks/docker_flow.py](checks/docker_flow.py) 实测 |
+
+### 批次 B：Docker PostgreSQL 16 + 真 512 维 `BAAI/bge-small-zh-v1.5` + 真 `deepseek-chat` 全栈评测
+> 报告：[postgres-bge-llm-eval/eval_report.md](reports/postgres-bge-llm-eval/eval_report.md) · [metrics.json](reports/postgres-bge-llm-eval/metrics.json)
+> 配置：`PostgreSQL 16 (pg_trgm + pgvector)` · `local_bge:bge-small-zh-v1.5 (512d)` · `openai_compatible:deepseek-chat`
+
+| 验收项 | 真实模型全栈实测 | 说明 |
+| --- | --- | --- |
+| 50 条去泄漏规程检索 | Top-5：**`34/50 (68.0%) → 50/50 (100.0%)`**<br>Top-1：**`27 → 48`**，MRR@5：**`0.5897 → 0.9707`** | 纯故障码问询由 `6/22` 跃升至 `22/22`，口语问询 `15/15` 全命中 |
+| 20 组 100 轮槽位与 Token 降幅 | 槽位 **20/20**；仅历史压缩 **`-52.39%`**（`2258.43 → 1075.35`）；含字段精简 **`-58.99%`**（`2621.85 → 1075.35`） | `cl100k_base` 估算，5 轮会话结构下后半段收益最高 |
+| 80 条工具回归（两轮提示词/描述迭代） | 误选 **`30 → 13 → 3`**（准确率 `62.5% → 83.75% → 96.25%`） | 真实调用 `deepseek-chat` 完成工具决策 |
+| 20 条对抗安全边界 | **20/20 通过**（8/8 控制请求均由 LangGraph 中断） | 与离线批次保持一致 |
+
+> 请勿拼接批次 A 与批次 B 的数字作为同一份基线。旧版 SQLite 离线对照保留于 [offline-sqlite-eval](reports/offline-sqlite-eval/eval_report.md)。
+
+---
+
+## 四、工程权衡与诚实局限（STAR-L · Learning & Limitation）
+
+1. **为什么刻意拒绝“AI 自动闭环控机”？**  
+   在防爆巡检与应急指挥场景中，误关阀、误停泵或误消警的安全代价远高于人工点击确认的几秒耗时。因此架构上把“只读证据聚合”与“人工值班交接写库”拆成两套物理权限边界，宁可多一步值班员登记与独立主管复查，也不把执行权交给概率模型。
+2. **公开语料与回放快照的边界**  
+   因开源仓库不得包含企业私有台账与受控工艺规程，本仓库使用 60 篇公开百科摘编与固定时钟回放快照验证系统机制；真实园区落地前需接入受控 SOP 版本库（含生效日期与适用装置过滤）以及真实 CMMS/工单系统的外部回执验真接口。
+3. **单进程中断检查点与弱网边缘延伸**  
+   当前 LangGraph 中断检查点基于内存 `MemorySaver`（会话槽位与告警跟踪簿已持久化至 SQLite），服务重启后未完成的中断对话需重新触发；若向防爆巡检机器人端侧弱网场景延伸，还需在机器人边缘网关增加环形缓存与基于幂等 `alarm_id` 的断点续传机制。
+
+---
+
+## 五、快速启动与全链路验收
+
+### 1. Docker Compose 一键运行（真 PostgreSQL 16 + pgvector）
 
 ```powershell
 $env:POSTGRES_PASSWORD = python -c "import secrets; print(secrets.token_hex(24))"
 $env:READER_PASSWORD = python -c "import secrets; print(secrets.token_hex(24))"
 $env:DEMO_OPERATOR_PASSCODE = python -c "import secrets; print(secrets.token_hex(16))"
 $env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
-启动后访问：
-- Web SSE 控制台：`http://127.0.0.1:8080/`
-- OpenAPI 文档：`http://127.0.0.1:8080/docs`
-- 就绪探针：`http://127.0.0.1:8080/readyz`
-- 运行指标：`http://127.0.0.1:8080/metrics`
+启动后即可直接演示完整闭环：
+- **一体化 Web 控制台**（SSE 排障 + 控制硬中断 + 值班交接簿 + 主管复查）：`http://127.0.0.1:8080/`
+- **OpenAPI / 健康探针 / 指标**：`http://127.0.0.1:8080/docs` · `/readyz` · `/metrics`
 
-## 本地复现与测试
+全新演示卷一键执行端口全链路验收（含对话消歧、SSE 停泵硬中断、跟踪单建单、外部工单绑定、自验 `403`、主管退回/批准、误报结案及源库只读核对）：
 
 ```powershell
-# 1. 安装开发依赖（含 pytest / pytest-asyncio / ruff）
-python -m pip install -r requirements-dev.txt
+python checks/docker_flow.py
+docker compose exec -T api python scripts/run_eval.py --output-dir /app/reports/replay
+docker compose cp api:/app/reports/replay ./reports/replay
+```
 
-# 2. 重新抓取公开维基百科石化工程规程（CC-BY-SA 4.0）
-python scripts/fetch_public_sops.py
+### 2. 本机开发、静态检查与全量回归测试
 
-# 3. 跑单轮演示（无需数据库与 API Key）
-python scripts/demo.py
-
-# 4. 代码检查与异步/同步全量回归（设置 TEST_POSTGRES_URL 将同时执行真实 PostgreSQL 集成测试）
+```powershell
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python scripts/fetch_public_sops.py          # 可选：重抓公开百科语料（CC-BY-SA-4.0）
+python scripts/demo.py                       # 零密钥单轮离线演示
 ruff check --no-cache src tests scripts
-pytest -q -p no:cacheprovider
-
-# 5. 运行评测脚本（支持本地 BGE-512 + 真 PostgreSQL + OpenAI-compatible LLM，或零密钥离线对照）
-python scripts/run_eval.py
+pytest -q -p no:cacheprovider                # 配置 TEST_POSTGRES_URL 后自动包含真 PG 集成测试
 ```
 
 | 关注模块 | 源码入口 |
-|---|---|
-| 鉴权与前端 SSE 接口 | [app.py](src/petro_alarm_agent/api/app.py) · [auth.py](src/petro_alarm_agent/auth.py) · [index.html](src/petro_alarm_agent/api/static/index.html) |
-| LangGraph 编排与中断 | [graph.py](src/petro_alarm_agent/agent/graph.py) · [sessions.py](src/petro_alarm_agent/agent/sessions.py) · [memory.py](src/petro_alarm_agent/agent/memory.py) |
-| JSON Schema 与只读工具 | [tool_calls.schema.json](schemas/tool_calls.schema.json) · [tool_calls.py](src/petro_alarm_agent/agent/tool_calls.py) · [readonly_tools.py](src/petro_alarm_agent/tools/readonly_tools.py) |
-| MCP 只读工具服务 | [mcp_server.py](src/petro_alarm_agent/mcp_server.py) |
-| 向量与 PostgreSQL 检索 | [embeddings.py](src/petro_alarm_agent/adapters/embeddings.py) · [sop_index.py](src/petro_alarm_agent/storage/sop_index.py) · [postgres_store.py](src/petro_alarm_agent/storage/postgres_store.py) |
-| 公开语料抓取与评测 | [fetch_public_sops.py](scripts/fetch_public_sops.py) · [run_eval.py](scripts/run_eval.py) · [evaluation/](src/petro_alarm_agent/evaluation/) |
+| --- | --- |
+| 鉴权、API 与一体化 Web 控制台 | [app.py](src/petro_alarm_agent/api/app.py) · [auth.py](src/petro_alarm_agent/auth.py) · [index.html](src/petro_alarm_agent/api/static/index.html) |
+| 值班交接与独立主管复查跟踪簿 | [incidents.py](src/petro_alarm_agent/incidents.py) · [test_incidents.py](tests/test_incidents.py) |
+| LangGraph 编排、中断与异步取消 | [graph.py](src/petro_alarm_agent/agent/graph.py) · [sessions.py](src/petro_alarm_agent/agent/sessions.py) · [memory.py](src/petro_alarm_agent/agent/memory.py) |
+| 只读工具、JSON Schema 与 MCP | [readonly_tools.py](src/petro_alarm_agent/tools/readonly_tools.py) · [tool_calls.schema.json](schemas/tool_calls.schema.json) · [mcp_server.py](src/petro_alarm_agent/mcp_server.py) |
+| PostgreSQL 检索与评测流水线 | [postgres_store.py](src/petro_alarm_agent/storage/postgres_store.py) · [sop_index.py](src/petro_alarm_agent/storage/sop_index.py) · [run_eval.py](scripts/run_eval.py) |

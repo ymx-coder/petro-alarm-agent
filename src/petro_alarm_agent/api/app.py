@@ -31,6 +31,7 @@ from petro_alarm_agent.exceptions import (
     AuthorizationError,
     PetroAgentError,
 )
+from petro_alarm_agent.incidents import IncidentAction, IncidentLog, OpenIncident
 from petro_alarm_agent.logging_utils import setup_logging
 from petro_alarm_agent.schemas import (
     AlarmRecord,
@@ -188,6 +189,7 @@ def create_app(
     )
     clock = reference_time or cfg.replay_reference_time
     tool_service = ReadonlyToolService(repo, audit_store=audit, reference_time=clock)
+    incidents = IncidentLog(audit.db_path, tool_service)
     agent = AlarmTroubleshootingAgent(
         settings=cfg,
         tool_service=tool_service,
@@ -450,6 +452,27 @@ def create_app(
             ticket_no=body.ticket_no,
             note=body.note,
         )
+
+    # 人工跟踪簿独立于 Agent、MCP 与源系统，没有设备控制或工单下发接口。
+    @app.post("/api/v1/incidents", status_code=201, tags=["incidents"])
+    def register_incident(body: OpenIncident, operator: OperatorDep) -> dict[str, Any]:
+        return incidents.open(body, operator)
+
+    @app.get("/api/v1/incidents", tags=["incidents"])
+    def pending_incidents(
+        operator: OperatorDep, limit: int = Query(default=50, ge=1, le=200)
+    ) -> list[dict[str, Any]]:
+        return incidents.pending(operator, limit)
+
+    @app.get("/api/v1/incidents/{alarm_id}", tags=["incidents"])
+    def get_incident(alarm_id: str, operator: OperatorDep) -> dict[str, Any]:
+        return incidents.get(alarm_id, operator)
+
+    @app.post("/api/v1/incidents/{alarm_id}/actions", tags=["incidents"])
+    def update_incident(
+        alarm_id: str, body: IncidentAction, operator: OperatorDep
+    ) -> dict[str, Any]:
+        return incidents.act(alarm_id, body, operator)
 
     @app.get("/api/v1/audit/events", tags=["audit"])
     def api_audit_events(

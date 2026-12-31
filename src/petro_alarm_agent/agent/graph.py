@@ -321,7 +321,7 @@ class AlarmTroubleshootingAgent:
             "recent_messages": updated_recent,
             "turn_count": int(state.get("turn_count", 0)) + 1,
             "input_tokens_estimate": input_tokens,
-            "model_mode": self._llm.mode,
+            "model_mode": state.get("model_mode", self._llm.mode),
         }
 
     def _node_human_interrupt(self, state: TroubleshootingState) -> dict[str, Any]:
@@ -433,6 +433,7 @@ class AlarmTroubleshootingAgent:
                         details={"category": payload.get("category")},
                     )
                 snapshot.pending_interrupt_thread_id = turn_thread_id
+                snapshot.interrupted_before_restart = False
         finally:
             if snapshot.pending_interrupt_thread_id != turn_thread_id:
                 self._checkpointer.delete_thread(turn_thread_id)
@@ -514,7 +515,11 @@ class AlarmTroubleshootingAgent:
         if not pending:
             return ChatTurnResponse(
                 session_id=session_id,
-                answer="当前会话没有待恢复的中断流程。",
+                answer=(
+                    "服务已重启，原中断未恢复，工单未登记。请重新发起人工处理请求。"
+                    if snapshot.interrupted_before_restart
+                    else "当前会话没有待恢复的中断流程。"
+                ),
                 active_device_id=snapshot.active_device_id,
                 active_fault_code=snapshot.active_fault_code,
                 interrupted=False,

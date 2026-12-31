@@ -28,6 +28,7 @@ class SessionSlotSnapshot:
     last_tool_payload: dict[str, Any] | None = None
     turn_count: int = 0
     pending_interrupt_thread_id: str | None = None
+    interrupted_before_restart: bool = False
 
 
 @dataclass
@@ -91,7 +92,7 @@ class SessionStore:
                 "SELECT session_key, payload_json, updated_at FROM session_snapshots WHERE updated_at >= ?",
                 (cutoff,),
             ).fetchall()
-        for raw_key, raw_payload, _updated_at in rows:
+        for raw_key, raw_payload, updated_at in rows:
             parts = json.loads(raw_key)
             key = (str(parts[0]), str(parts[1]), tuple(parts[2]), str(parts[3]))
             data = json.loads(raw_payload)
@@ -102,15 +103,23 @@ class SessionStore:
                 recent_messages=list(data.get("recent_messages", [])),
                 last_tool_payload=None,
                 turn_count=int(data.get("turn_count", 0)),
-                pending_interrupt_thread_id=data.get("pending_interrupt_thread_id"),
+                # MemorySaver 的检查点只在当前进程有效。旧版本保存的线程号不能继续使用。
+                interrupted_before_restart=bool(
+                    data.get("pending_interrupt_thread_id") or data.get("interrupted_before_restart")
+                ),
             )
-            self._entries[key] = _Entry(snapshot=snap, last_used=time.monotonic())
+            elapsed = max(0.0, time.time() - updated_at)
+            self._entries[key] = _Entry(snapshot=snap, last_used=time.monotonic() - elapsed)
 
     def _persist_entry(self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry) -> None:
         if self._db_path is None:
             return
         payload = asdict(entry.snapshot)
         payload["last_tool_payload"] = None
+        payload["interrupted_before_restart"] = bool(
+            entry.snapshot.pending_interrupt_thread_id or entry.snapshot.interrupted_before_restart
+        )
+        payload["pending_interrupt_thread_id"] = None
         with closing(sqlite3.connect(self._db_path)) as conn, conn:
             conn.execute(
                 """

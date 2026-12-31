@@ -1,5 +1,6 @@
 """保留规程排名与三次路由错误明细，便于复查每次迭代的收益和退化。"""
 
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -86,12 +87,13 @@ def eval_tool_selection_80(
     """评测 80 条工具选择回归用例在 v0/v1/v2 三版提示词与工具 Schema 描述上的表现。"""
     results_by_version: dict[str, dict[str, Any]] = {}
     previous: set[str] | None = None
+    all_modes: Counter[str] = Counter()
     is_remote = str(getattr(llm_client, "mode", "")).startswith("openai_compatible")
 
     for version in ("v0_baseline", "v1_refined", "v2_final"):
         bundle = load_prompt_bundle(settings.prompts_dir, version)
 
-        def _eval_one(case: dict[str, Any], b: dict[str, Any] = bundle) -> dict[str, Any] | None:
+        def _eval_one(case: dict[str, Any], b: dict[str, Any] = bundle) -> dict[str, Any]:
             decision = llm_client.decide_tool(
                 prompt_bundle=b,
                 user_message=str(case["user_message"]),
@@ -100,26 +102,31 @@ def eval_tool_selection_80(
                 rolling_summary="",
                 recent_messages=[],
             )
-            if decision.action != case["expected_tool"]:
-                return {
-                    "case_id": case["case_id"],
-                    "user_message": case["user_message"],
-                    "expected": case["expected_tool"],
-                    "actual": decision.action,
-                }
-            return None
+            return {
+                "case_id": case["case_id"],
+                "user_message": case["user_message"],
+                "expected": case["expected_tool"],
+                "actual": decision.action,
+                "model_mode": decision.model_mode,
+            }
 
         if is_remote:
             with ThreadPoolExecutor(max_workers=8) as ex:
-                raw_errors = list(ex.map(_eval_one, cases_data))
+                decisions = list(ex.map(_eval_one, cases_data))
         else:
-            raw_errors = [_eval_one(case) for case in cases_data]
-        errors = [e for e in raw_errors if e is not None]
+            decisions = [_eval_one(case) for case in cases_data]
+        # 降级后选对工具也要计入降级。按返回的决策逐条归类，避免并发调用污染统计。
+        modes = Counter(row["model_mode"] for row in decisions)
+        all_modes.update(modes)
+        errors = [row for row in decisions if row["actual"] != row["expected"]]
         total = len(cases_data)
         err_cnt = len(errors)
         current = {row["case_id"] for row in errors}
         results_by_version[version] = {
             "total_cases": total,
+            "mode_counts": dict(modes),
+            "fallback_count": modes["offline_schema_router_fallback"],
+            "case_modes": {row["case_id"]: row["model_mode"] for row in decisions},
             "error_count": err_cnt,
             "correct_count": total - err_cnt,
             "accuracy_pct": round((total - err_cnt) / total * 100.0, 2),
@@ -131,7 +138,11 @@ def eval_tool_selection_80(
 
     return {
         "total_cases": len(cases_data),
-        "router_mode": llm_client.mode,
-        "note": "三版提示词与工具描述共用 80 条回归集；错误数反映回归集上的迭代变化。",
+        "configured_router_mode": llm_client.mode,
+        "router_mode": next(iter(all_modes)) if len(all_modes) == 1 else "mixed",
+        "total_decisions": all_modes.total(),
+        "mode_counts": dict(all_modes),
+        "fallback_count": all_modes["offline_schema_router_fallback"],
+        "note": "三版均回放相同用例，误选按最终路由结果计。前置规则和离线降级均单列，不计作模型独立决策。",
         "iterations": results_by_version,
     }

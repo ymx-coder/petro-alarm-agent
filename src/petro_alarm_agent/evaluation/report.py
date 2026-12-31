@@ -16,7 +16,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
         "",
         f"运行于 {metrics['evaluated_at_utc']}，按 {metrics['reference_utc']} 回放合成工况。",
         "",
-        f"存储 `{env['storage_backend']}` · 路由 `{env['llm_mode']}` · 向量 `{env['embedding_mode']}` · 对话 `{env['prompt_version']}`",
+        f"存储 `{env['storage_backend']}` · 路由配置 `{env['llm_mode']}` · 向量 `{env['embedding_mode']}` · 对话 `{env['prompt_version']}`",
         "",
         "| 检查项 | 实测 | 如何判断 |",
         "|---|---|---|",
@@ -25,8 +25,14 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
         f"| 每轮输入估算（精简字段+摘要） | {mt['avg_input_tokens_full_ledger_full_history']} → {mt['avg_input_tokens_optimized']}，减少 {mt['token_reduction_full_optimization_pct']}% | {mt['total_turns']} 轮，完整台账+完整历史对照精简字段+摘要窗口 |",
         f"| Top-5 命中 | {sop['vector_only_hits']}/{sop['total_queries']} → {sop['hybrid_hits']}/{sop['total_queries']} | 纯向量与加入故障码的检索，每个问询只计一次 |",
         f"| MRR@5 | {mrr['vector_rank']['mrr_at_k']} → {mrr['hybrid_rank']['mrr_at_k']} | 目标规程的倒数排名均值，前五未命中记零 |",
-        f"| 工具误选 | {v0} → {v1} → {v2} | 三版描述分别回放相同的 {reg['total_cases']} 条用例 |",
+        f"| 工具误选（含降级） | {v0} → {v1} → {v2} | 三版各回放相同的 {reg['total_cases']} 条用例，统计最终路由结果 |",
         f"| 权限与中断 | {adv['overall_pass_count']}/{adv['total_cases']} | HTTP 状态码或 SSE 中断事件 |",
+        "",
+        f"工具回归共 {reg['total_decisions']} 次决策，其中 {reg['fallback_count']} 次远程调用或解析失败后改用离线路由。"
+        + "各来源分别为 "
+        + "、".join(f"`{mode}` {count} 次" for mode, count in reg["mode_counts"].items())
+        + "。"
+        + ("各来源合计只能评价整体流程，无法单独归因于指定模型。" if reg["router_mode"] == "mixed" else ""),
         "",
         "各层通过数为 "
         + "、".join(

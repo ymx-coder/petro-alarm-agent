@@ -31,9 +31,13 @@ def _full_tool_payload(
     if not compact_payload:
         return None
     if tool_name == "get_device_status" and device_id:
-        return {
-            "status": tools.get_device_status(device_id=device_id, operator=operator, compact=False)
-        }
+        status = tools.get_device_status(device_id=device_id, operator=operator, compact=False)
+        # 完整台账没有跨表汇总字段。复用本轮查到的统计，保证两组输入包含同样的业务事实。
+        compact_status = compact_payload["status"]
+        for field in ("alarm_count_24h", "critical_alarm_count_24h", "latest_fault_code"):
+            if field in compact_status:
+                status[field] = compact_status[field]
+        return {"status": status}
     if tool_name == "get_recent_alarms" and device_id:
         hours = int(compact_payload.get("hours", 24))
         return {
