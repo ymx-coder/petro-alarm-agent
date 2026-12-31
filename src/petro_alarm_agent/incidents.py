@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -39,7 +41,7 @@ logger = logging.getLogger("petro_alarm_agent.incidents")
 
 def _normalize_ticket_no(ticket_no: str) -> str:
     """工单号大小写不敏感：统一大写规范化，杜绝 wo-1/WO-1 绕过唯一绑定（51）。"""
-    return ticket_no.strip().upper()
+    return re.sub(r"[a-z]", lambda m: m.group(0).upper(), ticket_no.strip())
 
 
 def _map_operational_error(exc: sqlite3.OperationalError, busy_message: str) -> PetroAgentError:
@@ -55,6 +57,7 @@ class OpenIncident(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     device_id: str = Field(min_length=1, max_length=64)
     alarm_id: str = Field(min_length=1, max_length=96, pattern=r"^[a-zA-Z0-9_.:-]+$")
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
 
 
 class IncidentAction(BaseModel):
@@ -63,11 +66,19 @@ class IncidentAction(BaseModel):
     action: Literal["confirm", "false_alarm", "submit", "approve", "return"]
     note: str = Field(min_length=2, max_length=1000, description="现场核实依据、处置结果或复查意见")
     ticket_no: str | None = Field(default=None, min_length=3, max_length=64, pattern=r"^[\w.:-]+$")
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
 
     @field_validator("ticket_no", mode="after")
     @classmethod
     def normalize_ticket_no(cls, value: str | None) -> str | None:
         return _normalize_ticket_no(value) if value is not None else None
+
+    @field_validator("ticket_no", mode="after")
+    @classmethod
+    def ticket_has_alnum(cls, value: str | None) -> str | None:
+        if value is not None and not any(ch.isalnum() for ch in value):
+            raise ValueError("工单号必须包含字母或数字。")
+        return value
 
     @model_validator(mode="after")
     def ticket_required_on_confirmation(self) -> Self:
@@ -166,6 +177,7 @@ class IncidentLog:
         status: str,
         note: str,
         ticket_no: str | None = None,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         ticket_no = _normalize_ticket_no(ticket_no) if ticket_no is not None else None
         version = record.get("version", 0) + 1
@@ -178,6 +190,7 @@ class IncidentLog:
             "created_at": datetime.now(UTC).isoformat(),
             "note": note,
             "ticket_no": ticket_no,
+            "idempotency_key": idempotency_key,
         }
         # 同一版本只能追加一次，同一外部工单号也不得重复绑定到不同告警。
         evidence = json.dumps(record, ensure_ascii=False) if version == 1 else None
@@ -227,8 +240,13 @@ class IncidentLog:
         except sqlite3.OperationalError as exc:
             raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
         if existing is not None:
-            existing_evidence = json.loads(existing[0])
+            try:
+                existing_evidence = json.loads(existing[0])
+            except (TypeError, ValueError):
+                existing_evidence = {}
             if str(existing_evidence.get("device_id", "")).upper() == device.device_id.upper():
+                if body.idempotency_key and existing_evidence.get("idempotency_key") == body.idempotency_key:
+                    return self.get(body.alarm_id, operator)
                 raise IncidentConflict("该告警已登记，请勿重复创建跟踪记录。")
 
         alarms = self.tools.get_recent_alarms(
@@ -237,8 +255,9 @@ class IncidentLog:
         alarm = next((a for a in alarms if a["alarm_id"] == body.alarm_id), None)
         if alarm is None:
             raise IncidentNotFound("该设备近24小时可见告警中没有这条记录。")
+        safe_title = re.sub(r"[\x00-\x1f\x7f]", " ", str(alarm.get("title") or ""))[:200].strip()
         hits = self.tools.search_sop(
-            query=alarm["title"],
+            query=safe_title or str(alarm.get("fault_code") or "告警"),
             fault_code=alarm["fault_code"],
             device_type=device.device_type,
             operator=operator,
@@ -259,6 +278,7 @@ class IncidentLog:
                 for key in ("zone", "title", "fault_code", "severity", "triggered_at")
             },
             "citation": citation,
+            "idempotency_key": body.idempotency_key,
         }
         return self._append(
             record,
@@ -266,6 +286,7 @@ class IncidentLog:
             action="open",
             status="pending_verification",
             note="已核对源告警，待值班员现场核实。",
+            idempotency_key=body.idempotency_key,
         )
 
     def get(self, alarm_id: str, operator: OperatorContext) -> dict[str, Any]:
@@ -279,12 +300,15 @@ class IncidentLog:
             raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
         if not rows:
             raise IncidentNotFound("未找到跟踪记录。")
-        record = json.loads(rows[0][1])
-        # 设备跨区后同时核对登记时告警分区与当前设备权限，不转移历史访问权。
-        self.tools.authorized_device(operator, record["device_id"])
-        if record["alarm"]["zone"] not in operator.allowed_zones:
+        try:
+            record = json.loads(rows[0][1])
+            history = [json.loads(row[0]) for row in rows]
+        except (TypeError, ValueError, KeyError) as exc:
+            raise IncidentStorageError("跟踪记录数据损坏，请联系管理员核查。") from exc
+        if not isinstance(record, dict) or record.get("alarm", {}).get("zone") not in operator.allowed_zones:
             raise AuthorizationError("没有原告警所属分区的权限。")
-        history = [json.loads(row[0]) for row in rows]
+        with contextlib.suppress(DeviceNotFoundError):
+            self.tools.authorized_device(operator, record["device_id"])
         for event in history:
             if event.get("ticket_no"):
                 event["ticket_no"] = _normalize_ticket_no(str(event["ticket_no"]))
@@ -322,8 +346,14 @@ class IncidentLog:
         visible: dict[str, bool] = {}
         authorized_items: list[dict[str, Any]] = []
         for raw, last in raw_rows:
-            evidence, event = json.loads(raw), json.loads(last)
-            device = evidence["device_id"]
+            try:
+                evidence, event = json.loads(raw), json.loads(last)
+                device = evidence["device_id"]
+                _zone = evidence["alarm"]["zone"]
+                _alarm = evidence["alarm_id"]
+            except (TypeError, ValueError, KeyError):
+                logger.warning("跳过损坏的跟踪记录行")
+                continue
             if evidence["alarm"]["zone"] not in operator.allowed_zones:
                 continue
             if device not in visible:
@@ -361,14 +391,23 @@ class IncidentLog:
 
     def act(self, alarm_id: str, body: IncidentAction, operator: OperatorContext) -> dict[str, Any]:
         record = self.get(alarm_id, operator)
+        if body.idempotency_key and record["history"]:
+            last = record["history"][-1]
+            if (
+                last.get("idempotency_key") == body.idempotency_key
+                and last.get("action") == body.action
+                and last.get("operator_id") == operator.operator_id
+            ):
+                return record
         target = _TRANSITIONS.get((record["status"], body.action))
         if body.version != record["version"] or not target:
             raise IncidentConflict("版本已变化或当前状态不允许此操作。")
         if body.action in {"approve", "return"}:
+            excluded = {"open", "confirm", "submit"} | ({"return"} if body.action == "approve" else set())
             handlers = {
                 event["operator_id"]
                 for event in record["history"]
-                if event["action"] in {"open", "confirm", "submit"}
+                if event["action"] in excluded
             }
             if (
                 operator.role not in {"zone_supervisor", "plant_admin"}
@@ -382,4 +421,5 @@ class IncidentLog:
             status=target,
             note=body.note,
             ticket_no=body.ticket_no,
+            idempotency_key=body.idempotency_key,
         )

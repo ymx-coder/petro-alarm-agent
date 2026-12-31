@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -53,6 +54,8 @@ class SessionSlotSnapshot:
     pending_interrupt_thread_id: str | None = None
     pending_interrupt_operator_id: str | None = None
     interrupted_before_restart: bool = False
+    completed_handoff_thread_id: str | None = None
+    handoff_audited_thread_id: str | None = None
 
 
 @dataclass
@@ -109,6 +112,8 @@ class SessionStore:
         self._discard = discard
         self._db_path = Path(db_path) if db_path is not None else None
         self._entries: dict[tuple[str, str, tuple[str, ...], str], _Entry] = {}
+        self._last_expire = 0.0
+        self._next_expiry = 0.0
         self._registry_lock = Lock()
         if self._db_path is not None:
             self._init_db()
@@ -162,11 +167,15 @@ class SessionStore:
                 """
                 SELECT session_key, payload_json, updated_at, version
                 FROM session_snapshots
-                WHERE updated_at >= ?
+                WHERE updated_at >= ? AND updated_at <= ? AND length(payload_json) <= 262144
                 ORDER BY updated_at DESC
+                LIMIT ?
                 """,
-                (cutoff,),
+                (cutoff, time.time() + 60, max(1, self._max_sessions) * 2),
             ).fetchall()
+            conn.execute(
+                "DELETE FROM session_snapshots WHERE updated_at > ?", (time.time() + 60,)
+            )
 
         per_operator_counts: dict[str, int] = {}
         overflow_keys: list[tuple[str, Any]] = []
@@ -184,7 +193,7 @@ class SessionStore:
                 key = (
                     str(parts[0]),
                     str(parts[1]),
-                    tuple(str(z) for z in parts[2]),
+                    tuple(sorted({str(z) for z in parts[2]})),
                     str(parts[3]),
                 )
                 data = json.loads(raw_payload)
@@ -192,11 +201,22 @@ class SessionStore:
                     raise ValueError("payload_json 非对象")
                 raw_recent = data.get("recent_messages", [])
                 safe_recent = (
-                    filter_recent_messages(raw_recent) if isinstance(raw_recent, list) else []
+                    filter_recent_messages(raw_recent[-40:]) if isinstance(raw_recent, list) else []
                 )
                 raw_entries = data.get("summary_entries", [])
                 safe_entries = (
-                    [dict(e) for e in raw_entries if isinstance(e, dict)]
+                    [
+                        {
+                            str(k)[:64]: (
+                                [str(x)[:200] for x in v[:3]]
+                                if isinstance(v, list)
+                                else str(v)[:1000]
+                            )
+                            for k, v in e.items()
+                        }
+                        for e in raw_entries[-3:]
+                        if isinstance(e, dict)
+                    ]
                     if isinstance(raw_entries, list)
                     else []
                 )
@@ -209,7 +229,7 @@ class SessionStore:
                     active_fault_code=_validated_slot(
                         data.get("active_fault_code"), _FAULT_SLOT_PATTERN
                     ),
-                    rolling_summary=raw_summary if isinstance(raw_summary, str) else "",
+                    rolling_summary=raw_summary[:8000] if isinstance(raw_summary, str) else "",
                     summary_entries=safe_entries,
                     recent_messages=safe_recent,
                     last_tool_payload=None,
@@ -275,7 +295,7 @@ class SessionStore:
         )
         payload["pending_interrupt_thread_id"] = None
         payload["pending_interrupt_operator_id"] = None
-        serialized = json.dumps(payload, ensure_ascii=False)
+        serialized = json.dumps(payload, ensure_ascii=False).encode("utf-8", "replace").decode("utf-8")
         now_ts = time.time()
         key_text = _key_str(key)
         # version/persisted 只在事务提交成功后推进；提交失败时内存状态与库内保持一致，
@@ -372,7 +392,11 @@ class SessionStore:
             logger.warning("删除过期持久化会话失败: %s", exc)
 
     def _expire(self) -> None:
-        cutoff = time.monotonic() - self._ttl
+        now_mono = time.monotonic()
+        if now_mono < self._next_expiry:
+            return
+        self._last_expire = now_mono
+        cutoff = now_mono - self._ttl
         expired = [
             key
             for key, entry in self._entries.items()
@@ -384,6 +408,11 @@ class SessionStore:
             self._delete_persisted(key, entry)
             if thread:
                 self._discard(thread)
+        self._next_expiry = (
+            min(e.last_used for e in self._entries.values()) + self._ttl
+            if self._entries
+            else now_mono + 1.0
+        )
 
     @contextmanager
     def locked(self, operator: OperatorContext, session_id: str) -> Iterator[SessionSlotSnapshot]:
@@ -398,6 +427,7 @@ class SessionStore:
                     raise StorageError("当前操作员活跃会话数已达上限，请复用既有会话或稍后重试。")
                 entry = _Entry()
                 self._entries[key] = entry
+                self._next_expiry = 0.0
             else:
                 entry = self._entries[key]
             entry.users += 1
@@ -405,7 +435,13 @@ class SessionStore:
         succeeded = False
         try:
             with entry.lock:
-                backup_snapshot = deepcopy(entry.snapshot)
+                _s = entry.snapshot
+                backup_snapshot = _dc_replace(
+                    _s,
+                    summary_entries=[dict(e) for e in _s.summary_entries],
+                    recent_messages=[dict(m) for m in _s.recent_messages],
+                    last_tool_payload=deepcopy(_s.last_tool_payload),
+                )
                 backup_last_used = entry.last_used
                 backup_version = entry.version
                 backup_persisted = entry.persisted
@@ -425,6 +461,13 @@ class SessionStore:
                     # 本轮新登记的人工中断不能随回滚消失：checkpoint 还在，
                     # 丢掉 pending 会让后续普通轮次绕过人工确认。保留登记，
                     # 使审计/持久化失败后仍可通过恢复流程重试。
+                    if failed_snapshot.completed_handoff_thread_id:
+                        entry.snapshot.completed_handoff_thread_id = (
+                            failed_snapshot.completed_handoff_thread_id
+                        )
+                        entry.snapshot.handoff_audited_thread_id = (
+                            failed_snapshot.handoff_audited_thread_id
+                        )
                     if (
                         failed_snapshot.pending_interrupt_thread_id
                         and not backup_snapshot.pending_interrupt_thread_id

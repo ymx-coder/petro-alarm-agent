@@ -70,6 +70,13 @@ class OfflineSQLiteRepository(PetroRepository):
         with closing(self._connect()) as conn:
             return self._tables_empty(conn)
 
+    def needs_seed(self) -> bool:
+        with closing(self._connect()) as conn:
+            return any(
+                not conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone()
+                for name in ("devices", "alarms", "sop_documents")
+            )
+
     def ping(self) -> bool:
         """readyz 连通性真查（99）：库文件须存在且核心表齐全，只 SELECT 1 不算。
 
@@ -246,7 +253,7 @@ class OfflineSQLiteRepository(PetroRepository):
         alarms: list[AlarmRecord],
         sops: list[SOPDocument],
     ) -> None:
-        if not self.is_empty():
+        if not self.needs_seed():
             return
         device_ids = {device.device_id.strip().upper() for device in devices}
         if any(alarm.device_id.strip().upper() not in device_ids for alarm in alarms):
@@ -258,10 +265,14 @@ class OfflineSQLiteRepository(PetroRepository):
         with closing(self._connect()) as conn, conn:
             # 向量生成可能较慢。取得写锁后再检查，防止并行启动覆盖其他进程写入的台账。
             conn.execute("BEGIN IMMEDIATE")
-            if not self._tables_empty(conn):
+            empty = {
+                name: not conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone()
+                for name in ("devices", "alarms", "sop_documents")
+            }
+            if not any(empty.values()):
                 return
 
-            for dev in devices:
+            for dev in devices if empty["devices"] else []:
                 dev_id = dev.device_id.strip().upper()
                 conn.execute(
                     """
@@ -291,7 +302,7 @@ class OfflineSQLiteRepository(PetroRepository):
                         (dev_id, alias),
                     )
 
-            for alarm in alarms:
+            for alarm in alarms if empty["alarms"] else []:
                 conn.execute(
                     """
                     INSERT INTO alarms (
@@ -312,7 +323,7 @@ class OfflineSQLiteRepository(PetroRepository):
                     ),
                 )
 
-            for doc, vec in zip(sops, sop_vectors, strict=True):
+            for doc, vec in zip(sops, sop_vectors, strict=True) if empty["sop_documents"] else []:
                 conn.execute(
                     """
                     INSERT INTO sop_documents (
@@ -353,7 +364,12 @@ class OfflineSQLiteRepository(PetroRepository):
                 f"SELECT * FROM devices WHERE UPPER(zone) IN ({placeholders})",
                 tuple(normalized_zones),
             ).fetchall()
-            alias_rows = conn.execute("SELECT device_id, alias FROM device_aliases").fetchall()
+            alias_rows = conn.execute(
+                f"SELECT a.device_id, a.alias FROM device_aliases a "
+                f"JOIN devices d ON UPPER(d.device_id)=UPPER(a.device_id) "
+                f"WHERE UPPER(d.zone) IN ({placeholders})",
+                tuple(normalized_zones),
+            ).fetchall()
 
         alias_map: dict[str, list[str]] = {}
         for row in alias_rows:
@@ -440,18 +456,24 @@ class OfflineSQLiteRepository(PetroRepository):
     ) -> list[AlarmRecord]:
         validate_hours(hours)
         normalized_id = device_id.strip().upper()
-        with closing(self._connect()) as conn:
-            rows = conn.execute(
-                "SELECT * FROM alarms WHERE UPPER(device_id) = ? ORDER BY triggered_at DESC, alarm_id ASC",
-                (normalized_id,),
-            ).fetchall()
-        if not rows:
-            return []
         ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT * FROM alarms WHERE UPPER(device_id) = ? "
+                "AND triggered_at >= ? AND triggered_at <= ? "
+                "ORDER BY triggered_at DESC, alarm_id ASC LIMIT 5000",
+                (normalized_id, cutoff.isoformat(), ref.isoformat()),
+            ).fetchall()
         results: list[AlarmRecord] = []
         for row in rows:
-            ts = _normalize_utc(datetime.fromisoformat(row["triggered_at"]))
+            try:
+                ts = _normalize_utc(datetime.fromisoformat(row["triggered_at"]))
+                payload = json.loads(row["sensor_payload"])
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
             if cutoff <= ts <= ref:
                 results.append(
                     AlarmRecord(
@@ -462,7 +484,7 @@ class OfflineSQLiteRepository(PetroRepository):
                         severity=row["severity"],
                         title=row["title"],
                         description=row["description"],
-                        sensor_payload=json.loads(row["sensor_payload"]),
+                        sensor_payload=payload,
                         triggered_at=ts,
                     )
                 )
@@ -498,23 +520,26 @@ class OfflineSQLiteRepository(PetroRepository):
         validate_search_mode(mode)
         clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
         # 只校验过滤集向量（69）：其他设备类型的坏向量不阻断本次检索。
-        query_vec = self._index.query(
+        snap = self._index.query_snapshot(
             query,
             self._load_sops,
             include=(lambda doc: doc.device_type.strip().lower() == clean_type)
             if clean_type
             else None,
         )
-        if query_vec is None:
+        if snap is None:
             return []
-        with closing(self._connect()) as conn:
-            if clean_type:
-                rows = conn.execute(
-                    "SELECT * FROM sop_documents WHERE LOWER(device_type) = ?",
-                    (clean_type,),
-                ).fetchall()
-            else:
-                rows = conn.execute("SELECT * FROM sop_documents").fetchall()
+        query_vec, snap_docs, snap_vecs = snap
+        rows = [
+            {
+                "doc_id": doc.doc_id, "title": doc.title, "section": doc.section,
+                "device_type": doc.device_type, "fault_codes": json.dumps(doc.fault_codes),
+                "content": doc.content, "citation": doc.citation,
+                "embedding": json.dumps(vec),
+            }
+            for doc, vec in zip(snap_docs, snap_vecs, strict=True)
+            if not clean_type or doc.device_type.strip().lower() == clean_type
+        ]
 
         extracted_codes = set(extract_fault_codes(query))
         if fault_code and fault_code.strip():

@@ -302,7 +302,13 @@ class Settings(BaseSettings):
             )
         validate_passcode_config(self.demo_operator_passcode, field_name="DEMO_OPERATOR_PASSCODE")
         validate_passcode_config(self.admin_demo_passcode, field_name="ADMIN_DEMO_PASSCODE")
-        self.resolve_operator_passcodes()
+        explicit = self.resolve_operator_passcodes()
+        admin_pc = explicit.get("admin_chief", self.admin_demo_passcode)
+        others = {self.demo_operator_passcode} | {
+            v for k, v in explicit.items() if k != "admin_chief"
+        }
+        if admin_pc and admin_pc in others:
+            raise ValueError("管理员口令不得与普通操作员口令相同。")
         parse_trusted_proxies(self.trusted_proxies)
         return self
 

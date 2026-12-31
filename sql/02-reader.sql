@@ -23,3 +23,5 @@ $$;
 GRANT USAGE ON SCHEMA public TO alarm_reader;
 GRANT SELECT ON devices, device_aliases, alarms, sop_documents TO alarm_reader;
 ALTER ROLE alarm_reader SET default_transaction_read_only = on;
+ALTER ROLE alarm_reader SET statement_timeout = '5s';
+ALTER ROLE alarm_reader CONNECTION LIMIT 10;

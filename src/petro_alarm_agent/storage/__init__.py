@@ -20,7 +20,7 @@ def seed_offline_if_empty(repo: PetroRepository, settings: Settings) -> None:
     if (
         settings.app_env != "development"
         or repo.backend_name != "offline_sqlite"
-        or not repo.is_empty()
+        or not getattr(repo, "needs_seed", repo.is_empty)()
     ):
         return
     devices_path = settings.data_dir / "devices.json"

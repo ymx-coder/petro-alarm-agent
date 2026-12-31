@@ -85,13 +85,12 @@ def _corpus_fingerprint(docs: list[SOPDocument], raw_vectors: list[Any]) -> str:
         digest.update(b"\0")
         digest.update(",".join(sorted(doc.fault_codes)).encode("utf-8"))
         digest.update(b"\n")
-    digest.update(
-        json.dumps(
-            raw_vectors,
-            default=lambda value: value.tolist() if isinstance(value, np.ndarray) else str(value),
-            separators=(",", ":"),
-        ).encode("utf-8")
-    )
+    try:
+        arr = np.asarray(raw_vectors, dtype=np.float32)
+        digest.update(str(arr.shape).encode())
+        digest.update(arr.tobytes())
+    except (TypeError, ValueError):
+        digest.update(json.dumps(raw_vectors, default=str).encode("utf-8"))
     return digest.hexdigest()
 
 
@@ -147,6 +146,16 @@ class SOPIndex:
             return False
         return bool(np.allclose(stored[order], expected, atol=3e-3))
 
+    def query_snapshot(
+        self,
+        text: str,
+        load_corpus: Callable[[], tuple[list[SOPDocument], list[Any]]],
+        *,
+        include: Callable[[SOPDocument], bool] | None = None,
+    ) -> tuple[np.ndarray, list[SOPDocument], list[Any]] | None:
+        result = self._query_inner(text, load_corpus, include=include)
+        return result
+
     def query(
         self,
         text: str,
@@ -154,14 +163,24 @@ class SOPIndex:
         *,
         include: Callable[[SOPDocument], bool] | None = None,
     ) -> np.ndarray | None:
+        result = self._query_inner(text, load_corpus, include=include)
+        return result[0] if result else None
+
+    def _query_inner(
+        self,
+        text: str,
+        load_corpus: Callable[[], tuple[list[SOPDocument], list[Any]]],
+        *,
+        include: Callable[[SOPDocument], bool] | None = None,
+    ) -> tuple[np.ndarray, list[SOPDocument], list[Any]] | None:
         """返回归一化查询向量。
 
         每次都重新加载语料并比对指纹（55），不再首查后永不失效；向量完整性
         只校验 include 过滤后的集合（69），过滤外规程的坏向量不阻断本次检索。
         离线 LSA 仍按全量语料拟合，因为存储向量就是在全量语料上生成的。
         """
+        docs, stored_raw = load_corpus()
         with self._lock:
-            docs, stored_raw = load_corpus()
             if not docs:
                 self._fingerprint = None
                 self._validated_selection = None
@@ -219,12 +238,15 @@ class SOPIndex:
                     )
                 self._validated_selection = selection
                 self._validated_mode = getattr(self._client, "mode", None)
-            raw_query = self._client.embed_query(text)
-            if getattr(self._client, "mode", None) != self._validated_mode:
+            validated_mode = self._validated_mode
+            snapshot = (docs, stored_raw)
+        raw_query = self._client.embed_query(text)
+        if getattr(self._client, "mode", None) != validated_mode:
+            with self._lock:
                 self._validated_selection = None
                 self._validated_mode = None
-                raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
-            q_vec = _normalize_vector(raw_query)
-            if q_vec.size != expected_dim:
-                raise StorageError("查询向量维度与存储索引不一致。")
-            return q_vec
+            raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
+        q_vec = _normalize_vector(raw_query)
+        if q_vec.size != expected_dim:
+            raise StorageError("查询向量维度与存储索引不一致。")
+        return q_vec, snapshot[0], snapshot[1]

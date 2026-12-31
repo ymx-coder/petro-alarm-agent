@@ -55,10 +55,10 @@ class PostgresRepository(PetroRepository):
         self.database_url = database_url
         self._index = SOPIndex(embedding_client)
 
-    def _connect(self, *, seed: bool = False) -> psycopg.Connection[dict[str, Any]]:
+    def _connect(self, *, seed: bool = False, long: bool = False) -> psycopg.Connection[dict[str, Any]]:
         try:
             # 服务请求仅允许读事务。初始化必须在独立入口显式选择写连接。
-            options = "-c statement_timeout=5000"
+            options = f"-c statement_timeout={30000 if long else 5000}"
             if not seed:
                 options += " -c default_transaction_read_only=on"
             return psycopg.connect(
@@ -330,7 +330,7 @@ class PostgresRepository(PetroRepository):
         )
 
     def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._connect(long=True) as conn, conn.cursor() as cur:
             return self._fetch_sops(cur)
 
     def _sop_manifest_matches(
@@ -446,15 +446,21 @@ class PostgresRepository(PetroRepository):
         validate_search_mode(mode)
         clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
         # 只校验过滤集向量（69），与离线后端同一口径。
-        vector = self._index.query(
-            query,
-            self._load_sops,
-            include=(lambda doc: doc.device_type.strip().lower() == clean_type)
-            if clean_type
-            else None,
-        )
-        if vector is None:
-            return []
+        with self._connect(long=True) as conn, conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            snapshot = self._fetch_sops(cur)
+            vector = self._index.query(
+                query,
+                lambda: snapshot,
+                include=(lambda doc: doc.device_type.strip().lower() == clean_type)
+                if clean_type
+                else None,
+            )
+            if vector is None:
+                return []
+            return self._search_sops_sql(cur, query, vector, fault_code, clean_type, top_k, mode)
+
+    def _search_sops_sql(self, cur, query, vector, fault_code, clean_type, top_k, mode):
         codes = set(extract_fault_codes(query))
         if fault_code and fault_code.strip():
             codes.add(fault_code.strip().upper())
@@ -481,9 +487,8 @@ class PostgresRepository(PetroRepository):
             "kind": clean_type,
             "limit": top_k,
         }
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(sql, params)
-            rows = cur.fetchall()
+        cur.execute(sql, params)
+        rows = cur.fetchall()
 
         return [
             SOPSearchHit(

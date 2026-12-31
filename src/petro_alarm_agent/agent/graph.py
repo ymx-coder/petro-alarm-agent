@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import uuid
 from collections.abc import AsyncIterator
@@ -19,7 +20,6 @@ from petro_alarm_agent.agent.memory import (
     compact_answer_preserving_citations,
     count_messages_tokens,
     count_tokens,
-    extract_citations,
     filter_recent_messages,
     make_summary_entry,
     render_rolling_summary,
@@ -79,12 +79,16 @@ class AlarmTroubleshootingAgent:
         self._pending_interrupt_audits: dict[str, dict[str, Any]] = {}
         self._resumed_handoffs: dict[str, dict[str, Any]] = {}
         self._handoff_audited: set[str] = set()
+        self._turn_bundle: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+            f"prompt_bundle_{id(self)}", default=None
+        )
         self._graph = self._build_graph()
 
     @property
     def prompt_bundle(self) -> dict[str, Any]:
-        # 每次访问按 mtime 检查提示词文件，更新后无需重启即可生效；
-        # 文件临时不可读/损坏时保留上一份可用版本，不阻断排查。
+        frozen = self._turn_bundle.get()
+        if frozen is not None:
+            return frozen
         try:
             self._prompt_bundle = load_prompt_bundle(
                 self._settings.prompts_dir, self._prompt_version
@@ -169,6 +173,7 @@ class AlarmTroubleshootingAgent:
             "manual_action_guidance": None,
             "candidate_devices": [],
             "citations": [],
+            "explicit_fault_code": explicit_code,
         }
 
     @staticmethod
@@ -241,9 +246,9 @@ class AlarmTroubleshootingAgent:
             candidate_devices = [c.model_dump() for c in candidates]
             payload = {"query": q, "candidates": candidate_devices}
             if candidate_devices:
-                # 即便只剩一个高相似候选，仍须值班员明确给出设备号。
                 active_device = None
-                active_code = None
+                # 本轮显式给出的故障码保留待设备确认，旧设备故障码才清（极限#17）
+                active_code = state.get("explicit_fault_code")
             # 解析失败（无候选）时保留原设备/故障码与历史上下文，不清空。
 
         elif tool_name == "get_device_status":
@@ -357,11 +362,13 @@ class AlarmTroubleshootingAgent:
                 "content": compact_answer_preserving_citations(answer, max_chars=240),
                 # 内部标记本轮工具，溢出进滚动摘要时保留工具归属与引用。
                 "tool": tool_name,
+                "citations": list(state.get("citations") or [])[:3],
             },
         ]
         max_entries = self._settings.max_recent_messages * 2
         new_summary = rolling_summary
         overflowed = False
+        remote_summaries = 0
         while len(updated_recent) > max_entries:
             overflowed = True
             if len(updated_recent) >= 2 and updated_recent[0]["role"] == "user" and updated_recent[1]["role"] == "assistant":
@@ -376,20 +383,23 @@ class AlarmTroubleshootingAgent:
                 a_text = dropped["content"] if dropped["role"] == "assistant" else ""
                 oldest_tool = dropped.get("tool")
 
-            llm_summary = self._llm.summarize_turn(
-                previous_summary=new_summary,
-                active_device_id=active_device,
-                active_fault_code=active_code,
-                tool_name=oldest_tool,
-                user_message=u_text,
-                answer=a_text,
-            )
+            llm_summary = None
+            if remote_summaries < 1:
+                remote_summaries += 1
+                llm_summary = self._llm.summarize_turn(
+                    previous_summary=new_summary,
+                    active_device_id=active_device,
+                    active_fault_code=active_code,
+                    tool_name=oldest_tool,
+                    user_message=u_text,
+                    answer=a_text,
+                )
             entry = make_summary_entry(
                 tool_name=oldest_tool,
                 user_message=u_text,
                 answer=llm_summary or a_text,
                 # 模型摘要可能改掉出处，引用从原回答提取并显式保留。
-                citations=extract_citations(a_text),
+                citations=list(oldest_answer.get("citations") or []),
             )
             summary_entries.append(entry)
             summary_entries = summary_entries[-3:]
@@ -421,7 +431,7 @@ class AlarmTroubleshootingAgent:
     def _node_human_interrupt(self, state: TroubleshootingState) -> dict[str, Any]:
         raw_category = state.get("control_category")
         category = (
-            raw_category
+            raw_category.strip()[:64]
             if isinstance(raw_category, str)
             and raw_category.strip()
             and raw_category.strip().lower() not in {"none", "null"}
@@ -475,16 +485,20 @@ class AlarmTroubleshootingAgent:
     ) -> ChatTurnResponse:
         """执行单轮排查工作流，返回完整结构化响应。"""
         validate_operator_context(operator)
-        with self._sessions.locked(operator, session_id) as snapshot:
-            return self._invoke_locked(
-                session_id=session_id,
-                user_message=user_message,
-                operator=operator,
-                device_id_hint=device_id_hint,
-                fault_code_hint=fault_code_hint,
-                request_id=request_id or f"req-{uuid.uuid4().hex[:8]}",
-                snapshot=snapshot,
-            )
+        token = self._turn_bundle.set(self.prompt_bundle)
+        try:
+            with self._sessions.locked(operator, session_id) as snapshot:
+                return self._invoke_locked(
+                    session_id=session_id,
+                    user_message=user_message,
+                    operator=operator,
+                    device_id_hint=device_id_hint,
+                    fault_code_hint=fault_code_hint,
+                    request_id=request_id or f"req-{uuid.uuid4().hex[:8]}",
+                    snapshot=snapshot,
+                )
+        finally:
+            self._turn_bundle.reset(token)
 
     def _invoke_locked(
         self,
@@ -543,6 +557,10 @@ class AlarmTroubleshootingAgent:
                             details={"category": payload.get("category")},
                         )
                     except Exception:
+                        while len(self._pending_interrupt_audits) >= 256:
+                            self._pending_interrupt_audits.pop(
+                                next(iter(self._pending_interrupt_audits))
+                            )
                         self._pending_interrupt_audits[turn_thread_id] = {
                             "operator_id": operator.operator_id,
                             "resource_id": payload.get("device_id") or "unknown",
@@ -669,6 +687,8 @@ class AlarmTroubleshootingAgent:
             del self._pending_interrupt_audits[pending]
         # 已恢复过的线程不重复 invoke 图（审计/持久化失败后重试走墓碑缓存）。
         resumed = self._resumed_handoffs.get(pending)
+        if resumed is None and snapshot.completed_handoff_thread_id == pending:
+            resumed = {"answer": "人工接管回执已记录。", "active_device_id": snapshot.active_device_id}
         if resumed is None:
             resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
             self._resumed_handoffs[pending] = {
@@ -676,11 +696,16 @@ class AlarmTroubleshootingAgent:
                 "active_device_id": resumed.get("active_device_id"),
             }
             resumed = self._resumed_handoffs[pending]
+            snapshot.completed_handoff_thread_id = pending
             while len(self._resumed_handoffs) > 128:
                 self._resumed_handoffs.pop(next(iter(self._resumed_handoffs)))
         # 先写审计、成功后才清 pending 并删 checkpoint；审计失败时两者都保留可重试，
         # 已审计的墓碑防止重试重复登记 HUMAN_HANDOFF。
-        if self._audit is not None and pending not in self._handoff_audited:
+        if (
+            self._audit is not None
+            and pending not in self._handoff_audited
+            and snapshot.handoff_audited_thread_id != pending
+        ):
             self._audit.record(
                 event_type="HUMAN_HANDOFF",
                 operator_id=operator.operator_id,
@@ -689,6 +714,7 @@ class AlarmTroubleshootingAgent:
                 details=ack_payload,
             )
             self._handoff_audited.add(pending)
+            snapshot.handoff_audited_thread_id = pending
             if len(self._handoff_audited) > 256:
                 self._handoff_audited = set(list(self._handoff_audited)[-128:])
         snapshot.pending_interrupt_thread_id = None
@@ -755,8 +781,12 @@ class AlarmTroubleshootingAgent:
                 cancelled = True
                 raise
             except PetroAgentError as exc:
-                # 流已建立，不能再修改 HTTP 状态码。
-                yield "error", {"error_code": exc.error_code, "message": exc.message}
+                msg = (
+                    "越权访问被拒绝：当前操作员无权访问目标资源或分区。"
+                    if isinstance(exc, AuthorizationError)
+                    else exc.message
+                )
+                yield "error", {"error_code": exc.error_code, "message": msg}
                 completed = True
                 yield (
                     "done",

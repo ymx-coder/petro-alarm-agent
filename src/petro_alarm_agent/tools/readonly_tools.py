@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -31,6 +32,20 @@ from petro_alarm_agent.storage.audit_store import AuditStore
 from petro_alarm_agent.storage.base import PetroRepository
 
 logger = logging.getLogger("petro_alarm_agent.tools")
+
+
+def _bounded_metrics(metrics: Any) -> dict[str, Any]:
+    if not isinstance(metrics, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for key, value in list(metrics.items())[:20]:
+        if isinstance(value, (int, float, bool)) or value is None:
+            out[str(key)[:64]] = value
+        elif isinstance(value, str):
+            out[str(key)[:64]] = value[:200]
+        else:
+            out[str(key)[:64]] = str(value)[:200]
+    return out
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -62,13 +77,13 @@ class ReadonlyToolService:
         """评估高危区设备/机器人遥测回传新鲜度；回传时间超前参考时钟超过 60 秒标记为 clock_skew_future。"""
         now = _ensure_utc(self._reference_time) if self._reference_time is not None else datetime.now(UTC)
         reported = _ensure_utc(last_reported_at)
-        raw_age_sec = int((now - reported).total_seconds())
-        if raw_age_sec < -60:
-            return raw_age_sec, "clock_skew_future"
-        age_sec = max(0, raw_age_sec)
-        if age_sec <= 300:
+        raw = (now - reported).total_seconds()
+        if raw < -60:
+            return int(raw), "clock_skew_future"
+        age_sec = max(0, int(raw))
+        if raw <= 300:
             return age_sec, "fresh"
-        if age_sec <= 1800:
+        if raw <= 1800:
             return age_sec, "delayed"
         return age_sec, "stale"
 
@@ -91,14 +106,17 @@ class ReadonlyToolService:
             **(details or {}),
         )
         if self._audit is not None:
-            self._audit.record(
-                event_type=event_type,
-                operator_id=operator.operator_id,
-                resource_id=resource_id,
-                session_id=session_id,
-                request_id=request_id,
-                details=details,
-            )
+            try:
+                self._audit.record(
+                    event_type=event_type,
+                    operator_id=operator.operator_id,
+                    resource_id=resource_id,
+                    session_id=session_id,
+                    request_id=request_id,
+                    details=details,
+                )
+            except Exception as exc:  # 只读查询不被审计故障拖垮
+                logger.warning("审计写入失败（已隔离）: %s", exc)
 
     def authorized_device(self, operator: OperatorContext, device_id: str) -> DeviceRecord:
         """按标准位号取设备并核验分区。上层无需绕过服务层直接访问仓库。"""
@@ -123,7 +141,7 @@ class ReadonlyToolService:
         """预检可同时用于 HTTP 流建立前和直接调用图的场景。一次聚焦一个设备与故障。"""
         try:
             validate_operator_context(operator)
-            clean = sanitize_text_input(message, field_name="message", max_length=2000)
+            clean = sanitize_text_input(message, field_name="message", max_length=2000, allow_multiline=True)
             check_bulk_export_or_unauthorized_scope(clean, operator)
             devices = set(extract_device_ids(clean))
             codes = set(extract_fault_codes(clean))
@@ -176,7 +194,7 @@ class ReadonlyToolService:
         candidates = self._repo.resolve_devices(
             clean_q,
             allowed_zones=operator.allowed_zones,
-            limit=max(1, min(limit, 10)),
+            limit=max(1, min(int(limit) if isinstance(limit,(int,float)) and math.isfinite(limit) else 5, 10)),
         )
         self._audit_event(
             event_type="TOOL_CALL",
@@ -211,14 +229,6 @@ class ReadonlyToolService:
             )
             raise
 
-        self._audit_event(
-            event_type="TOOL_CALL",
-            operator=operator,
-            resource_id=record.device_id,
-            session_id=session_id,
-            request_id=request_id,
-            details={"tool": "get_device_status", "zone": record.zone, "compact": compact},
-        )
         if compact:
             recent = [
                 a
@@ -227,18 +237,28 @@ class ReadonlyToolService:
                 )
                 if a.zone in operator.allowed_zones
             ]
-            return CompactDeviceStatus(
+            result = CompactDeviceStatus(
                 device_id=record.device_id,
                 name=record.name,
                 zone=record.zone,
                 status=record.status,
-                key_metrics=record.latest_metrics,
+                key_metrics=_bounded_metrics(record.latest_metrics),
                 last_reported_at=record.last_reported_at.isoformat(),
                 alarm_count_24h=len(recent),
                 critical_alarm_count_24h=sum(1 for a in recent if a.severity == "CRITICAL"),
                 latest_fault_code=recent[0].fault_code if recent else None,
             ).model_dump()
-        return record.model_dump(mode="json")
+        else:
+            result = record.model_dump(mode="json")
+        self._audit_event(
+            event_type="TOOL_CALL",
+            operator=operator,
+            resource_id=record.device_id,
+            session_id=session_id,
+            request_id=request_id,
+            details={"tool": "get_device_status", "zone": record.zone, "compact": compact},
+        )
+        return result
 
     def get_recent_alarms(
         self,
@@ -274,8 +294,9 @@ class ReadonlyToolService:
         # 分区调整后设备历史告警可能属于旧分区，仍须按告警本身的授权范围过滤。
         alarms = [alarm for alarm in alarms if alarm.zone in operator.allowed_zones]
         if limit is not None:
-            # limit<=0 钳位到 1 条，不能把“只要 0/负数条”解释成返回全部。
-            alarms = alarms[: max(1, int(limit))]
+            if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit):
+                raise ValidationError("limit 必须为有限数值。")
+            alarms = alarms[: max(1, min(int(limit), 1000))]
         self._audit_event(
             event_type="TOOL_CALL",
             operator=operator,
@@ -326,14 +347,18 @@ class ReadonlyToolService:
             raise
 
         clean_fault = validate_fault_code(fault_code) if (fault_code and fault_code.strip()) else None
-        clean_type = device_type.strip().lower() if (device_type and device_type.strip()) else None
+        clean_type = (
+            sanitize_text_input(device_type, field_name="device_type", max_length=64).lower()
+            if (device_type and device_type.strip())
+            else None
+        )
         if mode not in {"hybrid", "vector_only"}:
             raise ValidationError("未知规程检索模式。")
         hits = self._repo.search_sops(
             clean_q,
             fault_code=clean_fault,
             device_type=clean_type,
-            top_k=max(1, min(top_k, 20)),
+            top_k=max(1, min(int(top_k) if isinstance(top_k,(int,float)) and math.isfinite(top_k) else 5, 20)),
             mode=mode,
         )
         self._audit_event(

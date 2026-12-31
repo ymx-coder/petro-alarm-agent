@@ -64,6 +64,11 @@ services:
       AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-60}
       CHAT_RATE_LIMIT_PER_MINUTE: ${CHAT_RATE_LIMIT_PER_MINUTE:-60}
       CHAT_MAX_CONCURRENCY: ${CHAT_MAX_CONCURRENCY:-16}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CHAT_QUEUE_TIMEOUT_SECONDS: ${CHAT_QUEUE_TIMEOUT_SECONDS:-10}
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
+      API_MAX_CONCURRENCY: ${API_MAX_CONCURRENCY:-64}
+      UNAUTH_AUDIT_RATE_LIMIT_PER_MINUTE: ${UNAUTH_AUDIT_RATE_LIMIT_PER_MINUTE:-60}
       EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
@@ -97,7 +102,7 @@ services:
       - sh
       - -c
       - >-
-        petro-guard && python scripts/generate_data.py --load-postgres ||
+        [ "$$APP_ENV" = "production" ] && unset REPLAY_REFERENCE_TIME; petro-guard && python scripts/generate_data.py --load-postgres ||
         { echo "WARN: seed 未完成（常见于旧卷样例与新版不一致），api 将使用已有卷数据继续启动；如需严格失败设 SEED_STRICT=true" >&2;
         [ "$$SEED_STRICT" = "true" ] && exit 1; exit 0; }
     restart: "no"
@@ -130,6 +135,11 @@ services:
       AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-60}
       CHAT_RATE_LIMIT_PER_MINUTE: ${CHAT_RATE_LIMIT_PER_MINUTE:-60}
       CHAT_MAX_CONCURRENCY: ${CHAT_MAX_CONCURRENCY:-16}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CHAT_QUEUE_TIMEOUT_SECONDS: ${CHAT_QUEUE_TIMEOUT_SECONDS:-10}
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
+      API_MAX_CONCURRENCY: ${API_MAX_CONCURRENCY:-64}
+      UNAUTH_AUDIT_RATE_LIMIT_PER_MINUTE: ${UNAUTH_AUDIT_RATE_LIMIT_PER_MINUTE:-60}
       EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
@@ -164,7 +174,7 @@ services:
     command:
       - sh
       - -c
-      - "petro-guard && exec uvicorn petro_alarm_agent.api.app:app --app-dir src --host 0.0.0.0 --port 8080"
+      - "[ \"$$APP_ENV\" = \"production\" ] && unset REPLAY_REFERENCE_TIME; petro-guard && exec uvicorn petro_alarm_agent.api.app:app --app-dir src --host 0.0.0.0 --port 8080"
 
 volumes:
   demo_pgdata:

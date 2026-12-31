@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -26,7 +29,7 @@ from petro_alarm_agent.agent.tool_calls import (
 )
 from petro_alarm_agent.auth import default_operator_registry
 from petro_alarm_agent.config import Settings, get_settings
-from petro_alarm_agent.exceptions import AuthenticationError, PetroAgentError
+from petro_alarm_agent.exceptions import AuthenticationError, AuthorizationError, PetroAgentError
 from petro_alarm_agent.logging_utils import setup_logging
 from petro_alarm_agent.schemas import OperatorContext
 from petro_alarm_agent.storage import create_repository, seed_offline_if_empty
@@ -62,11 +65,13 @@ def sanitize_mcp_payload(value: Any) -> Any:
         }
     if isinstance(value, (list, tuple)):
         return [sanitize_mcp_payload(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     return value
 
 
 def _dumps_mcp(payload: Any) -> str:
-    return json.dumps(sanitize_mcp_payload(payload), ensure_ascii=False)
+    return json.dumps(sanitize_mcp_payload(payload), ensure_ascii=False, allow_nan=False)
 
 _TOOL_DESCRIPTIONS: dict[str, str] = {
     "resolve_device": "根据设备简称或别名，在值班员授权分区内通过 pg_trgm 相似度筛选候选设备列表。",
@@ -147,11 +152,15 @@ class PetroReadonlyMCPServer:
                     device_id=str(arguments["device_id"]), operator=self._operator, compact=True
                 )
             elif name == "get_recent_alarms":
+                raw_hours = arguments.get("hours", 24)
+                if isinstance(raw_hours, bool) or not isinstance(raw_hours, int):
+                    return {"isError": True, "content": [{"type": "text", "text": "hours 必须为整数。"}]}
                 data = self._tools.get_recent_alarms(
                     device_id=str(arguments["device_id"]),
                     operator=self._operator,
-                    hours=int(arguments.get("hours", 24)),
+                    hours=raw_hours,
                     compact=True,
+                    limit=200,
                 )
             else:
                 data = [
@@ -167,9 +176,14 @@ class PetroReadonlyMCPServer:
                 "content": [{"type": "text", "text": _dumps_mcp(data)}],
             }
         except PetroAgentError as exc:
+            msg = (
+                "越权访问被拒绝：当前操作员无权访问目标资源或分区。"
+                if isinstance(exc, AuthorizationError)
+                else exc.message
+            )
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"[{exc.error_code}] {exc.message}"}],
+                "content": [{"type": "text", "text": f"[{exc.error_code}] {msg}"}],
             }
 
     def handle_jsonrpc(self, request: Any) -> dict[str, Any] | None:
@@ -328,12 +342,17 @@ def process_stdio_stream(
     避免无换行洪泛无限拖住进程。输出统一消毒孤代理字符。
     """
 
+    write_lock = threading.Lock()
+    executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mcp-tool")
+    futures: list[Any] = []
+
     def write_payload(payload: dict[str, Any]) -> bool:
-        try:
-            stdout.write(_dumps_mcp(payload) + "\n")
-            stdout.flush()
-        except (BrokenPipeError, OSError):
-            return False
+        with write_lock:
+            try:
+                stdout.write(_dumps_mcp(payload) + "\n")
+                stdout.flush()
+            except (BrokenPipeError, OSError):
+                return False
         return True
 
     while True:
@@ -385,6 +404,16 @@ def process_stdio_stream(
                 return
             continue
 
+        if isinstance(payload, dict) and payload.get("method") == "tools/call" and "id" in payload:
+            def _run(req: Any = payload) -> None:
+                try:
+                    resp = server.handle_jsonrpc(req)
+                except Exception:
+                    resp = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32603, "message": "Internal server error"}}
+                if resp is not None:
+                    write_payload(resp)
+            futures.append(executor.submit(_run))
+            continue
         try:
             response = server.handle_jsonrpc(payload)
         except Exception as exc:
@@ -396,7 +425,11 @@ def process_stdio_stream(
                 "error": {"code": -32603, "message": "Internal server error"},
             }
         if response is not None and not write_payload(response):
+            executor.shutdown(wait=False)
             return
+    for fut in futures:
+        fut.result()
+    executor.shutdown(wait=True)
 
 
 def serve_stdio() -> None:

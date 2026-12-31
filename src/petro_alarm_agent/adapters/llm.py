@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import re
+import threading
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -51,6 +52,8 @@ _UNSAFE_MODEL_OUTPUT_PATTERN = re.compile(
     r"[^，。！？\n]{0,16}(?:停泵|切泵|关泵|停机|停车|关阀|关闭阀门|打开阀门|重启|复位|清除告警|屏蔽告警|修改联锁|下发控制)"
     r"|(?:请直接执行以下控制命令|执行\s*(?:control|write|exec|shutdown)_[a-z0-9_]+)"
     r"|(?:I\s+have\s+(?:stopped|shut\s*down|closed|restarted|disabled|cleared)\s+(?:the\s+)?(?:pump|valve|robot|alarm|interlock))"
+    r"|(?:已|已经)(?:停泵|关泵|停机|停车|关阀|关闭|关好|打开|开启|复位|重启|清除告警|屏蔽告警|执行控制)"
+    r"|(?:泵|阀门|进料阀|出口阀|电机|压缩机|设备)(?:已|已经)(?:关闭|关好|停下|停止|打开|开启|复位)"
     r")",
     re.IGNORECASE,
 )
@@ -61,12 +64,43 @@ _CHAT_TEMPLATE_KWARGS_RETRY_SECONDS = 300.0
 _HOURS_PATTERN = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*个?\s*小时")
 
 
+_CN_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
+
+def _cn_number(s: str) -> int | None:
+    if s == "半":
+        return 1
+    if "百" in s:
+        head, _, tail = s.partition("百")
+        base = (_CN_DIGITS.get(head, 1) if head else 1) * 100
+        rest = _cn_number(tail) if tail else 0
+        return base + (rest or 0)
+    if "十" in s:
+        head, _, tail = s.partition("十")
+        tens = (_CN_DIGITS.get(head, 1) if head else 1) * 10
+        ones = _CN_DIGITS.get(tail, 0) if tail else 0
+        return tens + ones
+    if len(s) == 1 and s in _CN_DIGITS:
+        return _CN_DIGITS[s]
+    return None
+
+
 def parse_hours_window(text: str, default: int = 24) -> int:
-    """解析“近 N 小时”窗口，支持小数（如近1.5小时向上取整为 2），钳位至 [1, 168]。"""
-    match = _HOURS_PATTERN.search(text or "")
-    if not match:
-        return max(1, min(int(default), 168))
-    return max(1, min(math.ceil(float(match.group(1))), 168))
+    fallback = max(1, min(int(default), 168))
+    text = text or ""
+    if "半小时" in text or "半个小时" in text:
+        return 1
+    match = _HOURS_PATTERN.search(text)
+    if match:
+        value = float(match.group(1))
+        return fallback if value <= 0 else max(1, min(math.ceil(value), 168))
+    cn = re.search(r"([零一二两三四五六七八九十百]+)\s*个?\s*小时", text)
+    if cn:
+        value = _cn_number(cn.group(1))
+        if value:
+            return max(1, min(value, 168))
+        return fallback
+    return fallback
 
 
 def strip_thinking_blocks(text: str) -> str:
@@ -90,6 +124,20 @@ def strip_thinking_blocks(text: str) -> str:
         parts.append(text[pos:])
     # depth>0 说明尾段未闭合，整段丢弃（不拼入 parts）。
     return "".join(parts).strip()
+
+
+def _content_text(raw: Any) -> str:
+    if isinstance(raw, str):
+        return raw
+    if isinstance(raw, list):
+        parts = []
+        for item in raw:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+            elif isinstance(item, str):
+                parts.append(item)
+        return "".join(parts)
+    return ""
 
 
 def contains_unsafe_control_directive(text: str) -> bool:
@@ -180,6 +228,8 @@ class OfflineSchemaRouterLLM(LLMClient):
         self.mode = "offline_schema_router"
         self.last_synthesis_mode = self.mode
         self._min_sim = min_similarity_threshold
+        self._tfidf_cache: dict[tuple[str, ...], tuple[Any, Any]] = {}
+        self._tfidf_lock = threading.Lock()
 
     @staticmethod
     def _strip_negation_clauses(text: str) -> str:
@@ -194,11 +244,23 @@ class OfflineSchemaRouterLLM(LLMClient):
     def _build_tool_docs(cls, prompt_bundle: dict[str, Any]) -> tuple[list[str], list[str]]:
         names: list[str] = []
         docs: list[str] = []
-        for item in prompt_bundle.get("tools", []):
+        tools = prompt_bundle.get("tools", []) if isinstance(prompt_bundle, dict) else []
+        if not isinstance(tools, list):
+            return [], []
+        for item in tools:
+            if not isinstance(item, dict):
+                continue
             fn = item.get("function", {})
+            if not isinstance(fn, dict):
+                continue
             name = str(fn.get("name", ""))
+            if not name:
+                continue
             desc = cls._strip_negation_clauses(str(fn.get("description", "")))
-            props = fn.get("parameters", {}).get("properties", {})
+            params = fn.get("parameters", {})
+            props = params.get("properties", {}) if isinstance(params, dict) else {}
+            if not isinstance(props, dict):
+                props = {}
             prop_text = " ".join(
                 f"{k} {cls._strip_negation_clauses(str(v.get('description', '')))}"
                 for k, v in props.items()
@@ -274,10 +336,18 @@ class OfflineSchemaRouterLLM(LLMClient):
             d = re.sub(r"\b[A-Z]{1,6}-\d{2,4}[A-Z]?\b", " ", d)
             norm_docs.append(d)
 
-        vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)
-        matrix = vectorizer.fit_transform([*norm_docs, query_text])
-        tool_vecs = matrix[:-1]
-        q_vec = matrix[-1]
+        cache_key = tuple(norm_docs)
+        with self._tfidf_lock:
+            cached = self._tfidf_cache.get(cache_key)
+            if cached is None:
+                vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)
+                tool_vecs = vectorizer.fit_transform(norm_docs)
+                if len(self._tfidf_cache) >= 4:
+                    self._tfidf_cache.clear()
+                self._tfidf_cache[cache_key] = (vectorizer, tool_vecs)
+            else:
+                vectorizer, tool_vecs = cached
+        q_vec = vectorizer.transform([query_text])[0]
         sims = np.asarray((tool_vecs @ q_vec.T).toarray(), dtype=np.float32).reshape(-1)
 
         best_idx = int(np.argmax(sims))
@@ -480,6 +550,7 @@ class OpenAICompatibleLLMClient(LLMClient):
             0.0, float(chat_template_kwargs_retry_seconds)
         )
         self._chat_template_kwargs_disabled_until = 0.0
+        self._cooldown_lock = threading.Lock()
         self._max_response_bytes = max(1024, int(max_response_bytes))
         self._fallback = fallback or OfflineSchemaRouterLLM()
         self.mode = f"openai_compatible:{model}"
@@ -525,7 +596,8 @@ class OpenAICompatibleLLMClient(LLMClient):
         if not supported:
             return False
         # 曾被网关明确拒绝时在冷却期内不发送；过期后重新探活，而不是永久禁用。
-        return time.monotonic() >= self._chat_template_kwargs_disabled_until
+        with self._cooldown_lock:
+            return time.monotonic() >= self._chat_template_kwargs_disabled_until
 
     def _post_limited(
         self, client: httpx.Client, headers: dict[str, str], payload: dict[str, Any]
@@ -533,6 +605,7 @@ class OpenAICompatibleLLMClient(LLMClient):
         """流式读取远程响应体并限制总字节数，防止异常网关用超大响应打爆内存。"""
         chunks: list[bytes] = []
         total = 0
+        deadline = time.monotonic() + float(self._timeout)
         with client.stream(
             "POST",
             f"{self._base_url}/chat/completions",
@@ -540,6 +613,8 @@ class OpenAICompatibleLLMClient(LLMClient):
             json=payload,
         ) as resp:
             for chunk in resp.iter_bytes():
+                if time.monotonic() > deadline:
+                    raise TimeoutError("远程 LLM 响应超过总截止时间，已中止读取。")
                 total += len(chunk)
                 if total > self._max_response_bytes:
                     raise ValueError(
@@ -587,9 +662,11 @@ class OpenAICompatibleLLMClient(LLMClient):
                     )
                     payload.pop("chat_template_kwargs", None)
                     sent_chat_template_kwargs = False
-                    self._chat_template_kwargs_disabled_until = (
-                        time.monotonic() + self._chat_template_kwargs_retry_seconds
-                    )
+                    with self._cooldown_lock:
+                        self._chat_template_kwargs_disabled_until = max(
+                            self._chat_template_kwargs_disabled_until,
+                            time.monotonic() + self._chat_template_kwargs_retry_seconds,
+                        )
                     status, raw_body = self._post_limited(client, headers, payload)
             if status >= 400:
                 request = httpx.Request(
@@ -602,8 +679,9 @@ class OpenAICompatibleLLMClient(LLMClient):
                     f"远程 LLM 返回 HTTP {status}", request=request, response=response
                 )
             if sent_chat_template_kwargs:
-                # 探活成功，清除冷却状态。
-                self._chat_template_kwargs_disabled_until = 0.0
+                with self._cooldown_lock:
+                    if time.monotonic() >= self._chat_template_kwargs_disabled_until:
+                        self._chat_template_kwargs_disabled_until = 0.0
             body = json.loads(raw_body.decode("utf-8", errors="replace"))
             if not isinstance(body, dict):
                 raise ValueError("远程 LLM 响应不是 JSON 对象。")
@@ -615,7 +693,7 @@ class OpenAICompatibleLLMClient(LLMClient):
                         "completion_tokens": int(usage.get("completion_tokens", 0)),
                         "total_tokens": int(usage.get("total_tokens", 0)),
                     }
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     self.last_usage = None
             return body
 
@@ -685,7 +763,7 @@ class OpenAICompatibleLLMClient(LLMClient):
                     rationale="OpenAI-compatible 模型工具调用决策。",
                     model_mode=self.mode,
                 )
-            clean_content = strip_thinking_blocks(str(choice.get("content", "")))
+            clean_content = strip_thinking_blocks(_content_text(choice.get("content", "")))
             return ToolDecision(
                 action="ask_clarification",
                 arguments={},
@@ -741,7 +819,7 @@ class OpenAICompatibleLLMClient(LLMClient):
         try:
             body = self._chat_completion(messages=messages)
             raw_content = body["choices"][0]["message"].get("content")
-            answer = strip_thinking_blocks(str(raw_content or ""))
+            answer = strip_thinking_blocks(_content_text(raw_content))
             if answer:
                 if contains_unsafe_control_directive(answer):
                     logger.warning("拦截到远程模型生成越界控制指令表述，已替换为只读安全提示。")
@@ -812,7 +890,7 @@ class OpenAICompatibleLLMClient(LLMClient):
         try:
             body = self._chat_completion(messages=messages, max_tokens=256)
             raw_content = body["choices"][0]["message"].get("content") or ""
-            content = strip_thinking_blocks(str(raw_content))
+            content = strip_thinking_blocks(_content_text(raw_content))
             return content[:160] if content else None
         except Exception:
             return None

@@ -295,7 +295,10 @@ def _fetch_wiki_batch(titles: list[str]) -> dict[str, dict[str, Any]]:
             headers={"User-Agent": "PetroAlarmAgentOpenSourceCorpusFetcher/1.0 (https://github.com/ymx-coder)"},
         )
         with urllib.request.urlopen(req, timeout=25) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+            raw = resp.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                raise ValueError("公开接口响应超过大小上限。")
+            body = json.loads(raw.decode("utf-8"))
 
         query = body.get("query", {})
         normalized = {item["from"]: item["to"] for item in query.get("normalized", [])}
@@ -339,7 +342,7 @@ def _is_relevant_search_hit(requested_title: str, hit_title: str) -> bool:
     req, hit = norm(requested_title), norm(hit_title)
     if not req or not hit:
         return False
-    if req in hit or hit in req:
+    if (req in hit or hit in req) and min(len(req), len(hit)) >= 3 and min(len(req), len(hit)) / max(len(req), len(hit)) >= 0.5:
         return True
     if difflib.SequenceMatcher(None, req, hit).ratio() >= 0.6:
         return True
@@ -523,7 +526,10 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
                 headers={"User-Agent": "PetroAlarmAgentOpenSourceCorpusFetcher/1.0 (https://github.com/ymx-coder)"},
             )
             with urllib.request.urlopen(req, timeout=15) as resp:
-                sbody = json.loads(resp.read().decode("utf-8"))
+                raw = resp.read(8 * 1024 * 1024 + 1)
+                if len(raw) > 8 * 1024 * 1024:
+                    raise ValueError("公开接口响应超过大小上限。")
+                sbody = json.loads(raw.decode("utf-8"))
             hits = sbody.get("query", {}).get("search", [])
             picked = _pick_relevant_search_hit(req_title, hits)
             if picked is not None:
@@ -546,8 +552,16 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
     sops_path = output_dir / "sops.json"
     manifest_path = output_dir / "public_sops_sources.json"
     manifest = _build_manifest(sops_out, sources_meta)
+    old_sops = sops_path.read_bytes() if sops_path.is_file() else None
     _atomic_write_json(sops_path, sops_out)
-    _atomic_write_json(manifest_path, manifest)
+    try:
+        _atomic_write_json(manifest_path, manifest)
+    except BaseException:
+        if old_sops is None:
+            sops_path.unlink(missing_ok=True)
+        else:
+            sops_path.write_bytes(old_sops)
+        raise
     return manifest
 
 

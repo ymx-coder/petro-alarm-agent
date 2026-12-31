@@ -111,7 +111,7 @@ def validate_decision(
             and raw_category.strip().lower() not in {"none", "null"}
             else "device_control"
         )
-        return name, {"category": category}
+        return name, {"category": category[:64]}
     schema = _SCHEMAS.get(name)
     if schema is None:
         return "ask_clarification", {}

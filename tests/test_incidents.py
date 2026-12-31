@@ -91,11 +91,12 @@ def test_record_from_live_evidence_and_review_with_rework(clients):
         assert act(3, "approve", "值班员自验").status_code == 403
         assert act(3, "return", "补复测记录", supervisor).json()["status"] == "handling"
         assert act(4, "submit", "检修已复测，附复测单B02").status_code == 200
-        close = act(5, "approve", "复核检修单与复测记录相符", supervisor).json()
+        assert act(5, "approve", "退回人不得再批准", supervisor).status_code == 403
+        close = act(5, "approve", "复核检修单与复测记录相符", headers("admin_chief")).json()
         assert close["status"] == "closed" and close["ticket_no"] == "WO-123"
         assert not c.get(ROOT, headers=supervisor).json()
         assert len(close["history"]) == 6
-        assert close["history"][-1]["operator_id"] == "sup_ab"
+        assert close["history"][-1]["operator_id"] == "admin_chief"
         assert all(datetime.fromisoformat(row["created_at"]).tzinfo for row in close["history"])
         assert act(6, "return", "已结案记录", supervisor).status_code == 409
     with client() as restarted:

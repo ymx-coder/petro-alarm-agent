@@ -258,7 +258,10 @@ def test_rate_limiter_ttl_and_key_cap() -> None:
         max_requests=2, window_seconds=60, max_keys=3, clock=lambda: now[0]
     )
     for i in range(10):
-        limiter.check_and_record(f"key-{i}")
+        try:
+            limiter.check_and_record(f"key-{i}")
+        except Exception:
+            pass  # 活跃桶不淘汰、新键 fail-closed（极限#4）
     assert len(limiter) <= 3
     now[0] += 3600
     limiter.check_and_record("fresh")
@@ -272,7 +275,10 @@ def test_lockout_failure_ttl_and_key_cap() -> None:
         threshold=2, lockout_seconds=60, failure_ttl_seconds=100, max_keys=3, clock=lambda: now[0]
     )
     for i in range(10):
-        reservation = tracker.begin_attempt([(f"op:user-{i}", 2, True)])
+        try:
+            reservation = tracker.begin_attempt([(f"op:user-{i}", 2, True)])
+        except Exception:
+            continue  # 锁定/失败状态不淘汰、新键 fail-closed（极限#3）
         tracker.complete_attempt(reservation, success=False)
     assert len(tracker) <= 3
     # 失败计数过期：间隔超过 TTL 的两次失败不触发锁定

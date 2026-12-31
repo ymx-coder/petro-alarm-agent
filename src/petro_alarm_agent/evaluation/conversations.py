@@ -120,6 +120,8 @@ def eval_multiturn_20(
     sessions_data: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """以一组为单位验收。从第二轮核对告警开始，每轮都应保留设备号和故障码。"""
+    if not sessions_data:
+        raise ValueError("多轮评测 sessions 为空，无法计算指标。")
     agent = AlarmTroubleshootingAgent(
         settings=settings,
         tool_service=tools,
@@ -129,10 +131,11 @@ def eval_multiturn_20(
     )
     is_remote = str(getattr(llm_client, "mode", "")).startswith("openai_compatible")
 
-    def _run_session(item: dict[str, Any]) -> dict[str, Any]:
-        sid = item["session_id"]
+    def _run_session(pair: tuple[int, dict[str, Any]]) -> dict[str, Any]:
+        idx, item = pair
+        sid = f"{item['session_id']}#{idx}"
         op = OperatorContext(
-            operator_id=f"eval_{sid.lower()}",
+            operator_id=f"eval_{idx}_{str(item['session_id']).lower()}",
             role="duty_operator",
             allowed_zones=item["allowed_zones"],
         )
@@ -189,16 +192,17 @@ def eval_multiturn_20(
             history_full.append({"role": "assistant", "content": response.answer})
 
         return {
-            "session_id": sid,
+            "session_id": item["session_id"],
             "turns": turns,
             "retained": all(t["slots_correct"] for t in turns[1:]),
         }
 
+    indexed = list(enumerate(sessions_data))
     if is_remote:
         with ThreadPoolExecutor(max_workers=4) as ex:
-            traces = list(ex.map(_run_session, sessions_data))
+            traces = list(ex.map(_run_session, indexed))
     else:
-        traces = [_run_session(item) for item in sessions_data]
+        traces = [_run_session(pair) for pair in indexed]
 
     checked = [t for session in traces for t in session["turns"]]
     base_full_ledger = fmean(t["full_ledger_full_history_tokens"] for t in checked)

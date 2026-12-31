@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import logging
@@ -114,14 +115,22 @@ class LocalBGEEmbeddingClient(EmbeddingClient):
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, self.dimension), dtype=np.float32)
-        vecs = self._model.encode(
-            texts,
-            batch_size=32,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-        )
-        return np.asarray(vecs, dtype=np.float32)
+        capped = [str(t)[:2000] for t in texts]
+        parts = []
+        for i in range(0, len(capped), 256):
+            parts.append(
+                np.asarray(
+                    self._model.encode(
+                        capped[i : i + 256],
+                        batch_size=32,
+                        normalize_embeddings=True,
+                        show_progress_bar=False,
+                        convert_to_numpy=True,
+                    ),
+                    dtype=np.float32,
+                )
+            )
+        return np.concatenate(parts, axis=0) if parts else np.zeros((0, self.dimension), dtype=np.float32)
 
     def embed_query(self, text: str) -> np.ndarray:
         return self.embed_texts([f"{_BGE_ZH_QUERY_INSTRUCTION}{text}"])[0]
@@ -158,9 +167,13 @@ class OfflineLSAEmbeddingClient(EmbeddingClient):
                 n_comp = min(self._svd_rank, tfidf.shape[0] - 1, tfidf.shape[1] - 1)
                 if n_comp >= 2:
                     svd = TruncatedSVD(n_components=n_comp, random_state=42)
-                    svd.fit(tfidf)
-                    next_vec = vec
-                    next_svd = svd
+                    try:
+                        svd.fit(tfidf)
+                    except Exception as exc:
+                        logger.warning("LSA SVD 拟合失败，回退哈希向量: %s", exc)
+                    else:
+                        next_vec = vec
+                        next_svd = svd
         # 原子切换状态，避免小语料或空词表残留上一次拟合的旧模型
         self._vectorizer = next_vec
         self._svd = next_svd
@@ -235,7 +248,19 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         self._max_retries = max(0, max_retries)
         self._retry_backoff = max(0.0, retry_backoff_seconds)
         self._max_response_bytes = max(1024, int(max_response_bytes))
-        self.mode = "openai_compatible"
+        self._shared_mode = "openai_compatible"
+        self._mode_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+            f"embedding_mode_{id(self)}", default=None
+        )
+
+    @property
+    def mode(self) -> str:  # type: ignore[override]
+        return self._mode_var.get() or self._shared_mode
+
+    @mode.setter
+    def mode(self, value: str) -> None:
+        self._mode_var.set(value)
+        self._shared_mode = value
 
     def fit_corpus(self, texts: list[str]) -> None:
         if not self._strict:
@@ -302,6 +327,12 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, self.dimension), dtype=np.float32)
+        if len(texts) > 32:
+            parts = [self._embed_batch(texts[i : i + 32]) for i in range(0, len(texts), 32)]
+            return np.concatenate(parts, axis=0)
+        return self._embed_batch(texts)
+
+    def _embed_batch(self, texts: list[str]) -> np.ndarray:
         headers = {"Content-Type": "application/json"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
@@ -350,8 +381,12 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
             # 远程恢复成功后 mode 必须恢复，不能永久停留在降级标注。
             self.mode = "openai_compatible"
             return vectors
-        except StorageError:
-            raise
+        except StorageError as exc:
+            if self._strict:
+                raise
+            logger.warning("向量接口响应畸形，降级离线 LSA: %s", exc)
+            self.mode = "offline_lsa_fallback"
+            return self._fallback.embed_texts(texts)
         except Exception as exc:
             if self._strict:
                 raise StorageError("规程向量服务暂不可用，请稍后重试。") from exc

@@ -275,14 +275,18 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
 
     # 工具参数 JSON Schema 同理：目录版或内置版，实际生效的那份入指纹。
     schema_file = PROJECT_ROOT / "schemas" / "tool_calls.schema.json"
+    schema_raw: bytes
     if schema_file.is_file():
-        _, manifest["schemas/tool_calls.schema.json"] = _read_json_and_sha256(schema_file)
+        schema_raw = schema_file.read_bytes()
+        manifest["schemas/tool_calls.schema.json"] = hashlib.sha256(schema_raw).hexdigest()
+        json.loads(schema_raw.decode("utf-8"))
     else:
         bundled_schema = importlib_resources.files("petro_alarm_agent").joinpath(
             "resources", "schemas", "tool_calls.schema.json"
         )
+        schema_raw = bundled_schema.read_bytes()
         manifest["builtin:resources/schemas/tool_calls.schema.json"] = hashlib.sha256(
-            bundled_schema.read_bytes()
+            schema_raw
         ).hexdigest()
     sources_path = data / "public_sops_sources.json"
     if sources_path.is_file():
@@ -312,6 +316,12 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
     )
 
     with TemporaryDirectory(prefix="alarm-eval-") as scratch:
+        schema_snapshot = Path(scratch) / "tool_calls.schema.json"
+        schema_snapshot.write_bytes(schema_raw)
+        from petro_alarm_agent.agent import tool_calls as _tc
+
+        _tc._SCHEMA_PATH = schema_snapshot
+        _tc._load_json_schemas_cached.cache_clear()
         prompt_snapshot = Path(scratch) / "prompts"
         prompt_labels: dict[str, str] = {}
         prompt_hashes = _snapshot_prompts(

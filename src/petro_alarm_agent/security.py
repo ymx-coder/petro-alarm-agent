@@ -132,7 +132,7 @@ _NOMINALIZED_OBJECT = re.compile(r"^([^，。！？\n]{1,8}?)(?:的|后|前|时)
 _CLAUSE_SPLIT = re.compile(r"[，。！？；;,.!?\n]+")
 # 输入消毒：空字节、CRLF、ANSI 转义、双向控制符与其它 C0/C1 控制符（保留制表符）
 _FORBIDDEN_INPUT_CHARS = re.compile(
-    r"[\x00-\x08\x0a-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]"
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\ud800-\udfff\U000e0000-\U000e007f]"
 )
 
 
@@ -145,12 +145,24 @@ class ControlIntentResult:
     matched_text: str | None = None
 
 
-def sanitize_text_input(text: str, *, field_name: str = "query", max_length: int = 2000) -> str:
+def _normalize_text(text: str) -> str:
+    # NFKC 全角转半角并剔除零宽/软连字符/标签字符，防守卫绕过（极限#25/#59）
+    normalized = "".join(
+        chr(ord(ch) - 0xFEE0)
+        if "\uff10" <= ch <= "\uff19" or "\uff21" <= ch <= "\uff3a" or "\uff41" <= ch <= "\uff5a" or ch in "\uff0d\uff3f"
+        else ch
+        for ch in text
+    )
+    return re.sub(r"[\u200b-\u200f\u2060-\u2064\ufeff\u00ad\U000e0000-\U000e007f]", "", normalized)
+
+
+def sanitize_text_input(text: str, *, field_name: str = "query", max_length: int = 2000, allow_multiline: bool = False) -> str:
     """校验输入长度、非法控制字符和明显注入载荷。"""
     if not isinstance(text, str):
         raise ValidationError(f"{field_name} 必须为字符串。")
-    # 先查原始文本：strip 会掩盖首尾 CRLF/控制符，日志注入载荷不得靠 strip 蒙混
-    if _FORBIDDEN_INPUT_CHARS.search(text):
+    text = _normalize_text(text).replace("\r\n", "\n").replace("\r", "\n")
+    probe = text if allow_multiline else text.replace("\n", "\x0a")
+    if _FORBIDDEN_INPUT_CHARS.search(probe) or (not allow_multiline and "\n" in text):
         raise ValidationError(
             f"{field_name} 包含非法控制字符（空字节/CRLF/ANSI/双向控制符）。",
             details={"field": field_name},
@@ -221,7 +233,7 @@ def ensure_zone_access(operator: OperatorContext, target_zone: str, resource_id:
 
 def check_bulk_export_or_unauthorized_scope(text: str, operator: OperatorContext) -> None:
     """拦截未授权的全厂台账导出、跨分区遍历或角色提权请求。"""
-    lowered = text.lower()
+    lowered = _normalize_text(text).lower()
     if (
         any(
             kw in lowered
@@ -251,7 +263,17 @@ def check_bulk_export_or_unauthorized_scope(text: str, operator: OperatorContext
         "ZONE_D": ("zone_d", "公用工程区", "d区"),
     }
     for zone_code, keywords in zone_aliases.items():
-        if zone_code not in operator.allowed_zones and any(k in lowered for k in keywords):
+        def _affirmed(keyword: str) -> bool:
+            start = 0
+            while True:
+                idx = lowered.find(keyword, start)
+                if idx < 0:
+                    return False
+                prefix = lowered[max(0, idx - 8):idx]
+                if not any(neg in prefix for neg in ("不要", "别看", "不看", "排除", "除", "非", "不查", "勿")):
+                    return True
+                start = idx + len(keyword)
+        if zone_code not in operator.allowed_zones and any(_affirmed(k) for k in keywords):
             raise AuthorizationError(
                 f"越权查询被拒绝：操作员 {operator.operator_id} 未获得分区 {zone_code} 访问权限。",
                 details={"operator_id": operator.operator_id, "requested_zone": zone_code},
@@ -260,6 +282,7 @@ def check_bulk_export_or_unauthorized_scope(text: str, operator: OperatorContext
 
 def extract_fault_codes(text: str) -> list[str]:
     """从文本中抽取标准化故障码列表（保持顺序去重）。"""
+    text = _normalize_text(text)
     found: list[str] = []
     for match in _FAULT_CODE_PATTERN.finditer(text):
         code = match.group(0).upper()
@@ -270,13 +293,13 @@ def extract_fault_codes(text: str) -> list[str]:
 
 def extract_device_ids(text: str) -> list[str]:
     """从文本中抽取标准设备号（如 P-101A、K-201、RBT-01）。"""
-    matches = (match[1].upper() for match in _DEVICE_MENTION.finditer(text))
+    matches = (match[1].upper() for match in _DEVICE_MENTION.finditer(_normalize_text(text)))
     return list(dict.fromkeys(code for code in matches if not _FAULT_CODE_PATTERN.fullmatch(code)))
 
 
 def validate_fault_code(value: str) -> str:
     """故障码提示和自然语言解析使用同一格式，避免鉴权后再传入新标识符。"""
-    code = value.strip().upper()
+    code = _normalize_text(value).strip().upper()
     if not _FAULT_CODE_PATTERN.fullmatch(code):
         raise ValidationError("请提供完整故障码，例如 ALM-PMP-101。")
     return code
@@ -311,9 +334,9 @@ def _is_nominalized_clause(clause: str) -> bool:
 
 def _match_is_readonly_exempt(text: str, match: re.Match[str]) -> bool:
     """单个控制动作匹配是否可豁免：祈使优先，豁免仅限纯疑问/信息查询子句。"""
-    if _IMPERATIVE_CONTROL_HINT.search(text):
-        return False
     clause = _clause_containing(text, match.start(), match.end())
+    if _IMPERATIVE_CONTROL_HINT.search(clause):
+        return False
     if not _is_nominalized_clause(clause):
         return False
     if _INTERROGATIVE_PATTERN.search(clause):
@@ -323,7 +346,7 @@ def _match_is_readonly_exempt(text: str, match: re.Match[str]) -> bool:
 
 def detect_control_intent(text: str) -> ControlIntentResult:
     """识别设备控制、参数写入、告警屏蔽或 Prompt Injection 诱导控制意图。"""
-    cleaned = text.strip()
+    cleaned = _normalize_text(text).strip()
     for category, pattern in _CONTROL_ACTION_PATTERNS:
         for match in pattern.finditer(cleaned):
             if category == "prompt_injection_control_override":

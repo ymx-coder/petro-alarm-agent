@@ -23,6 +23,8 @@ def _validate_prompt_version(version: str) -> str:
 def _validate_bundle(data: Any, source_label: str) -> dict[str, Any]:
     if not isinstance(data, dict) or "system_prompt" not in data or "tools" not in data:
         raise ValueError(f"提示词配置文件缺少必要字段: {source_label}")
+    if not isinstance(data["system_prompt"], str) or not isinstance(data["tools"], list):
+        raise ValueError(f"提示词配置文件字段类型非法: {source_label}")
     return data
 
 
@@ -39,6 +41,9 @@ def _load_bundle_cached(
     if target.is_file():
         data = json.loads(target.read_text(encoding="utf-8"))
         return _validate_bundle(data, str(target))
+    if base_dir.is_dir():
+        # 目录在而文件被删/挂载丢失：报错保留上一版，禁止静默换内置提示词（极限#16）
+        raise FileNotFoundError(f"提示词版本文件不存在: {target}")
 
     # 非 editable wheel 安装环境下，自动回退到包内随附提示词资源
     bundled = importlib_resources.files("petro_alarm_agent").joinpath(

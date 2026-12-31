@@ -68,7 +68,10 @@ def count_messages_tokens(messages: list[dict[str, Any]]) -> int:
         for key, value in msg.items():
             if value is None:
                 continue
-            rendered = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            try:
+                rendered = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+            except (TypeError, ValueError):
+                rendered = str(type(value).__name__)
             total += count_tokens(f"{key}:{rendered}")
     return total + 2
 
@@ -121,7 +124,13 @@ def make_summary_entry(
         "user": brief_user,
         "answer": brief_answer,
     }
-    kept_citations = list(citations) if citations else extract_citations(answer)
+    # 出处只认调用方从工具证据传入的已核验引用，不从回答文本自证（极限#23）
+    if isinstance(citations, str):
+        kept_citations = [citations] if citations.strip() else []
+    elif citations:
+        kept_citations = [str(c)[:200] for c in citations if str(c).strip()]
+    else:
+        kept_citations = []
     if kept_citations:
         entry["citations"] = kept_citations[:3]
     return entry
@@ -146,11 +155,13 @@ def render_rolling_summary(
     lines: list[str] = []
     if header_parts:
         lines.append(" | ".join(header_parts))
-    for item in entries[-max_entries:]:
+    for item in (entries[-max_entries:] if max_entries > 0 else []):
         tool = str(item.get("tool") or "问答")
         user_txt = str(item.get("user") or "")
         ans_txt = str(item.get("answer") or "")
         cites = item.get("citations") or []
+        if isinstance(cites, str):
+            cites = [cites]
         missing_cites = [str(c) for c in cites if str(c) not in ans_txt]
         cite_suffix = f" [出处: {', '.join(missing_cites)}]" if missing_cites else ""
         lines.append(f"- ({tool}) 问[{user_txt}] -> 答[{ans_txt}]{cite_suffix}")
@@ -228,10 +239,13 @@ def filter_recent_messages(recent_messages: list[dict[str, Any]]) -> list[dict[s
         role = msg.get("role")
         content = msg.get("content")
         if role in _ALLOWED_RECENT_ROLES and isinstance(content, str):
-            item = {"role": role, "content": content}
+            item = {"role": role, "content": content[:8000]}
             tool = msg.get("tool")
             if role == "assistant" and isinstance(tool, str) and tool in _KNOWN_TOOL_NAMES:
                 item["tool"] = tool
+            cites = msg.get("citations")
+            if role == "assistant" and isinstance(cites, list):
+                item["citations"] = [str(c)[:200] for c in cites[:3] if str(c).strip()]  # type: ignore[assignment]
             safe.append(item)
     return safe
 

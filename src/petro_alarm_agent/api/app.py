@@ -8,7 +8,6 @@ import ipaddress
 import json
 import logging
 import os
-import re
 import sqlite3
 import tempfile
 import threading
@@ -16,6 +15,7 @@ import time
 import uuid
 from collections import OrderedDict, deque
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -103,9 +103,12 @@ class _SlidingWindowRateLimiter:
             if bucket is None:
                 if len(self._buckets) >= self._max_keys:
                     self._prune_expired(cutoff)
-                while len(self._buckets) >= self._max_keys:
-                    # 仍满则淘汰最久未活跃键，保证内存有界
-                    self._buckets.popitem(last=False)
+                if len(self._buckets) >= self._max_keys:
+                    # 不淘汰窗口内活跃桶（会重置配额）；新键 fail-closed（极限#4）
+                    raise RateLimitExceededError(
+                        "请求过于频繁，已触发服务端限流保护，请稍后重试。",
+                        details={"retry_after_seconds": 1},
+                    )
                 bucket = deque()
                 self._buckets[key] = bucket
             else:
@@ -127,6 +130,51 @@ class _SlidingWindowRateLimiter:
         except RateLimitExceededError:
             return False
         return True
+
+
+def _record_pair(
+    first: _SlidingWindowRateLimiter, first_key: str,
+    second: _SlidingWindowRateLimiter, second_key: str,
+) -> None:
+    # 双维度原子判定：任一超限都不扣另一维度配额（极限#10）
+    if first._max_requests <= 0 and second._max_requests <= 0:
+        return
+    limiters = sorted({id(first): first, id(second): second}.values(), key=id)
+    for lim in limiters:
+        lim._lock.acquire()
+    try:
+        now = first._clock()
+        planned: list[tuple[_SlidingWindowRateLimiter, str]] = []
+        for lim, key in ((first, first_key), (second, second_key)):
+            if lim._max_requests <= 0:
+                continue
+            cutoff = now - lim._window
+            bucket = lim._buckets.get(key)
+            if bucket is None:
+                lim._prune_expired(cutoff)
+                if len(lim._buckets) >= lim._max_keys:
+                    raise RateLimitExceededError(
+                        "请求过于频繁，已触发服务端限流保护，请稍后重试。",
+                        details={"retry_after_seconds": 1},
+                    )
+                bucket = deque()
+                lim._buckets[key] = bucket
+            else:
+                lim._buckets.move_to_end(key)
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= lim._max_requests:
+                retry = max(1, int(lim._window - (now - bucket[0])) + 1)
+                raise RateLimitExceededError(
+                    "请求过于频繁，已触发服务端限流保护，请稍后重试。",
+                    details={"retry_after_seconds": retry},
+                )
+            planned.append((lim, key))
+        for lim, key in planned:
+            lim._buckets[key].append(now)
+    finally:
+        for lim in reversed(limiters):
+            lim._lock.release()
 
 
 @dataclass
@@ -188,8 +236,12 @@ class _LoginLockoutTracker:
             ]
             for stale_key in stale:
                 del self._states[stale_key]
-            while len(self._states) >= self._max_keys:
-                self._states.popitem(last=False)
+            if len(self._states) >= self._max_keys:
+                # 不淘汰锁定/在途/未过期失败状态（极限#3）；新键 fail-closed
+                raise RateLimitExceededError(
+                    "登录尝试过于频繁，请稍后再试。",
+                    details={"retry_after_seconds": 1},
+                )
         state = _LockoutState(last_seen=now)
         self._states[key] = state
         return state
@@ -359,7 +411,14 @@ def _client_ip(request: Request, trusted_networks: tuple[Any, ...] = ()) -> str:
     except ValueError:
         return peer
 
+    def _norm(ip: Any) -> Any:
+        mapped = getattr(ip, "ipv4_mapped", None)
+        return mapped if mapped is not None else ip
+
+    peer_ip = _norm(peer_ip)
+
     def is_trusted(ip: Any) -> bool:
+        ip = _norm(ip)
         return any(ip.version == net.version and ip in net for net in trusted_networks)
 
     if not is_trusted(peer_ip):
@@ -370,10 +429,15 @@ def _client_ip(request: Request, trusted_networks: tuple[Any, ...] = ()) -> str:
         item = item.strip()
         if not item:
             continue
+        candidate = item
+        if candidate.startswith("[") and "]" in candidate:
+            candidate = candidate[1:candidate.index("]")]
+        elif candidate.count(":") == 1 and "." in candidate:
+            candidate = candidate.rsplit(":", 1)[0]
         try:
-            chain.append(ipaddress.ip_address(item))
+            chain.append(_norm(ipaddress.ip_address(candidate)))
         except ValueError:
-            return peer
+            continue  # 单个畸形元素不使整链失效（极限#52）
     current: Any = peer_ip
     while chain and is_trusted(current):
         current = chain.pop()
@@ -403,6 +467,7 @@ class RuntimeTelemetry:
     authz_rejections_total: int = 0
     control_interrupts_total: int = 0
     total_input_tokens: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     latencies_ms: list[float] = field(default_factory=list)
     sse_first_byte_latencies_ms: list[float] = field(default_factory=list)
     sse_complete_latencies_ms: list[float] = field(default_factory=list)
@@ -413,16 +478,27 @@ class RuntimeTelemetry:
         if len(buf) > 500:
             del buf[:-500]
 
+    def inc(self, name: str, amount: int = 1) -> None:
+        with self._lock:
+            setattr(self, name, getattr(self, name) + amount)
+
     def record_latency(self, ms: float) -> None:
-        self._append_bounded(self.latencies_ms, ms)
+        with self._lock:
+            self._append_bounded(self.latencies_ms, ms)
 
     def record_sse_first_byte(self, ms: float) -> None:
-        self._append_bounded(self.sse_first_byte_latencies_ms, ms)
+        with self._lock:
+            self._append_bounded(self.sse_first_byte_latencies_ms, ms)
 
     def record_sse_complete(self, ms: float) -> None:
-        self._append_bounded(self.sse_complete_latencies_ms, ms)
+        with self._lock:
+            self._append_bounded(self.sse_complete_latencies_ms, ms)
 
     def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._snapshot_locked()
+
+    def _snapshot_locked(self) -> dict[str, Any]:
         avg_tokens = (
             round(self.total_input_tokens / self.chat_turns_total, 2)
             if self.chat_turns_total
@@ -762,8 +838,22 @@ def create_app(
         window_seconds=60,
     )
 
+    chat_executor = ThreadPoolExecutor(
+        max_workers=max(4, cfg.chat_max_concurrency), thread_name_prefix="chat-worker"
+    )
+
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
+        loop = asyncio.get_running_loop()
+        loop.set_default_executor(chat_executor)
+        try:
+            import anyio
+
+            anyio.to_thread.current_default_thread_limiter().total_tokens = max(
+                4, cfg.api_max_concurrency
+            )
+        except Exception:
+            pass
         await asyncio.to_thread(_seed_if_empty, repo, cfg)
         app_instance.state.ready = True
         logger.info(
@@ -775,6 +865,7 @@ def create_app(
             cfg.prompt_version,
         )
         yield
+        chat_executor.shutdown(wait=False)
         app_instance.state.ready = False
         logger.info("服务已安全关闭。")
 
@@ -804,15 +895,27 @@ def create_app(
 
     @app.middleware("http")
     async def trace_and_metrics_middleware(request: Request, call_next: Any) -> Any:
-        raw_request_id = request.headers.get("X-Request-ID") or ""
-        request_id = (
-            raw_request_id
-            if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", raw_request_id)
-            else f"req-{uuid.uuid4().hex[:10]}"
-        )
+        request_id = f"req-{uuid.uuid4().hex}"
         request.state.request_id = request_id
-        telemetry.requests_total += 1
+        telemetry.inc("requests_total")
         start = time.perf_counter()
+        if request.method in {"POST", "PUT", "PATCH"}:
+            limit = 262144
+            declared = request.headers.get("content-length")
+            too_big = False
+            if declared is not None:
+                try:
+                    too_big = int(declared) > limit
+                except ValueError:
+                    too_big = True
+            if too_big:
+                return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
+            body = b""
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > limit:
+                    return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
+            request._body = body  # noqa: SLF001 - 已限长缓存供下游解析
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         content_type = response.headers.get("content-type", "")
@@ -821,6 +924,12 @@ def create_app(
             telemetry.record_latency(elapsed_ms)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'"
+        )
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
         return response
 
     _SENSITIVE_FIELD_NAMES = {
@@ -844,7 +953,7 @@ def create_app(
             return {
                 key: (
                     "[REDACTED]"
-                    if isinstance(key, str) and key.lower() in _SENSITIVE_FIELD_NAMES
+                    if isinstance(key, str) and key.strip().lower() in _SENSITIVE_FIELD_NAMES
                     else _redact_validation_value(item)
                 )
                 for key, item in value.items()
@@ -864,7 +973,7 @@ def create_app(
         for error in exc.errors():
             item = dict(error)
             loc = item.get("loc") or ()
-            if loc and isinstance(loc[-1], str) and loc[-1].lower() in _SENSITIVE_FIELD_NAMES:
+            if loc and isinstance(loc[-1], str) and loc[-1].strip().lower() in _SENSITIVE_FIELD_NAMES:
                 item["input"] = "[REDACTED]"
             elif "input" in item:
                 item["input"] = _redact_validation_value(item["input"])
@@ -876,8 +985,7 @@ def create_app(
     def api_guard(request: Request, operator: OperatorDep) -> Iterator[bool]:
         """非 chat 业务接口统一限流（operator/IP 分别计数）与并发上限。"""
         client_ip = _client_ip(request, trusted_proxy_networks)
-        api_rate_limiter.check_and_record(f"api:op:{operator.operator_id}")
-        api_ip_rate_limiter.check_and_record(f"api:ip:{client_ip}")
+        _record_pair(api_rate_limiter, f"api:op:{operator.operator_id}", api_ip_rate_limiter, f"api:ip:{client_ip}")
         if not api_semaphore.acquire(blocking=False):
             raise RateLimitExceededError(
                 "服务并发已满，请稍后重试。",
@@ -895,9 +1003,9 @@ def create_app(
         message = exc.message
         details: dict[str, Any] = dict(exc.details)
         if isinstance(exc, AuthenticationError):
-            telemetry.auth_failures_total += 1
+            telemetry.inc("auth_failures_total")
         elif isinstance(exc, AuthorizationError):
-            telemetry.authz_rejections_total += 1
+            telemetry.inc("authz_rejections_total")
             # 403 对外脱敏，不泄露目标分区名、设备存在性或权限详情（内部审计库保留完整原文）
             message = "越权访问被拒绝：当前操作员无权访问目标资源或分区。"
             details = {}
@@ -936,8 +1044,11 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    readyz_limiter = _SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
+
     @app.get("/readyz", tags=["ops"])
-    async def readyz() -> JSONResponse:
+    async def readyz(request: Request) -> JSONResponse:
+        readyz_limiter.check_and_record(f"readyz:{_client_ip(request, trusted_proxy_networks)}")
         # 99：分项真查（存储连通/审计可读/落盘可写/LLM 与 embedding 模式），
         # 关键项失败回 503 供编排摘流；探针含磁盘与 DB IO，放线程池不堵事件循环。
         checks = await asyncio.to_thread(
@@ -987,8 +1098,7 @@ def create_app(
         client_ip = _client_ip(request, trusted_proxy_networks)
         # operator/IP 分别限流计数；锁定双维度：换 IP 绕不过 operator 锁定，
         # NAT 共享出口下 IP 维度阈值放宽 5 倍，单人失败不锁整片出口
-        auth_operator_rate_limiter.check_and_record(f"auth:op:{body.operator_id}")
-        auth_ip_rate_limiter.check_and_record(f"auth:ip:{client_ip}")
+        _record_pair(auth_operator_rate_limiter, f"auth:op:{body.operator_id}", auth_ip_rate_limiter, f"auth:ip:{client_ip}")
         ip_threshold = cfg.auth_lockout_threshold * 5
         # PBKDF2 前锁内预占名额，并发尝试无法在检查后全部穿过（TOCTOU）
         reservation = login_lockout.begin_attempt(
@@ -1130,8 +1240,7 @@ def create_app(
         operator: OperatorDep,
     ) -> ChatTurnResponse:
         client_ip = _client_ip(request, trusted_proxy_networks)
-        chat_rate_limiter.check_and_record(f"chat:op:{operator.operator_id}")
-        chat_ip_rate_limiter.check_and_record(f"chat:ip:{client_ip}")
+        _record_pair(chat_rate_limiter, f"chat:op:{operator.operator_id}", chat_ip_rate_limiter, f"chat:ip:{client_ip}")
         # 排队超时返回 429；名额按实际线程工作计数，客户端断开不提前释放
         await chat_gate.acquire()
         worker = asyncio.ensure_future(
@@ -1150,17 +1259,17 @@ def create_app(
         except asyncio.CancelledError:
             # 断开后线程继续运行，名额等线程真正结束才释放
             worker.add_done_callback(lambda _done: chat_gate.release())
-            telemetry.chat_failures_total += 1
+            telemetry.inc("chat_failures_total")
             raise
         except Exception:
             chat_gate.release()
-            telemetry.chat_failures_total += 1
+            telemetry.inc("chat_failures_total")
             raise
         chat_gate.release()
-        telemetry.chat_turns_total += 1
-        telemetry.total_input_tokens += turn.input_tokens_estimate
+        telemetry.inc("chat_turns_total")
+        telemetry.inc("total_input_tokens", turn.input_tokens_estimate)
         if turn.interrupted:
-            telemetry.control_interrupts_total += 1
+            telemetry.inc("control_interrupts_total")
         return turn
 
     @app.post("/api/v1/chat/stream", tags=["agent"])
@@ -1170,8 +1279,7 @@ def create_app(
         operator: OperatorDep,
     ) -> StreamingResponse:
         client_ip = _client_ip(request, trusted_proxy_networks)
-        chat_rate_limiter.check_and_record(f"chat:op:{operator.operator_id}")
-        chat_ip_rate_limiter.check_and_record(f"chat:ip:{client_ip}")
+        _record_pair(chat_rate_limiter, f"chat:op:{operator.operator_id}", chat_ip_rate_limiter, f"chat:ip:{client_ip}")
         await asyncio.to_thread(_preflight_chat_security, body, operator, request.state.request_id)
         # 响应生命周期在发送头部前取得名额，保留排队失败的 HTTP 状态码。
         stream_start = 0.0
@@ -1200,21 +1308,22 @@ def create_app(
                             )
                             first_byte_recorded = True
                         if event_name == "interrupt_required":
-                            telemetry.control_interrupts_total += 1
+                            telemetry.inc("control_interrupts_total")
                         if event_name == "done":
                             terminal_recorded = True
                             if payload.get("failed"):
-                                telemetry.chat_failures_total += 1
+                                telemetry.inc("chat_failures_total")
                             else:
-                                telemetry.chat_turns_total += 1
-                                telemetry.total_input_tokens += int(
-                                    payload.get("input_tokens_estimate", 0)
+                                telemetry.inc("chat_turns_total")
+                                telemetry.inc(
+                                    "total_input_tokens",
+                                    int(payload.get("input_tokens_estimate", 0)),
                                 )
                         yield _format_sse(event_name, payload)
             finally:
                 # 内层生成器收尾后，响应再释放其名额。
                 if not terminal_recorded:
-                    telemetry.chat_failures_total += 1
+                    telemetry.inc("chat_failures_total")
                 telemetry.record_sse_complete((time.perf_counter() - stream_start) * 1000.0)
 
         return OwnedStreamingResponse(
@@ -1230,18 +1339,33 @@ def create_app(
         )
 
     @app.post("/api/v1/chat/resume", response_model=ChatTurnResponse, tags=["agent"], dependencies=[Depends(api_guard)])
-    def api_chat_resume(
+    async def api_chat_resume(
         request: Request,
         body: ResumeInterruptRequest,
         operator: OperatorDep,
     ) -> ChatTurnResponse:
         validate_operator_context(operator)
-        return agent.resume_interrupted_session(
+        client_ip = _client_ip(request, trusted_proxy_networks)
+        _record_pair(chat_rate_limiter, f"chat:op:{operator.operator_id}", chat_ip_rate_limiter, f"chat:ip:{client_ip}")
+        await chat_gate.acquire()
+        worker = asyncio.ensure_future(asyncio.to_thread(
+            agent.resume_interrupted_session,
             session_id=body.session_id,
             operator=operator,
             ticket_no=body.ticket_no,
             note=body.note,
-        )
+        ))
+        try:
+            result = await asyncio.shield(worker)
+            chat_gate.release()
+            return result
+        except asyncio.CancelledError:
+            worker.add_done_callback(lambda _d: chat_gate.release())
+            raise
+        except BaseException:
+            chat_gate.release()
+            raise
+
 
     # 人工跟踪簿独立于 Agent、MCP 与源系统，没有设备控制或工单下发接口。
     @app.post("/api/v1/incidents", status_code=201, tags=["incidents"], dependencies=[Depends(api_guard)])
@@ -1256,7 +1380,7 @@ def create_app(
         response: Response,
         operator: OperatorDep,
         limit: int = Query(default=50, ge=1, le=200),
-        offset: int = Query(default=0, ge=0, le=10000),
+        offset: int = Query(default=0, ge=0, le=1000000),
     ) -> list[dict[str, Any]]:
         page, total, has_more = incidents.pending_page(operator, limit=limit, offset=offset)
         response.headers["X-Total-Count"] = str(total)

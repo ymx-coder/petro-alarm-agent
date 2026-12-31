@@ -35,6 +35,7 @@ class TroubleshootingState(TypedDict, total=False):
     tool_payload: dict[str, Any]
     candidate_devices: list[dict[str, Any]]
     citations: list[str]
+    explicit_fault_code: str | None
     answer: str
     interrupted: bool
     interrupt_reason: str | None

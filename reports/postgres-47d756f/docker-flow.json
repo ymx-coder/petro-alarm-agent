@@ -1,0 +1,162 @@
+{
+  "checked_at": "2026-12-31T15:57:17.698281+00:00",
+  "port": 28081,
+  "health": {
+    "status": "ok"
+  },
+  "ready": {
+    "ready": true,
+    "checks": {
+      "lifecycle": {
+        "status": "ok",
+        "critical": true,
+        "detail": "startup complete"
+      },
+      "storage": {
+        "status": "ok",
+        "critical": true,
+        "detail": "backend=postgres_pgvector_pgtrgm"
+      },
+      "audit": {
+        "status": "ok",
+        "critical": true,
+        "detail": "audit db readable"
+      },
+      "persistence": {
+        "status": "ok",
+        "critical": true,
+        "detail": "writable: data_dir,audit_dir,session_db_dir"
+      },
+      "llm": {
+        "status": "ok",
+        "critical": true,
+        "detail": "configured=mock actual=offline_schema_router"
+      },
+      "embedding": {
+        "status": "ok",
+        "critical": true,
+        "detail": "configured=offline actual=offline_lsa"
+      }
+    },
+    "replay_reference_time": "2026-09-15T10:00:00+00:00",
+    "storage_backend": "postgres_pgvector_pgtrgm",
+    "llm_mode": "offline_schema_router",
+    "embedding_mode": "offline_lsa",
+    "prompt_version": "v2_final",
+    "auth_scheme": "HS256_BEARER_JWT"
+  },
+  "read_only": {
+    "candidates": [
+      "P-101A",
+      "P-101B",
+      "FV-101"
+    ],
+    "status": {
+      "device_id": "P-101A",
+      "name": "催化裂化原料进料泵A",
+      "zone": "ZONE_A",
+      "status": "ALARM",
+      "key_metrics": {
+        "discharge_mpa": 1.62,
+        "bearing_temp_c": 88.4,
+        "vibration_mm_s": 8.7
+      },
+      "last_reported_at": "2026-09-15T09:59:00+00:00",
+      "alarm_count_24h": 2,
+      "critical_alarm_count_24h": 1,
+      "latest_fault_code": "ALM-PMP-101"
+    },
+    "citation": "SOP-PMP-01《离心泵轴承振动异常排查规程》第3.1节 离心泵运行与轴承振动（公开参考：https://zh.wikipedia.org/wiki/%E7%A6%BB%E5%BF%83%E6%B3%B5，rev.94913406，CC-BY-SA 4.0）"
+  },
+  "sse_events": [
+    "session_meta",
+    "interrupt_required",
+    "done"
+  ],
+  "handover": [
+    {
+      "alarm_id": "ALM-001",
+      "device_id": "P-101A",
+      "fault_code": "ALM-PMP-101",
+      "status": "pending_review",
+      "version": 3,
+      "updated_at": "2026-12-31T15:57:19.280815+00:00"
+    }
+  ],
+  "pagination_headers": {
+    "total_count": 1,
+    "paged_alarm_ids": [
+      "ALM-001"
+    ],
+    "empty_page_has_more": false
+  },
+  "history": [
+    {
+      "version": 1,
+      "action": "open",
+      "status": "pending_verification",
+      "operator_id": "op_zone_a",
+      "role": "duty_operator",
+      "created_at": "2026-12-31T15:57:19.182683+00:00",
+      "note": "已核对源告警，待值班员现场核实。",
+      "ticket_no": null
+    },
+    {
+      "version": 2,
+      "action": "confirm",
+      "status": "handling",
+      "operator_id": "op_zone_a",
+      "role": "duty_operator",
+      "created_at": "2026-12-31T15:57:19.249042+00:00",
+      "note": "演示复测记录 A01，确认异常",
+      "ticket_no": "WO-DEMO-010"
+    },
+    {
+      "version": 3,
+      "action": "submit",
+      "status": "pending_review",
+      "operator_id": "op_zone_a",
+      "role": "duty_operator",
+      "created_at": "2026-12-31T15:57:19.280815+00:00",
+      "note": "回填模拟工单处理回执",
+      "ticket_no": null
+    },
+    {
+      "version": 4,
+      "action": "return",
+      "status": "handling",
+      "operator_id": "sup_ab",
+      "role": "zone_supervisor",
+      "created_at": "2026-12-31T15:57:19.392091+00:00",
+      "note": "复测编号缺失",
+      "ticket_no": null
+    },
+    {
+      "version": 5,
+      "action": "submit",
+      "status": "pending_review",
+      "operator_id": "op_zone_a",
+      "role": "duty_operator",
+      "created_at": "2026-12-31T15:57:19.424805+00:00",
+      "note": "补充演示复测回执 A02",
+      "ticket_no": null
+    },
+    {
+      "version": 6,
+      "action": "approve",
+      "status": "closed",
+      "operator_id": "sup_ab",
+      "role": "zone_supervisor",
+      "created_at": "2026-12-31T15:57:19.452366+00:00",
+      "note": "复测与工单关联无误",
+      "ticket_no": null
+    }
+  ],
+  "other_branch": "closed_false_alarm",
+  "source_unchanged": true,
+  "duplicate_out_of_order_self_review": [
+    409,
+    409,
+    403
+  ]
+}

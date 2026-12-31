@@ -47,10 +47,18 @@ def main():
         assert status["latest_fault_code"] == "ALM-PMP-101"
         confirmed = ask("P-101A")
         assert confirmed["active_device_id"] == "P-101A" and "ALM-PMP-101" in confirmed["answer"]
-        assert ask("查它近24小时告警记录")["active_fault_code"] == "ALM-PMP-101"
-        sop = ask("这个故障码对应的处置规程是什么")
+        alarms = ask("查它近24小时告警记录")
+        assert alarms["active_fault_code"] is None
+        assert "ALM-PMP-101" in alarms["answer"] and "ALM-PMP-103" in alarms["answer"]
+        # 两条告警属于同一台泵，值班员选定其中一条后再查规程。
+        sop = ask("ALM-PMP-101对应的处置规程是什么")
+        assert sop["active_fault_code"] == "ALM-PMP-101"
         assert "ALM-001" in sop["answer"] and len(sop["citations"]) == 1
         assert "SOP-PMP-01" in sop["citations"][0] and sop["citations"][0] in sop["answer"]
+        followup = ask("继续看下这一故障现场听诊和油质核对要点是什么")
+        assert followup["active_device_id"] == "P-101A"
+        assert followup["active_fault_code"] == "ALM-PMP-101"
+        assert "ALM-001" in followup["answer"]
         report["read_only"] = {
             "candidates": candidates,
             "status": status,

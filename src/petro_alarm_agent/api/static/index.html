@@ -109,7 +109,7 @@
         <h3>1. 只读告警排查与控制硬中断（SSE）</h3>
         <div class="sub">源台账与告警仅只读查询；检测到停泵/关阀/重启意图立即触发 LangGraph 中断并交由现场人工接管。</div>
         <div class="row" style="margin-bottom:10px">
-          <input id="sessionId" type="text" value="web-duty-01" style="max-width:140px" />
+          <input id="sessionId" type="text" value="" style="max-width:220px" />
           <input id="message" type="text" placeholder="例如：进料泵又报警了 / 确认 P-101A / 远程停泵 P-101A" />
           <button id="sendBtn" onclick="sendStream()">SSE 提问</button>
           <button id="stopBtn" class="secondary" onclick="abortActiveStream()" disabled>中止流</button>
@@ -214,9 +214,15 @@ function errorMessage(data, res, parseError) {
   return (data && data.message) || `HTTP ${res.status}`;
 }
 
+function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const signal = options.signal || ((typeof AbortSignal !== "undefined" && AbortSignal.timeout) ? AbortSignal.timeout(timeoutMs) : undefined);
+  return fetch(url, {...options, signal});
+}
+el("sessionId").value = "web-" + ((typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+
 async function refreshReady() {
   try {
-    const res = await fetch("/readyz");
+    const res = await fetchWithTimeout("/readyz");
     const {data, parseError} = await readJsonSafe(res);
     if (!res.ok || parseError) throw new Error(errorMessage(data, res, parseError));
     el("sysMeta").textContent =
@@ -289,7 +295,9 @@ function clearOperatorState() {
   el("ticketNo").value = "";
   el("interruptBox").style.display = "none";
   // 换一个全新会话号，避免沿用上一操作员的服务端会话（见 78）
-  el("sessionId").value = "web-" + Date.now().toString(36);
+  el("sessionId").value = "web-" + ((typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+  loginInflight = false;
+  el("loginBtn").disabled = false;
   el("sendBtn").disabled = false;
   el("stopBtn").disabled = true;
   el("refreshStreamBtn").disabled = true;
@@ -318,7 +326,7 @@ async function login() {
   const passcode = el("passcode").value;
   const mySeq = ++loginSeq;
   try {
-    const res = await fetch("/api/v1/auth/token", {
+    const res = await fetchWithTimeout("/api/v1/auth/token", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({operator_id: opId, passcode})
@@ -455,6 +463,7 @@ async function sendStream() {
       if (mySeq !== streamSeq) return;
       if (done) break;
       buf += dec.decode(value, {stream: true});
+      if (buf.length > 1048576) { controller.abort(); throw new Error('SSE 数据块超过上限'); }
       const parts = buf.split(/\r?\n\r?\n/);
       buf = parts.pop() || "";
       for (const block of parts) handleParsed(parseSseBlock(block));
@@ -494,7 +503,7 @@ async function resumeInterrupt() {
   resumeInflight = true;
   el("resumeBtn").disabled = true;
   try {
-    const res = await fetch("/api/v1/chat/resume", {
+    const res = await fetchWithTimeout("/api/v1/chat/resume", {
       method: "POST",
       headers: authHeaders({"Content-Type": "application/json"}),
       body: JSON.stringify({session_id: targetSessionId, ticket_no: ticketNo})
@@ -541,7 +550,7 @@ async function openIncident() {
   el("openBtn").disabled = true;
   el("incNotice").textContent = "";
   try {
-    const res = await fetch("/api/v1/incidents", {
+    const res = await fetchWithTimeout("/api/v1/incidents", {
       method: "POST",
       headers: authHeaders({"Content-Type": "application/json"}),
       body: JSON.stringify({
@@ -585,7 +594,7 @@ async function loadPending(offsetOverride = null) {
   const prevBtn = el("prevPageBtn");
   const nextBtn = el("nextPageBtn");
   try {
-    const res = await fetch(`/api/v1/incidents?limit=${pendingLimit}&offset=${targetOffset}`, {
+    const res = await fetchWithTimeout(`/api/v1/incidents?limit=${pendingLimit}&offset=${targetOffset}`, {
       headers: authHeaders(),
       signal: controller.signal
     });
@@ -661,7 +670,7 @@ async function loadIncident(alarmId, {preserveDraft = false} = {}) {
   const controller = new AbortController();
   incidentLoadController = controller;
   try {
-    const res = await fetch(`/api/v1/incidents/${encodeURIComponent(alarmId)}`, {
+    const res = await fetchWithTimeout(`/api/v1/incidents/${encodeURIComponent(alarmId)}`, {
       headers: authHeaders(),
       signal: controller.signal
     });
@@ -713,7 +722,7 @@ async function actIncident(action) {
   actInflight = true;
   setActButtonsDisabled(true);
   try {
-    const res = await fetch(`/api/v1/incidents/${encodeURIComponent(targetAlarmId)}/actions`, {
+    const res = await fetchWithTimeout(`/api/v1/incidents/${encodeURIComponent(targetAlarmId)}/actions`, {
       method: "POST",
       headers: authHeaders({"Content-Type": "application/json"}),
       body: JSON.stringify(payload)

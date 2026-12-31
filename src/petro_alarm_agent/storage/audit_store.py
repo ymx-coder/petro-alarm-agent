@@ -11,6 +11,14 @@ from pathlib import Path
 from typing import Any
 
 
+def _safe_details(raw: Any) -> dict[str, Any]:
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        return {"corrupt": True}
+    return value if isinstance(value, dict) else {"value": value}
+
+
 class AuditStore:
     """记录越权拒绝、控制意图中断与只读工具调用的审计日志。"""
 
@@ -50,6 +58,12 @@ class AuditStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at DESC)"
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_audit_operator ON audit_events(operator_id, created_at DESC)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_audit_type ON audit_events(event_type, created_at DESC)"
+            )
 
     def record(
         self,
@@ -61,28 +75,51 @@ class AuditStore:
         request_id: str = "",
         details: dict[str, Any] | None = None,
     ) -> str:
-        event_id = f"AUD-{uuid.uuid4().hex[:12].upper()}"
         now = datetime.now(UTC).isoformat()
-        with closing(self._connect()) as conn, conn:
-            conn.execute(
-                """
-                INSERT INTO audit_events (
-                    event_id, request_id, session_id, operator_id,
-                    event_type, resource_id, details_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    event_id,
-                    request_id or "internal",
-                    session_id,
-                    operator_id,
-                    event_type,
-                    resource_id,
-                    json.dumps(details or {}, ensure_ascii=False),
-                    now,
-                ),
-            )
-        return event_id
+        try:
+            details_json = json.dumps(details or {}, ensure_ascii=False, default=str)
+        except (TypeError, ValueError):
+            details_json = json.dumps({"unserializable": True})
+        details_json = details_json.encode("utf-8", "replace").decode("utf-8")[:65536]
+
+        def _cap(v: Any, n: int) -> str:
+            return str(v).encode("utf-8", "replace").decode("utf-8")[:n]
+
+        last_exc: Exception | None = None
+        for _attempt in range(5):
+            event_id = f"AUD-{uuid.uuid4().hex.upper()}"
+            try:
+                with closing(self._connect()) as conn, conn:
+                    conn.execute(
+                        """
+                        INSERT INTO audit_events (
+                            event_id, request_id, session_id, operator_id,
+                            event_type, resource_id, details_json, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            event_id,
+                            _cap(request_id or "internal", 128),
+                            _cap(session_id, 128),
+                            _cap(operator_id, 128),
+                            _cap(event_type, 64),
+                            _cap(resource_id, 256),
+                            details_json,
+                            now,
+                        ),
+                    )
+                    # 保留上限：超出 200k 行时删最旧（批量小删，避免长锁）
+                    conn.execute(
+                        "DELETE FROM audit_events WHERE event_id IN "
+                        "(SELECT event_id FROM audit_events ORDER BY created_at ASC LIMIT "
+                        "max(0, (SELECT COUNT(*) FROM audit_events) - 200000))"
+                    )
+                return event_id
+            except sqlite3.IntegrityError as exc:
+                last_exc = exc
+                continue
+        assert last_exc is not None
+        raise last_exc
 
     def list_events(
         self,
@@ -114,7 +151,7 @@ class AuditStore:
                 "operator_id": row["operator_id"],
                 "event_type": row["event_type"],
                 "resource_id": row["resource_id"],
-                "details": json.loads(row["details_json"]),
+                "details": _safe_details(row["details_json"]),
                 "created_at": row["created_at"],
             }
             for row in rows

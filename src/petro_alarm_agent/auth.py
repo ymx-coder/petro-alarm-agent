@@ -17,6 +17,7 @@ import hmac
 import json
 import math
 import re
+import secrets
 import time
 from dataclasses import dataclass
 from typing import Literal
@@ -92,6 +93,15 @@ def default_operator_registry(
         explicit_map[operator_id] = validate_passcode_config(
             raw_passcode, field_name=f"operator_passcodes[{operator_id}]"
         )
+    # 管理员口令不得与任一非管理员口令相同，否则共享口令即可提权（极限#2）
+    admin_assigned = explicit_map.get("admin_chief", admin_demo_passcode)
+    non_admin_assigned = {
+        explicit_map.get(op_id, demo_passcode)
+        for op_id, role, _zones, _active in specs
+        if role != "plant_admin"
+    }
+    if admin_assigned and admin_assigned in non_admin_assigned:
+        raise ValueError("管理员口令不得与普通操作员口令相同。")
     entries: dict[str, RegisteredOperator] = {}
     for op_id, role, zones, active in specs:
         salt = f"petro-iam-v2:{op_id}"
@@ -139,9 +149,15 @@ def _numeric_claim(payload: dict, name: str, *, required: bool) -> float | None:
         if required:
             raise AuthenticationError(f"认证令牌缺少合法 {name} 时间声明。")
         return None
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         raise AuthenticationError(f"认证令牌 {name} 时间声明非法。")
-    return float(raw)
+    try:
+        value = float(raw)
+    except (OverflowError, ValueError):
+        raise AuthenticationError(f"认证令牌 {name} 时间声明非法。") from None
+    if not math.isfinite(value):
+        raise AuthenticationError(f"认证令牌 {name} 时间声明非法。")
+    return value
 
 
 class AuthService:
@@ -199,6 +215,7 @@ class AuthService:
             "iat": now,
             "nbf": now,
             "exp": now + effective_ttl,
+            "jti": secrets.token_hex(16),
         }
         h_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
         p_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
@@ -275,8 +292,11 @@ class AuthService:
         if payload.get("role") != entry.role or zones_raw != list(entry.allowed_zones):
             raise AuthenticationError("令牌权限声明与服务端目录不一致，拒绝访问。")
 
-        return OperatorContext(
-            operator_id=entry.operator_id,
-            role=entry.role,
-            allowed_zones=list(entry.allowed_zones),
-        )
+        try:
+            return OperatorContext(
+                operator_id=entry.operator_id,
+                role=entry.role,
+                allowed_zones=list(entry.allowed_zones),
+            )
+        except Exception as exc:  # 注入的 registry 条目非法也只应是认证失败
+            raise AuthenticationError("令牌对应账号目录记录非法。") from exc
