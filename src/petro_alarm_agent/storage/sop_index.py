@@ -29,7 +29,9 @@ def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
 
 
 def _normalize_vector(vector: np.ndarray) -> np.ndarray:
-    arr = np.asarray(vector, dtype=np.float32).reshape(-1)
+    arr = np.asarray(vector, dtype=np.float32)
+    if arr.ndim != 1:
+        raise StorageError("查询向量必须是一维数组。")
     return _normalize_rows(arr.reshape(1, -1))[0]
 
 
@@ -83,7 +85,13 @@ def _corpus_fingerprint(docs: list[SOPDocument], raw_vectors: list[Any]) -> str:
         digest.update(b"\0")
         digest.update(",".join(sorted(doc.fault_codes)).encode("utf-8"))
         digest.update(b"\n")
-    digest.update(json.dumps(raw_vectors, default=str, separators=(",", ":")).encode("utf-8"))
+    digest.update(
+        json.dumps(
+            raw_vectors,
+            default=lambda value: value.tolist() if isinstance(value, np.ndarray) else str(value),
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
     return digest.hexdigest()
 
 
@@ -94,22 +102,23 @@ class SOPIndex:
         self._client = client
         self._fingerprint: str | None = None
         self._validated_selection: tuple[str, ...] | None = None
+        self._validated_mode: str | None = None
         self._lock = Lock()
 
     def embed_documents(self, documents: list[SOPDocument]) -> np.ndarray:
         texts = [sop_text(doc) for doc in documents]
-        self._client.fit_corpus(texts)
-        vectors = np.asarray(self._client.embed_texts(texts), dtype=np.float32)
-        if vectors.size == 0:
-            return vectors.reshape(0, 0)
-        if vectors.ndim != 2 or vectors.shape[0] != len(documents):
-            raise StorageError("生成的规程向量形状与文档数不一致。")
-        normalized = _normalize_rows(vectors)
-        # 新建库后旧语料校验结论作废，下一次检索按新指纹重新核对（55）。
         with self._lock:
+            # 拟合可能修改编码器状态，即使随后报错也不能复用旧验证结论。
             self._fingerprint = None
             self._validated_selection = None
-        return normalized
+            self._validated_mode = None
+            self._client.fit_corpus(texts)
+            vectors = np.asarray(self._client.embed_texts(texts), dtype=np.float32)
+            if not documents and vectors.size == 0:
+                return vectors.reshape(0, 0)
+            if vectors.ndim != 2 or vectors.shape[0] != len(documents) or vectors.shape[1] == 0:
+                raise StorageError("生成的规程向量形状与文档数不一致。")
+            return _normalize_rows(vectors)
 
     def verify_stored_embeddings(
         self, docs: list[SOPDocument], raw_vectors: list[Any]
@@ -156,6 +165,7 @@ class SOPIndex:
             if not docs:
                 self._fingerprint = None
                 self._validated_selection = None
+                self._validated_mode = None
                 return None
             selected = [
                 (doc, vec)
@@ -180,8 +190,11 @@ class SOPIndex:
                     self._client.fit_corpus([sop_text(doc) for doc in docs])
                 self._fingerprint = fingerprint
                 self._validated_selection = None
+                self._validated_mode = None
 
-            if selection != self._validated_selection:
+            if selection != self._validated_selection or getattr(self._client, "mode", None) != self._validated_mode:
+                self._validated_selection = None
+                self._validated_mode = None
                 # 仅以文档编码（不加 query instruction）核对向量空间一致性
                 selected_texts = [sop_text(doc) for doc in selected_docs]
                 raw_check = np.asarray(self._client.embed_texts(selected_texts), dtype=np.float32)
@@ -205,7 +218,13 @@ class SOPIndex:
                         "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
                     )
                 self._validated_selection = selection
-            q_vec = _normalize_vector(self._client.embed_query(text))
+                self._validated_mode = getattr(self._client, "mode", None)
+            raw_query = self._client.embed_query(text)
+            if getattr(self._client, "mode", None) != self._validated_mode:
+                self._validated_selection = None
+                self._validated_mode = None
+                raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
+            q_vec = _normalize_vector(raw_query)
             if q_vec.size != expected_dim:
                 raise StorageError("查询向量维度与存储索引不一致。")
             return q_vec

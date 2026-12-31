@@ -50,7 +50,7 @@ def _atomic_write_json(path: Path, data: Any) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
-    except Exception:
+    except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
 
@@ -362,7 +362,7 @@ def _clean_text(text: str) -> str:
     return text
 
 
-_SENTENCE_RE = re.compile(r"[^。！？]+[。！？][”’」』）)]*")
+_SENTENCE_RE = re.compile(r"[^。！？]+[。！？]+[”’」』）)]*")
 
 
 def _trim_to_sentences(text: str, max_chars: int) -> str:
@@ -394,9 +394,10 @@ def _select_best_excerpt(extract: str, focus_terms: tuple[str, ...], max_chars: 
     """
     paragraphs = [
         _clean_text(p)
-        for p in re.split(r"\n{2,}", extract)
+        for p in re.split(r"(?:\r?\n){2,}", extract)
         if len(_clean_text(p)) >= 40 and not p.strip().startswith("== 参见") and not p.strip().startswith("== 参考文献")
     ]
+    paragraphs = [para for para in paragraphs if _SENTENCE_RE.search(para)]
     if not paragraphs:
         return _trim_to_sentences(_clean_text(extract), max_chars)
 

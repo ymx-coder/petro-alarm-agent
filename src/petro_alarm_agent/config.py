@@ -16,7 +16,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
@@ -266,6 +266,12 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8080, ge=1, le=65535)
+
+    @field_validator("session_db_path", mode="before")
+    @classmethod
+    def _empty_session_db_path(cls, value: object) -> object:
+        # Optional persistence: an empty environment value must not become Path(".").
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def validate_cross_fields(self) -> Settings:

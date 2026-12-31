@@ -59,9 +59,27 @@ def _atomic_write_text(path: Path, content: str) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
-    except Exception:
+    except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
+
+
+def _publish_report_files(output: Path, metrics: dict[str, Any], markdown: str) -> None:
+    """Stage both complete results, then publish without replacing existing files."""
+    with TemporaryDirectory(dir=output, prefix=".report-") as scratch:
+        staging = Path(scratch)
+        _atomic_write_text(staging / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=2))
+        _atomic_write_text(staging / "eval_report.md", markdown)
+        published: list[Path] = []
+        try:
+            for name in ("metrics.json", "eval_report.md"):
+                dest = output / name
+                os.link(staging / name, dest)
+                published.append(dest)
+        except BaseException:
+            for dest in reversed(published):
+                dest.unlink(missing_ok=True)
+            raise
 
 
 def _validate_cases(rows: Any, name: str, key: str, size: int) -> list[dict[str, Any]]:
@@ -379,10 +397,7 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
             and float(v2_model_only) >= MIN_V2_MODEL_ONLY_ACCURACY_PCT
         ),
     }
-    _atomic_write_text(
-        output / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=2)
-    )
-    _atomic_write_text(output / "eval_report.md", render_markdown_report(metrics))
+    _publish_report_files(output, metrics, render_markdown_report(metrics))
     print(output.resolve())
     return metrics
 

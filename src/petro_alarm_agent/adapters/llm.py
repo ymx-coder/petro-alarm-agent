@@ -490,6 +490,7 @@ class OpenAICompatibleLLMClient(LLMClient):
         self._last_synthesis_mode_var: contextvars.ContextVar[str] = contextvars.ContextVar(
             f"llm_last_synthesis_mode_{id(self)}", default=self.mode
         )
+        self._readiness_synthesis_mode = self.mode
 
     @property
     def last_usage(self) -> dict[str, int] | None:  # type: ignore[override]
@@ -506,6 +507,12 @@ class OpenAICompatibleLLMClient(LLMClient):
     @last_synthesis_mode.setter
     def last_synthesis_mode(self, value: str) -> None:
         self._last_synthesis_mode_var.set(value)
+        self._readiness_synthesis_mode = value
+
+    @property
+    def readiness_synthesis_mode(self) -> str:
+        """Most recently observed synthesis mode, visible to local readiness checks."""
+        return self._readiness_synthesis_mode
 
     def _is_qwen3_model(self) -> bool:
         return "qwen3" in self._model.lower()
