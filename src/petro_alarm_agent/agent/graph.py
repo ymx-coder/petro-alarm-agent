@@ -757,6 +757,7 @@ class AlarmTroubleshootingAgent:
             except PetroAgentError as exc:
                 # 流已建立，不能再修改 HTTP 状态码。
                 yield "error", {"error_code": exc.error_code, "message": exc.message}
+                completed = True
                 yield (
                     "done",
                     {
@@ -765,7 +766,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
-                completed = True
                 return
             except Exception as exc:
                 logger.exception("SSE 流式排查发生未预期内部异常: %s", exc)
@@ -776,6 +776,7 @@ class AlarmTroubleshootingAgent:
                         "message": "流式排查发生内部异常，请联系运维人员并附带 request_id。",
                     },
                 )
+                completed = True
                 yield (
                     "done",
                     {
@@ -784,7 +785,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
-                completed = True
                 return
 
             if turn.interrupted:

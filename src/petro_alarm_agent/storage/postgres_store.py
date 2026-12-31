@@ -36,6 +36,12 @@ def _vector_literal(vec: list[float]) -> str:
     return "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
 
 
+def _json_object(value: Any, field: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise StorageError(f"PostgreSQL 字段 {field} 必须为 JSON 对象。")
+    return dict(value)
+
+
 def _normalize_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
@@ -268,8 +274,8 @@ class PostgresRepository(PetroRepository):
             location=row["location"],
             explosion_proof_grade=row["explosion_proof_grade"],
             status=row["status"],
-            latest_metrics=dict(row["latest_metrics"]),
-            full_ledger_metadata=dict(row["full_ledger_metadata"]),
+            latest_metrics=_json_object(row["latest_metrics"], "latest_metrics"),
+            full_ledger_metadata=_json_object(row["full_ledger_metadata"], "full_ledger_metadata"),
             aliases=aliases,
             last_reported_at=_normalize_utc(row["last_reported_at"]),
         )
@@ -304,7 +310,7 @@ class PostgresRepository(PetroRepository):
                 severity=row["severity"],
                 title=row["title"],
                 description=row["description"],
-                sensor_payload=dict(row["sensor_payload"]),
+                sensor_payload=_json_object(row["sensor_payload"], "sensor_payload"),
                 triggered_at=_normalize_utc(row["triggered_at"]),
             )
             for row in rows
@@ -367,6 +373,12 @@ class PostgresRepository(PetroRepository):
 
         if not self._sop_manifest_matches(actual_sops, vectors, sops):
             return False
+        if any(
+            not isinstance(row[field], dict)
+            for row in dev_rows
+            for field in ("latest_metrics", "full_ledger_metadata")
+        ) or any(not isinstance(row["sensor_payload"], dict) for row in alarm_rows):
+            return False
 
         alias_map: dict[str, list[str]] = {}
         for row in alias_rows:
@@ -382,8 +394,8 @@ class PostgresRepository(PetroRepository):
                 location=row["location"],
                 explosion_proof_grade=row["explosion_proof_grade"],
                 status=row["status"],
-                latest_metrics=dict(row["latest_metrics"]),
-                full_ledger_metadata=dict(row["full_ledger_metadata"]),
+                latest_metrics=_json_object(row["latest_metrics"], "latest_metrics"),
+                full_ledger_metadata=_json_object(row["full_ledger_metadata"], "full_ledger_metadata"),
                 aliases=sorted(alias_map.get(str(row["device_id"]).strip().upper(), [])),
                 last_reported_at=_normalize_utc(row["last_reported_at"]).astimezone(UTC),
             )
@@ -410,7 +422,7 @@ class PostgresRepository(PetroRepository):
                 severity=row["severity"],
                 title=row["title"],
                 description=row["description"],
-                sensor_payload=dict(row["sensor_payload"]),
+                sensor_payload=_json_object(row["sensor_payload"], "sensor_payload"),
                 triggered_at=_normalize_utc(row["triggered_at"]).astimezone(UTC),
             )
             for row in alarm_rows

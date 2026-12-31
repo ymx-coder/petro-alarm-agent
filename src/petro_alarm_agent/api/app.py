@@ -652,7 +652,8 @@ def _collect_ready_checks(
     if cfg.session_db_path is not None:
         labelled_dirs.append(("session_db_dir", Path(cfg.session_db_path).parent))
     llm_actual = str(getattr(llm, "mode", "") or "")
-    llm_degraded = str(getattr(llm, "last_synthesis_mode", "") or "").endswith("fallback")
+    readiness_mode = getattr(llm, "readiness_synthesis_mode", getattr(llm, "last_synthesis_mode", ""))
+    llm_degraded = str(readiness_mode or "").endswith("fallback")
     embedding_actual = str(getattr(embedding_client, "mode", "") or "")
     return {
         "lifecycle": _check(

@@ -414,7 +414,7 @@ class SessionStore:
                     entry.last_used = time.monotonic()
                     self._persist_entry(key, entry)
                     succeeded = True
-                except Exception as exc:
+                except BaseException as exc:
                     # 业务失败或 SQLite 持久化异常时原子回滚内存快照与乐观锁状态，
                     # 防止污染状态或拿着未落库的 version/persisted 继续运行。
                     failed_snapshot = entry.snapshot
