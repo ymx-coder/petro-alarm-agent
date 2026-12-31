@@ -36,3 +36,4 @@ jobs:
           tests/test_edge_file_integrity.py
           tests/test_extra_data_matrix.py
           tests/test_pg_json_contract.py
+          tests/test_ordinary_stream_ownership.py
