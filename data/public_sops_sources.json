@@ -1,0 +1,585 @@
+{
+  "fetched_at_utc": "2026-12-31T06:52:43.078298+00:00",
+  "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
+  "license": "CC-BY-SA-4.0",
+  "documents_count": 64,
+  "unique_articles_count": 60,
+  "sources": [
+    {
+      "doc_id": "SOP-PMP-01",
+      "wiki_title": "离心泵",
+      "url": "https://zh.wikipedia.org/wiki/%E7%A6%BB%E5%BF%83%E6%B3%B5",
+      "revid": 94913406,
+      "rev_timestamp": "2026-10-10T13:54:21Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "97e8d369cb7410228a35dc2741e643e9fe866a02c81a8855b4c0d1eca8f8cf41"
+    },
+    {
+      "doc_id": "SOP-PMP-02",
+      "wiki_title": "墊片",
+      "url": "https://zh.wikipedia.org/wiki/%E5%A2%8A%E7%89%87",
+      "revid": 92895095,
+      "rev_timestamp": "2026-06-01T20:48:28Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "9e87b52ff182a12a1b0a957975c00c8993806dfb0780be473a4ffce90f39c936"
+    },
+    {
+      "doc_id": "SOP-PMP-03",
+      "wiki_title": "异步电动机",
+      "url": "https://zh.wikipedia.org/wiki/%E5%BC%82%E6%AD%A5%E7%94%B5%E5%8A%A8%E6%9C%BA",
+      "revid": 94175484,
+      "rev_timestamp": "2026-09-03T11:52:20Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "6be944f6b81e122b60e72baa27384bf9e80c87e59c95cb44fe7224d7394c876e"
+    },
+    {
+      "doc_id": "SOP-PMP-04",
+      "wiki_title": "空穴現象",
+      "url": "https://zh.wikipedia.org/wiki/%E7%A9%BA%E7%A9%B4%E7%8F%BE%E8%B1%A1",
+      "revid": 95708542,
+      "rev_timestamp": "2026-11-20T00:05:08Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "91b651c355930e14318e9db13fab17f7b1326a91f8ae6a5c50bccad885b581f2"
+    },
+    {
+      "doc_id": "SOP-PMP-05",
+      "wiki_title": "润滑剂",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B6%A6%E6%BB%91%E5%89%82",
+      "revid": 89417106,
+      "rev_timestamp": "2025-10-06T03:10:10Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "72d047970537df6577c7576cfbd87d1ad2d1a43f545ccf2521a28cb5632c126c"
+    },
+    {
+      "doc_id": "SOP-PMP-06",
+      "wiki_title": "水錘作用",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B0%B4%E9%8C%98%E4%BD%9C%E7%94%A8",
+      "revid": 95709265,
+      "rev_timestamp": "2026-11-20T00:56:21Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "3958bb15bb8fe8cdb0580d65569b53ec64cc38d4183d07442368b7350d1984f1"
+    },
+    {
+      "doc_id": "SOP-PMP-07",
+      "wiki_title": "联轴器",
+      "url": "https://zh.wikipedia.org/wiki/%E8%81%94%E8%BD%B4%E5%99%A8",
+      "revid": 86038847,
+      "rev_timestamp": "2025-02-10T03:25:03Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "8cb752a8354152ab271190e58a965ca6de6363920934057f47190e9737b0355e"
+    },
+    {
+      "doc_id": "SOP-PMP-08",
+      "wiki_title": "过滤器",
+      "url": "https://zh.wikipedia.org/wiki/%E8%BF%87%E6%BB%A4%E5%99%A8",
+      "revid": 94982418,
+      "rev_timestamp": "2026-10-12T20:08:49Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "afdc38e17334eedb1551dfa04f22ff667da6f995e50715ef55f0334de8d0edfc"
+    },
+    {
+      "doc_id": "SOP-RBT-01",
+      "wiki_title": "同时定位与地图构建",
+      "url": "https://zh.wikipedia.org/wiki/%E5%90%8C%E6%97%B6%E5%AE%9A%E4%BD%8D%E4%B8%8E%E5%9C%B0%E5%9B%BE%E6%9E%84%E5%BB%BA",
+      "revid": 89149297,
+      "rev_timestamp": "2025-09-15T10:05:22Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "a856b295088b49765e15085cb6cc6575be21d639aede16396cbe7e57941bd372"
+    },
+    {
+      "doc_id": "SOP-RBT-02",
+      "wiki_title": "本質安全",
+      "url": "https://zh.wikipedia.org/wiki/%E6%9C%AC%E8%B3%AA%E5%AE%89%E5%85%A8",
+      "revid": 95934607,
+      "rev_timestamp": "2026-12-01T03:33:59Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "6508a50e2677e21e627c1dff5fa9c7fb0a90a03aae735d2c4eb758a249be38e1"
+    },
+    {
+      "doc_id": "SOP-RBT-03",
+      "wiki_title": "锂离子电池",
+      "url": "https://zh.wikipedia.org/wiki/%E9%94%82%E7%A6%BB%E5%AD%90%E7%94%B5%E6%B1%A0",
+      "revid": 96003387,
+      "rev_timestamp": "2026-12-06T13:27:37Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "47a5d0456332a36bbe2ef7c94d0b3efc86ca6448710e485c0757842bbab2d225"
+    },
+    {
+      "doc_id": "SOP-RBT-04",
+      "wiki_title": "热成像仪",
+      "url": "https://zh.wikipedia.org/wiki/%E7%83%AD%E6%88%90%E5%83%8F%E4%BB%AA",
+      "revid": 80461032,
+      "rev_timestamp": "2024-01-12T07:56:09Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "4a74073a1fb20856a4cfbcbd7e69d168a346b605073361d1e516f77eeb4cd7d3"
+    },
+    {
+      "doc_id": "SOP-RBT-05",
+      "wiki_title": "5G",
+      "url": "https://zh.wikipedia.org/wiki/5G",
+      "revid": 95734731,
+      "rev_timestamp": "2026-11-21T06:26:13Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "ceb2478fc1fd3f82246f0d8adafaa3aa4f4e276a247f197920d50916f24cde3b"
+    },
+    {
+      "doc_id": "SOP-RBT-06",
+      "wiki_title": "履帶",
+      "url": "https://zh.wikipedia.org/wiki/%E5%B1%A5%E5%B8%B6",
+      "revid": 88063757,
+      "rev_timestamp": "2025-07-03T17:47:10Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "c096a622e9d8344e25a7625da73ed516b66e34e4bfe99afde012f57288d97079"
+    },
+    {
+      "doc_id": "SOP-RBT-07",
+      "wiki_title": "摄像头",
+      "url": "https://zh.wikipedia.org/wiki/%E6%91%84%E5%83%8F%E5%A4%B4",
+      "revid": 95958463,
+      "rev_timestamp": "2026-12-03T03:33:49Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "d9a3f19b5526159c0e2f84ed5e2614b89f8b2d430db91d1526c2118444b1f4ff"
+    },
+    {
+      "doc_id": "SOP-RBT-08",
+      "wiki_title": "行動機器人",
+      "url": "https://zh.wikipedia.org/wiki/%E8%A1%8C%E5%8B%95%E6%A9%9F%E5%99%A8%E4%BA%BA",
+      "revid": 91878497,
+      "rev_timestamp": "2026-03-14T02:17:56Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "bc64c146460bcfd68df732c9b693588161a4ad44127a2659d68034502003274d"
+    },
+    {
+      "doc_id": "SOP-RBT-09",
+      "wiki_title": "隔膜泵",
+      "url": "https://zh.wikipedia.org/wiki/%E9%9A%94%E8%86%9C%E6%B3%B5",
+      "revid": 94850822,
+      "rev_timestamp": "2026-10-08T11:23:44Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "d4ffe9e710cbe863f9cc2334c10f4befcfa04e52deb0740ac54c653b6feddfe8"
+    },
+    {
+      "doc_id": "SOP-RBT-10",
+      "wiki_title": "斷路器",
+      "url": "https://zh.wikipedia.org/wiki/%E6%96%B7%E8%B7%AF%E5%99%A8",
+      "revid": 94012440,
+      "rev_timestamp": "2026-08-23T12:43:01Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "aaa24fcb3f782bcf0a36ca7e47a3300ee8a4783b3ce4ae8d8f1024cde00a439d"
+    },
+    {
+      "doc_id": "SOP-GAS-01",
+      "wiki_title": "爆炸極限",
+      "url": "https://zh.wikipedia.org/wiki/%E7%88%86%E7%82%B8%E6%A5%B5%E9%99%90",
+      "revid": 94810423,
+      "rev_timestamp": "2026-10-07T03:07:14Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "7973e55f0578672b216d0e7f8110d11dc385aa5b9daa25357ce6067ba681b59f"
+    },
+    {
+      "doc_id": "SOP-GAS-02",
+      "wiki_title": "硫化氫",
+      "url": "https://zh.wikipedia.org/wiki/%E7%A1%AB%E5%8C%96%E6%B0%AB",
+      "revid": 86971909,
+      "rev_timestamp": "2025-04-24T07:31:19Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "f7a78946c61a44ffe05b4ec7b3f74a1eee315b92e491b4b4f25c7290091e0931"
+    },
+    {
+      "doc_id": "SOP-GAS-03",
+      "wiki_title": "氫氣",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B0%AB%E6%B0%A3",
+      "revid": 96139051,
+      "rev_timestamp": "2026-12-17T21:01:42Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "944440788c1c94c21799187428f42444c73a93ce228eec113064fade1787b5aa"
+    },
+    {
+      "doc_id": "SOP-GAS-04",
+      "wiki_title": "一氧化碳",
+      "url": "https://zh.wikipedia.org/wiki/%E4%B8%80%E6%B0%A7%E5%8C%96%E7%A2%B3",
+      "revid": 96254475,
+      "rev_timestamp": "2026-12-27T19:22:53Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "13c4b70bff04bc07c239fb91fa3834db0fa6ecd8f5fa6d437bfb52b46a05aad7"
+    },
+    {
+      "doc_id": "SOP-GAS-05",
+      "wiki_title": "气敏传感器",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B0%94%E6%95%8F%E4%BC%A0%E6%84%9F%E5%99%A8",
+      "revid": 95245820,
+      "rev_timestamp": "2026-10-24T22:23:37Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "7043e65c3cddcd240d0aec354b40d3acd1170d5439697c65ab0f934215919c5e"
+    },
+    {
+      "doc_id": "SOP-GAS-06",
+      "wiki_title": "静电",
+      "url": "https://zh.wikipedia.org/wiki/%E9%9D%99%E7%94%B5",
+      "revid": 95032117,
+      "rev_timestamp": "2026-10-14T12:52:17Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "e59ba6b8840bf22e1d77477d06bb19e2d1deaa2156b3b6614b0f9303dec6dd4c"
+    },
+    {
+      "doc_id": "SOP-GAS-07",
+      "wiki_title": "火炬塔",
+      "url": "https://zh.wikipedia.org/wiki/%E7%81%AB%E7%82%AC%E5%A1%94",
+      "revid": 90147268,
+      "rev_timestamp": "2025-11-21T09:47:14Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "9efbd86a5757ac8055cf9a61865ac51698c1114b5a702c9f8063da9a6e524c46"
+    },
+    {
+      "doc_id": "SOP-GAS-08",
+      "wiki_title": "電流環",
+      "url": "https://zh.wikipedia.org/wiki/%E9%9B%BB%E6%B5%81%E7%92%B0",
+      "revid": 72959172,
+      "rev_timestamp": "2022-07-29T11:56:18Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "a80c95dfaf53cff0b5b82a625c3ef91934e8559eeede3f3530576f3a0d2e2421"
+    },
+    {
+      "doc_id": "SOP-CMP-01",
+      "wiki_title": "軸流式壓縮機",
+      "url": "https://zh.wikipedia.org/wiki/%E8%BB%B8%E6%B5%81%E5%BC%8F%E5%A3%93%E7%B8%AE%E6%A9%9F",
+      "revid": 88345460,
+      "rev_timestamp": "2025-07-19T02:55:23Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "3a8660a89a619325d207f81437c3ccf723193cd6efcdd4212dc68d8d8680fda5"
+    },
+    {
+      "doc_id": "SOP-CMP-02",
+      "wiki_title": "压缩机",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8E%8B%E7%BC%A9%E6%9C%BA",
+      "revid": 94351495,
+      "rev_timestamp": "2026-09-14T06:27:31Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "279de607f64d5bdfc280091eedcf7b5b6b02746e2c70153b7738af168c4e5e65"
+    },
+    {
+      "doc_id": "SOP-CMP-03",
+      "wiki_title": "潤滑",
+      "url": "https://zh.wikipedia.org/wiki/%E6%BD%A4%E6%BB%91",
+      "revid": 94576015,
+      "rev_timestamp": "2026-09-26T04:46:08Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "befc97d2e62a9c6ffea7b56af722f88005448a4dea35230e2a714579847122c2"
+    },
+    {
+      "doc_id": "SOP-CMP-04",
+      "wiki_title": "压缩机",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8E%8B%E7%BC%A9%E6%9C%BA",
+      "revid": 94351495,
+      "rev_timestamp": "2026-09-14T06:27:31Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "279de607f64d5bdfc280091eedcf7b5b6b02746e2c70153b7738af168c4e5e65"
+    },
+    {
+      "doc_id": "SOP-CMP-05",
+      "wiki_title": "往復式壓縮機",
+      "url": "https://zh.wikipedia.org/wiki/%E5%BE%80%E5%BE%A9%E5%BC%8F%E5%A3%93%E7%B8%AE%E6%A9%9F",
+      "revid": 90882372,
+      "rev_timestamp": "2025-12-28T14:26:23Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "32882c86253a4ae33d132989391c4dd662a6c8926043909b3b04ed2bbf0185a8"
+    },
+    {
+      "doc_id": "SOP-CMP-06",
+      "wiki_title": "滑動軸承",
+      "url": "https://zh.wikipedia.org/wiki/%E6%BB%91%E5%8B%95%E8%BB%B8%E6%89%BF",
+      "revid": 94514623,
+      "rev_timestamp": "2026-09-23T09:01:46Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "2173a35573f54816a38bb84fa7306dad72de304b32891d3cbc00b0dc2d528a89"
+    },
+    {
+      "doc_id": "SOP-CMP-07",
+      "wiki_title": "气液分离器",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B0%94%E6%B6%B2%E5%88%86%E7%A6%BB%E5%99%A8",
+      "revid": 92586444,
+      "rev_timestamp": "2026-05-08T23:18:07Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "a01a4797090d59f48222bce4fcea98bae583bc19a4f79c503ea2cb9bbd8dd246"
+    },
+    {
+      "doc_id": "SOP-CMP-08",
+      "wiki_title": "振动",
+      "url": "https://zh.wikipedia.org/wiki/%E6%8C%AF%E5%8A%A8",
+      "revid": 95673971,
+      "rev_timestamp": "2026-11-18T08:41:45Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "ebc1494119a1ed8d47a8618a6a00f49f84bed79be09c748cf54483141f494411"
+    },
+    {
+      "doc_id": "SOP-VLV-01",
+      "wiki_title": "自动化",
+      "url": "https://zh.wikipedia.org/wiki/%E8%87%AA%E5%8A%A8%E5%8C%96",
+      "revid": 91412407,
+      "rev_timestamp": "2026-02-06T01:16:47Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "d62bb3dd68523d8c791ffa77d7d4674069e9349329000194ae312f6f244a1f15"
+    },
+    {
+      "doc_id": "SOP-VLV-02",
+      "wiki_title": "电磁阀",
+      "url": "https://zh.wikipedia.org/wiki/%E7%94%B5%E7%A3%81%E9%98%80",
+      "revid": 90887725,
+      "rev_timestamp": "2025-12-29T03:28:54Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "40d38c633476d3fff2043179bb9bd9d558fa36a56cafcf916027b02f05bafcb2"
+    },
+    {
+      "doc_id": "SOP-VLV-03",
+      "wiki_title": "閥門",
+      "url": "https://zh.wikipedia.org/wiki/%E9%96%A5%E9%96%80",
+      "revid": 92670085,
+      "rev_timestamp": "2026-05-15T17:31:25Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "4fc4e80fc500388367552fee5349b31095e7135d3c020b06c420990fcdeadeaa"
+    },
+    {
+      "doc_id": "SOP-VLV-04",
+      "wiki_title": "安全阀",
+      "url": "https://zh.wikipedia.org/wiki/%E5%AE%89%E5%85%A8%E9%98%80",
+      "revid": 95311825,
+      "rev_timestamp": "2026-10-28T01:42:32Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "efab13d7fc1a61bfed0bebd764e34e148ffcbe34f33d820448e32fd7022a820f"
+    },
+    {
+      "doc_id": "SOP-VLV-05",
+      "wiki_title": "止回阀",
+      "url": "https://zh.wikipedia.org/wiki/%E6%AD%A2%E5%9B%9E%E9%98%80",
+      "revid": 80842462,
+      "rev_timestamp": "2024-02-08T15:34:03Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "11fc8795fc986d5ec930a38e80c4120dc11105d509a28daef60617cad9507819"
+    },
+    {
+      "doc_id": "SOP-VLV-06",
+      "wiki_title": "球閥",
+      "url": "https://zh.wikipedia.org/wiki/%E7%90%83%E9%96%A5",
+      "revid": 94977483,
+      "rev_timestamp": "2026-10-12T15:30:19Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "e703f1bbb2f4cbfee1d5d452fc3220b19a34d2d4a432817ba95523fa1a479d9e"
+    },
+    {
+      "doc_id": "SOP-VLV-07",
+      "wiki_title": "閥門",
+      "url": "https://zh.wikipedia.org/wiki/%E9%96%A5%E9%96%80",
+      "revid": 92670085,
+      "rev_timestamp": "2026-05-15T17:31:25Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "4fc4e80fc500388367552fee5349b31095e7135d3c020b06c420990fcdeadeaa"
+    },
+    {
+      "doc_id": "SOP-VLV-08",
+      "wiki_title": "流體動力",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B5%81%E9%AB%94%E5%8B%95%E5%8A%9B",
+      "revid": 69554649,
+      "rev_timestamp": "2022-01-08T22:14:28Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "fde26aa33abfe42f27c25a0a6106ca727ac3881f2063d63716fba951c6d2f15a"
+    },
+    {
+      "doc_id": "SOP-TNK-01",
+      "wiki_title": "储油罐",
+      "url": "https://zh.wikipedia.org/wiki/%E5%82%A8%E6%B2%B9%E7%BD%90",
+      "revid": 94729136,
+      "rev_timestamp": "2026-10-03T10:47:42Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "940cfabae20f1b8bfc0c27c0645f9d5c8cf4bd7fc44144e6c0aae48ab2e4f650"
+    },
+    {
+      "doc_id": "SOP-TNK-02",
+      "wiki_title": "压力容器",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8E%8B%E5%8A%9B%E5%AE%B9%E5%99%A8",
+      "revid": 88062519,
+      "rev_timestamp": "2025-07-03T16:45:34Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "b0005e134bd3be015f000c60b34249ea43a2375fbaa5ca0f696a439f62a83862"
+    },
+    {
+      "doc_id": "SOP-TNK-03",
+      "wiki_title": "浮顶式储油罐",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B5%AE%E9%A1%B6%E5%BC%8F%E5%82%A8%E6%B2%B9%E7%BD%90",
+      "revid": 82094246,
+      "rev_timestamp": "2024-03-31T08:18:44Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "5938bd3c4429a2df2c6d4e1d09557f9b8098f3a4d10ebb44372cf003d5320c4b"
+    },
+    {
+      "doc_id": "SOP-TNK-04",
+      "wiki_title": "接地",
+      "url": "https://zh.wikipedia.org/wiki/%E6%8E%A5%E5%9C%B0",
+      "revid": 90976621,
+      "rev_timestamp": "2026-01-04T03:05:06Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "771eb63464f4e4c5887f62c01fd96da75aed9b0c9c85edcf1ba9fc4d81da37b2"
+    },
+    {
+      "doc_id": "SOP-TNK-05",
+      "wiki_title": "壓力調節閥",
+      "url": "https://zh.wikipedia.org/wiki/%E5%A3%93%E5%8A%9B%E8%AA%BF%E7%AF%80%E9%96%A5",
+      "revid": 95229365,
+      "rev_timestamp": "2026-10-24T02:39:34Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "292d0ec7ab10dc14ba1293056dd9ca42124fb4b5b90f092a5ddc07f8084e2505"
+    },
+    {
+      "doc_id": "SOP-TNK-06",
+      "wiki_title": "液位计",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B6%B2%E4%BD%8D%E8%AE%A1",
+      "revid": 46018676,
+      "rev_timestamp": "2017-09-03T02:58:38Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "ca4cdb104e1b9c38e6256cd0e343ebfb9f0a512341d3782117ba052f67c1e799"
+    },
+    {
+      "doc_id": "SOP-TNK-07",
+      "wiki_title": "国家石油储备库",
+      "url": "https://zh.wikipedia.org/wiki/%E5%9B%BD%E5%AE%B6%E7%9F%B3%E6%B2%B9%E5%82%A8%E5%A4%87%E5%BA%93",
+      "revid": 80193870,
+      "rev_timestamp": "2023-12-21T08:47:05Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "aec42883a1571f57a588a88dd6aa6a4a7679101618c8d519a6b619000beef4e0"
+    },
+    {
+      "doc_id": "SOP-TNK-08",
+      "wiki_title": "閥門",
+      "url": "https://zh.wikipedia.org/wiki/%E9%96%A5%E9%96%80",
+      "revid": 92670085,
+      "rev_timestamp": "2026-05-15T17:31:25Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "4fc4e80fc500388367552fee5349b31095e7135d3c020b06c420990fcdeadeaa"
+    },
+    {
+      "doc_id": "SOP-PRC-01",
+      "wiki_title": "加氢脱硫",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8A%A0%E6%B0%A2%E8%84%B1%E7%A1%AB",
+      "revid": 90423498,
+      "rev_timestamp": "2025-12-02T07:01:57Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "a0bbf27283d6e76c3554f97b92b9bc45c2fe07a778be6becb7e6d4a10ffb1fb0"
+    },
+    {
+      "doc_id": "SOP-PRC-02",
+      "wiki_title": "裂化反应",
+      "url": "https://zh.wikipedia.org/wiki/%E8%A3%82%E5%8C%96%E5%8F%8D%E5%BA%94",
+      "revid": 70224945,
+      "rev_timestamp": "2022-02-18T03:06:31Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "0e424d4993bc2d8825955315da824225021693dd7b2311c5596594ae298edb17"
+    },
+    {
+      "doc_id": "SOP-PRC-03",
+      "wiki_title": "流化催化裂化",
+      "url": "https://zh.wikipedia.org/wiki/%E6%B5%81%E5%8C%96%E5%82%AC%E5%8C%96%E8%A3%82%E5%8C%96",
+      "revid": 95237493,
+      "rev_timestamp": "2026-10-24T12:38:06Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "9824bef26de83ee8b9974c1498353f32d260a72a4e734f7d8c4408a3d579d200"
+    },
+    {
+      "doc_id": "SOP-PRC-04",
+      "wiki_title": "分馏",
+      "url": "https://zh.wikipedia.org/wiki/%E5%88%86%E9%A6%8F",
+      "revid": 70421506,
+      "rev_timestamp": "2022-03-02T15:21:09Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "cee14d2f4c3f555122eab933a1b839def14a9402ec8838f19a7261b21d329585"
+    },
+    {
+      "doc_id": "SOP-PRC-05",
+      "wiki_title": "催化剂",
+      "url": "https://zh.wikipedia.org/wiki/%E5%82%AC%E5%8C%96%E5%89%82",
+      "revid": 94454819,
+      "rev_timestamp": "2026-09-20T05:36:41Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "2593a35a928bc26295a3acd91d66a938a3a361864262931e30ec4696fc463cc0"
+    },
+    {
+      "doc_id": "SOP-PRC-06",
+      "wiki_title": "化學反應器",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8C%96%E5%AD%B8%E5%8F%8D%E6%87%89%E5%99%A8",
+      "revid": 95249881,
+      "rev_timestamp": "2026-10-25T03:16:30Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "9c1af586bbbc13b1bb4ac511a23cb98b7ded492c8016258f31f3e64a24efcf68"
+    },
+    {
+      "doc_id": "SOP-UTL-01",
+      "wiki_title": "换热器",
+      "url": "https://zh.wikipedia.org/wiki/%E6%8D%A2%E7%83%AD%E5%99%A8",
+      "revid": 94003740,
+      "rev_timestamp": "2026-08-23T00:32:32Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "d03665d06b559c87705a5a5a21f3e873e7e27ababf093969cdde0339690f2167"
+    },
+    {
+      "doc_id": "SOP-UTL-02",
+      "wiki_title": "风机",
+      "url": "https://zh.wikipedia.org/wiki/%E9%A3%8E%E6%9C%BA",
+      "revid": 88744293,
+      "rev_timestamp": "2025-08-15T14:08:58Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "e8e6e3a0a130465942234d5b3455f8585f75b1b0d76ac627b66970158703aa99"
+    },
+    {
+      "doc_id": "SOP-UTL-03",
+      "wiki_title": "冷卻塔",
+      "url": "https://zh.wikipedia.org/wiki/%E5%86%B7%E5%8D%BB%E5%A1%94",
+      "revid": 96203897,
+      "rev_timestamp": "2026-12-23T05:36:55Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "f6dd5745a2cf613ec24df04f87ba3a7d28e6cbddf46b9d9f6a4c54cad42744e4"
+    },
+    {
+      "doc_id": "SOP-UTL-04",
+      "wiki_title": "變電所",
+      "url": "https://zh.wikipedia.org/wiki/%E8%AE%8A%E9%9B%BB%E6%89%80",
+      "revid": 83167398,
+      "rev_timestamp": "2024-06-25T11:56:51Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "84a964d9e2b1b66ef8f67c473c09bf05185b9393364f4c105c942ecccc9150f0"
+    },
+    {
+      "doc_id": "SOP-UTL-05",
+      "wiki_title": "不间断电源",
+      "url": "https://zh.wikipedia.org/wiki/%E4%B8%8D%E9%97%B4%E6%96%AD%E7%94%B5%E6%BA%90",
+      "revid": 94602046,
+      "rev_timestamp": "2026-09-27T07:41:14Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "7003c199ee2efcf533edefe1c118be895ff6deeebace11860e0b513997681f4a"
+    },
+    {
+      "doc_id": "SOP-UTL-06",
+      "wiki_title": "换热器",
+      "url": "https://zh.wikipedia.org/wiki/%E6%8D%A2%E7%83%AD%E5%99%A8",
+      "revid": 94003740,
+      "rev_timestamp": "2026-08-23T00:32:32Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "d03665d06b559c87705a5a5a21f3e873e7e27ababf093969cdde0339690f2167"
+    },
+    {
+      "doc_id": "SOP-UTL-07",
+      "wiki_title": "变压器",
+      "url": "https://zh.wikipedia.org/wiki/%E5%8F%98%E5%8E%8B%E5%99%A8",
+      "revid": 95636881,
+      "rev_timestamp": "2026-11-16T15:18:05Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "aa8428e1a9c3951bdd0855d876375065ecc2236797f10b273987731d6f29d3da"
+    },
+    {
+      "doc_id": "SOP-UTL-08",
+      "wiki_title": "絕緣體",
+      "url": "https://zh.wikipedia.org/wiki/%E7%B5%95%E7%B7%A3%E9%AB%94",
+      "revid": 95958226,
+      "rev_timestamp": "2026-12-03T03:05:44Z",
+      "license": "CC-BY-SA-4.0",
+      "extract_sha256": "61ea5d40ff7f985f3c394c063d8b4cc361e33414790ef3ce4df413d99fc2e0a6"
+    }
+  ]
+}

@@ -1,0 +1,673 @@
+"""基于 LangGraph StateGraph + MemorySaver + interrupt() 的只读告警排查编排图。"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any
+
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from petro_alarm_agent.adapters.llm import LLMClient
+from petro_alarm_agent.agent.evidence import collect_sop_evidence
+from petro_alarm_agent.agent.memory import (
+    build_optimized_model_messages,
+    count_messages_tokens,
+    update_rolling_summary,
+)
+from petro_alarm_agent.agent.prompts import load_prompt_bundle
+from petro_alarm_agent.agent.sessions import SessionSlotSnapshot, SessionStore
+from petro_alarm_agent.agent.state import TroubleshootingState
+from petro_alarm_agent.agent.tool_calls import validate_decision
+from petro_alarm_agent.config import Settings
+from petro_alarm_agent.exceptions import ControlOperationBlockedError, PetroAgentError
+from petro_alarm_agent.schemas import (
+    ChatTurnResponse,
+    DeviceCandidate,
+    OperatorContext,
+)
+from petro_alarm_agent.security import detect_control_intent, validate_operator_context
+from petro_alarm_agent.storage.audit_store import AuditStore
+from petro_alarm_agent.tools.readonly_tools import ReadonlyToolService
+
+logger = logging.getLogger("petro_alarm_agent.agent.graph")
+
+
+class AlarmTroubleshootingAgent:
+    """石化园区防爆巡检告警辅助排查 LangGraph Agent。"""
+
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        tool_service: ReadonlyToolService,
+        llm_client: LLMClient,
+        audit_store: AuditStore | None = None,
+        prompt_version: str | None = None,
+    ) -> None:
+        self._settings = settings
+        self._tools = tool_service
+        self._llm = llm_client
+        self._audit = audit_store
+        self._prompt_version = prompt_version or settings.prompt_version
+        self._prompt_bundle = load_prompt_bundle(settings.prompts_dir, self._prompt_version)
+        self._checkpointer = MemorySaver()
+        self._sessions = SessionStore(
+            ttl_seconds=settings.session_ttl_seconds,
+            max_sessions=settings.max_sessions,
+            discard=self._checkpointer.delete_thread,
+            db_path=settings.session_db_path,
+        )
+        self._graph = self._build_graph()
+
+    @property
+    def prompt_bundle(self) -> dict[str, Any]:
+        return self._prompt_bundle
+
+    @property
+    def model_mode(self) -> str:
+        return self._llm.mode
+
+    def _build_graph(self) -> Any:
+        builder: StateGraph[TroubleshootingState] = StateGraph(TroubleshootingState)
+        builder.add_node("ingest_and_guard", self._node_ingest_and_guard)
+        builder.add_node("plan_tool", self._node_plan_tool)
+        builder.add_node("execute_tool", self._node_execute_tool)
+        builder.add_node("synthesize_and_compact", self._node_synthesize_and_compact)
+        builder.add_node("human_interrupt", self._node_human_interrupt)
+
+        builder.add_edge(START, "ingest_and_guard")
+        builder.add_conditional_edges(
+            "ingest_and_guard",
+            self._route_after_guard,
+            {
+                "interrupt": "human_interrupt",
+                "plan": "plan_tool",
+            },
+        )
+        builder.add_conditional_edges(
+            "plan_tool",
+            self._route_after_plan,
+            {
+                "interrupt": "human_interrupt",
+                "execute": "execute_tool",
+                "clarify": "synthesize_and_compact",
+            },
+        )
+        builder.add_edge("execute_tool", "synthesize_and_compact")
+        builder.add_edge("synthesize_and_compact", END)
+        builder.add_edge("human_interrupt", END)
+        return builder.compile(checkpointer=self._checkpointer)
+
+    def _node_ingest_and_guard(self, state: TroubleshootingState) -> dict[str, Any]:
+        operator = OperatorContext.model_validate(state["operator"])
+        clean_msg, explicit_device, explicit_code = self._tools.validate_chat_target(
+            operator=operator,
+            message=state["user_message"],
+            device_hint=state.get("device_id_hint"),
+            fault_hint=state.get("fault_code_hint"),
+            session_id=state["session_id"],
+            request_id=state["request_id"],
+        )
+
+        # 切换设备时旧故障码不再适用。保留同设备跨轮追问，切换对象则重置摘要和窗口。
+        active_device = explicit_device or state.get("active_device_id")
+        switched = active_device != state.get("active_device_id")
+        active_code = explicit_code or (None if switched else state.get("active_fault_code"))
+        reset_history = switched or (
+            explicit_code and explicit_code != state.get("active_fault_code")
+        )
+
+        control = detect_control_intent(clean_msg)
+        return {
+            "user_message": clean_msg,
+            "rolling_summary": "" if reset_history else state.get("rolling_summary", ""),
+            "recent_messages": [] if reset_history else state.get("recent_messages", []),
+            "active_device_id": active_device or None,
+            "active_fault_code": active_code or None,
+            "control_intent": control.is_control_intent,
+            "control_category": control.category,
+            "control_matched_text": control.matched_text,
+            "interrupted": False,
+            "interrupt_reason": None,
+            "manual_action_guidance": None,
+            "candidate_devices": [],
+            "citations": [],
+        }
+
+    @staticmethod
+    def _route_after_guard(state: TroubleshootingState) -> str:
+        return "interrupt" if state.get("control_intent") else "plan"
+
+    def _node_plan_tool(self, state: TroubleshootingState) -> dict[str, Any]:
+        decision = self._llm.decide_tool(
+            prompt_bundle=self._prompt_bundle,
+            user_message=state["user_message"],
+            active_device_id=state.get("active_device_id"),
+            active_fault_code=state.get("active_fault_code"),
+            rolling_summary=state.get("rolling_summary", ""),
+            recent_messages=state.get("recent_messages", []),
+        )
+        action, arguments = validate_decision(
+            decision, state.get("active_device_id"), state.get("active_fault_code")
+        )
+        return {
+            "selected_tool": action,
+            "tool_args": arguments,
+            "model_mode": decision.model_mode,
+            "control_intent": decision.action == "block_control_intent",
+            "control_category": (
+                str(decision.arguments.get("category"))
+                if decision.action == "block_control_intent"
+                else state.get("control_category")
+            ),
+        }
+
+    @staticmethod
+    def _route_after_plan(state: TroubleshootingState) -> str:
+        tool = state.get("selected_tool")
+        if tool == "block_control_intent" or state.get("control_intent"):
+            return "interrupt"
+        if tool in ("resolve_device", "get_device_status", "get_recent_alarms", "search_sop"):
+            return "execute"
+        return "clarify"
+
+    def _node_execute_tool(self, state: TroubleshootingState) -> dict[str, Any]:
+        operator = OperatorContext.model_validate(state["operator"])
+        tool_name = str(state.get("selected_tool", ""))
+        args = dict(state.get("tool_args", {}))
+        session_id = state.get("session_id", "")
+        request_id = state.get("request_id", "")
+
+        active_device = state.get("active_device_id")
+        active_code = state.get("active_fault_code")
+        candidate_devices: list[dict[str, Any]] = []
+        citations: list[str] = []
+        payload: dict[str, Any] = {}
+
+        if tool_name == "resolve_device":
+            q = str(args.get("query") or state["user_message"])
+            candidates = self._tools.resolve_device(
+                query=q,
+                operator=operator,
+                limit=5,
+                session_id=session_id,
+                request_id=request_id,
+            )
+            candidate_devices = [c.model_dump() for c in candidates]
+            payload = {"query": q, "candidates": candidate_devices}
+            # 即便只剩一个高相似候选，仍须值班员明确给出设备号。
+            active_device = None
+            active_code = None
+
+        elif tool_name == "get_device_status":
+            dev_id = str(args.get("device_id") or active_device or "")
+            status = self._tools.get_device_status(
+                device_id=dev_id,
+                operator=operator,
+                compact=True,
+                session_id=session_id,
+                request_id=request_id,
+            )
+            active_device = status["device_id"]
+            payload = {"status": status}
+
+        elif tool_name == "get_recent_alarms":
+            dev_id = str(args.get("device_id") or active_device or "")
+            hours = int(args.get("hours", 24))
+            alarms = self._tools.get_recent_alarms(
+                device_id=dev_id,
+                operator=operator,
+                hours=hours,
+                compact=True,
+                session_id=session_id,
+                request_id=request_id,
+            )
+            active_device = dev_id.upper()
+            # 只有尚未指定故障时才取最新码。当前窗口没找到旧码时，也不能暗中换成其他故障。
+            if alarms and not active_code:
+                active_code = str(alarms[0]["fault_code"]).upper()
+            payload = {"device_id": active_device, "hours": hours, "alarms": alarms}
+
+        elif tool_name == "search_sop":
+            # 以值班员原话检索，避免模型改写时自行引入未经核对的设备号或故障码。
+            payload = collect_sop_evidence(
+                self._tools,
+                operator=operator,
+                device_id=active_device,
+                fault_code=active_code,
+                query=state["user_message"][:500],
+                session_id=session_id,
+                request_id=request_id,
+                top_k=self._settings.sop_top_k,
+            )
+            citations = [hit["citation"] for hit in payload["hits"]]
+
+        return {
+            "active_device_id": active_device,
+            "active_fault_code": active_code,
+            "tool_payload": payload,
+            "recent_messages": []
+            if tool_name == "resolve_device"
+            else state.get("recent_messages", []),
+            "rolling_summary": ""
+            if tool_name == "resolve_device"
+            else state.get("rolling_summary", ""),
+            "candidate_devices": candidate_devices,
+            "citations": citations,
+        }
+
+    def _node_synthesize_and_compact(self, state: TroubleshootingState) -> dict[str, Any]:
+        tool_name = str(state.get("selected_tool") or "ask_clarification")
+        tool_payload = state.get("tool_payload") or {}
+        active_device = state.get("active_device_id")
+        active_code = state.get("active_fault_code")
+        rolling_summary = state.get("rolling_summary", "")
+        recent_messages = list(state.get("recent_messages", []))
+
+        # 统一计量回答上下文，离线模板与远程生成都使用这份输入作对照。
+        model_messages = build_optimized_model_messages(
+            system_prompt=str(self._prompt_bundle["system_prompt"]),
+            active_device_id=active_device,
+            active_fault_code=active_code,
+            rolling_summary=rolling_summary,
+            recent_messages=recent_messages,
+            compact_tool_payload=tool_payload if tool_payload else None,
+            current_user_message=state["user_message"],
+        )
+        input_tokens = count_messages_tokens(model_messages)
+
+        answer = self._llm.synthesize_answer(
+            prompt_bundle=self._prompt_bundle,
+            user_message=state["user_message"],
+            active_device_id=active_device,
+            active_fault_code=active_code,
+            rolling_summary=rolling_summary,
+            tool_name=tool_name,
+            tool_payload=tool_payload,
+            model_messages=model_messages,
+        )
+
+        # 只摘要即将移出窗口的问答。当前两轮已有原文，再次压缩会重复发送同一信息。
+        updated_recent = [
+            *recent_messages,
+            {"role": "user", "content": state["user_message"]},
+            {"role": "assistant", "content": answer[:120]},
+        ]
+        max_entries = self._settings.max_recent_messages * 2
+        new_summary = rolling_summary
+        if len(updated_recent) > max_entries:
+            oldest_user, oldest_answer = updated_recent[:2]
+            summary_input = {
+                "previous_summary": rolling_summary,
+                "active_device_id": active_device,
+                "active_fault_code": active_code,
+                "tool_name": None,  # 当前轮选用的工具不能归到更早的问答上。
+                "user_message": oldest_user["content"],
+                "answer": oldest_answer["content"],
+            }
+            new_summary = self._llm.summarize_turn(**summary_input) or update_rolling_summary(
+                **summary_input
+            )
+        updated_recent = updated_recent[-max_entries:]
+
+        return {
+            "answer": answer,
+            "rolling_summary": new_summary,
+            "recent_messages": updated_recent,
+            "turn_count": int(state.get("turn_count", 0)) + 1,
+            "input_tokens_estimate": input_tokens,
+            "model_mode": self._llm.mode,
+        }
+
+    def _node_human_interrupt(self, state: TroubleshootingState) -> dict[str, Any]:
+        category = state.get("control_category") or "device_control"
+        target_dev = state.get("active_device_id") or "现场目标设备"
+        reason = f"检测到设备控制或越界写入意图（类别：{category}），已强制中断自动执行。"
+        guidance = (
+            f"【人工处理提示】本助手严格遵循石化防爆区只读边界，无法对 {target_dev} 下发停机、开关阀、"
+            "重启、修改联锁或清除告警等控制操作。请值班员按现场操作票/DCS 权限规范由人工核验并执行。"
+        )
+        # 恢复时 LangGraph 会从节点起点重新执行，首次中断审计只能在图外写一次。
+        # 使用真实 LangGraph interrupt() 暂停工作流，等待人工确认或记录处置票号
+        resume_ack = interrupt(
+            {
+                "event": "interrupt_required",
+                "reason": reason,
+                "category": category,
+                "device_id": state.get("active_device_id"),
+                "manual_action_guidance": guidance,
+            }
+        )
+        ticket_note = f"已登记人工接管工单 {resume_ack['ticket_no']}。助手没有下发设备指令。"
+        return {
+            "selected_tool": "block_control_intent",
+            "interrupted": True,
+            "interrupt_reason": reason,
+            "manual_action_guidance": guidance,
+            "answer": ticket_note,
+            "input_tokens_estimate": count_tokens_safe(state.get("user_message", "")),
+            "model_mode": self._llm.mode,
+        }
+
+    def get_session_snapshot(
+        self,
+        session_id: str,
+        operator: OperatorContext | None = None,
+    ) -> SessionSlotSnapshot:
+        """取只读副本供本地回放核对，HTTP 不暴露这一接口。"""
+        return self._sessions.inspect(session_id, operator)
+
+    def invoke_turn(
+        self,
+        *,
+        session_id: str,
+        user_message: str,
+        operator: OperatorContext,
+        device_id_hint: str | None = None,
+        fault_code_hint: str | None = None,
+        request_id: str = "",
+    ) -> ChatTurnResponse:
+        """执行单轮排查工作流，返回完整结构化响应。"""
+        validate_operator_context(operator)
+        with self._sessions.locked(operator, session_id) as snapshot:
+            return self._invoke_locked(
+                session_id=session_id,
+                user_message=user_message,
+                operator=operator,
+                device_id_hint=device_id_hint,
+                fault_code_hint=fault_code_hint,
+                request_id=request_id or f"req-{uuid.uuid4().hex[:8]}",
+                snapshot=snapshot,
+            )
+
+    def _invoke_locked(
+        self,
+        *,
+        session_id: str,
+        user_message: str,
+        operator: OperatorContext,
+        device_id_hint: str | None,
+        fault_code_hint: str | None,
+        request_id: str,
+        snapshot: SessionSlotSnapshot,
+    ) -> ChatTurnResponse:
+        # 每轮独立线程。已完成或失败的轮次立即释放 checkpoint，仅中断等待期间保留。
+        turn_thread_id = uuid.uuid4().hex
+        config = {"configurable": {"thread_id": turn_thread_id}}
+
+        initial_state: TroubleshootingState = {
+            "session_id": session_id,
+            "request_id": request_id,
+            "operator": operator.model_dump(),
+            "user_message": user_message,
+            "device_id_hint": device_id_hint,
+            "fault_code_hint": fault_code_hint,
+            "active_device_id": snapshot.active_device_id,
+            "active_fault_code": snapshot.active_fault_code,
+            "rolling_summary": snapshot.rolling_summary,
+            "recent_messages": list(snapshot.recent_messages or []),
+            "turn_count": snapshot.turn_count,
+        }
+
+        try:
+            result = self._graph.invoke(initial_state, config=config)
+            interrupts = result.get("__interrupt__")
+            if interrupts:
+                if snapshot.pending_interrupt_thread_id:
+                    raise ControlOperationBlockedError(
+                        "本会话已有待处理工单，请先登记人工接管回执。"
+                    )
+                payload = interrupts[0].value
+                if self._audit is not None:
+                    self._audit.record(
+                        event_type="CONTROL_INTERRUPTED",
+                        operator_id=operator.operator_id,
+                        resource_id=payload.get("device_id") or "unknown",
+                        session_id=session_id,
+                        request_id=request_id,
+                        details={"category": payload.get("category")},
+                    )
+                snapshot.pending_interrupt_thread_id = turn_thread_id
+        finally:
+            if snapshot.pending_interrupt_thread_id != turn_thread_id:
+                self._checkpointer.delete_thread(turn_thread_id)
+
+        if interrupts:
+            # 控制请求独立于只读排查上下文，不能改变下一轮查询的设备和故障码。
+            reason = str(payload.get("reason", "检测到设备控制意图，流程已中断。"))
+            guidance = str(payload.get("manual_action_guidance", "请转人工按规范处置。"))
+            return ChatTurnResponse(
+                session_id=session_id,
+                answer=guidance,
+                active_device_id=payload.get("device_id"),
+                active_fault_code=result.get("active_fault_code"),
+                selected_tool="block_control_intent",
+                candidate_devices=[],
+                citations=[],
+                interrupted=True,
+                interrupt_reason=reason,
+                manual_action_guidance=guidance,
+                input_tokens_estimate=count_tokens_safe(user_message),
+                model_mode=self._llm.mode,
+            )
+
+        # 持久化跨轮槽位与滚动摘要
+        snapshot.last_tool_payload = result.get("tool_payload") or None
+        snapshot.active_device_id = result.get("active_device_id")
+        snapshot.active_fault_code = result.get("active_fault_code")
+        snapshot.rolling_summary = str(result.get("rolling_summary", ""))
+        snapshot.recent_messages = list(result.get("recent_messages", []))
+        snapshot.turn_count = int(result.get("turn_count", snapshot.turn_count + 1))
+
+        candidates = [
+            DeviceCandidate.model_validate(item) for item in result.get("candidate_devices", [])
+        ]
+        return ChatTurnResponse(
+            session_id=session_id,
+            answer=str(result.get("answer", "")),
+            active_device_id=snapshot.active_device_id,
+            active_fault_code=snapshot.active_fault_code,
+            selected_tool=result.get("selected_tool"),
+            candidate_devices=candidates,
+            citations=list(result.get("citations", [])),
+            interrupted=False,
+            interrupt_reason=None,
+            manual_action_guidance=None,
+            input_tokens_estimate=int(result.get("input_tokens_estimate", 0)),
+            model_mode=str(result.get("model_mode", self._llm.mode)),
+        )
+
+    def resume_interrupted_session(
+        self,
+        *,
+        session_id: str,
+        operator: OperatorContext,
+        ticket_no: str,
+        note: str = "",
+    ) -> ChatTurnResponse:
+        """人工确认工单后恢复被 LangGraph 中断的线程并留痕。"""
+        validate_operator_context(operator)
+        with self._sessions.locked(operator, session_id) as snapshot:
+            return self._resume_locked(
+                session_id=session_id,
+                operator=operator,
+                ticket_no=ticket_no,
+                note=note,
+                snapshot=snapshot,
+            )
+
+    def _resume_locked(
+        self,
+        *,
+        session_id: str,
+        operator: OperatorContext,
+        ticket_no: str,
+        note: str,
+        snapshot: SessionSlotSnapshot,
+    ) -> ChatTurnResponse:
+        pending = snapshot.pending_interrupt_thread_id
+        if not pending:
+            return ChatTurnResponse(
+                session_id=session_id,
+                answer="当前会话没有待恢复的中断流程。",
+                active_device_id=snapshot.active_device_id,
+                active_fault_code=snapshot.active_fault_code,
+                interrupted=False,
+                model_mode=self._llm.mode,
+            )
+        config = {"configurable": {"thread_id": snapshot.pending_interrupt_thread_id}}
+        ack_payload = {
+            "operator_id": operator.operator_id,
+            "ticket_no": ticket_no,
+            "note": note,
+        }
+        resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
+        snapshot.pending_interrupt_thread_id = None
+        self._checkpointer.delete_thread(pending)
+        if self._audit is not None:
+            self._audit.record(
+                event_type="HUMAN_HANDOFF",
+                operator_id=operator.operator_id,
+                resource_id=resumed.get("active_device_id") or "unknown",
+                session_id=session_id,
+                details=ack_payload,
+            )
+        return ChatTurnResponse(
+            session_id=session_id,
+            answer=str(resumed.get("answer", "人工接管回执已记录。")),
+            active_device_id=snapshot.active_device_id,
+            active_fault_code=snapshot.active_fault_code,
+            selected_tool="block_control_intent",
+            interrupted=False,
+            model_mode=self._llm.mode,
+        )
+
+    async def stream_turn_events(
+        self,
+        *,
+        session_id: str,
+        user_message: str,
+        operator: OperatorContext,
+        device_id_hint: str | None = None,
+        fault_code_hint: str | None = None,
+        request_id: str = "",
+        cleanup_done: asyncio.Event | None = None,
+    ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        """以 SSE 事件流形式推送排查过程、人工中断提示与最终引用，并在客户端取消时安全清理。"""
+        cancelled = False
+        yield (
+            "session_meta",
+            {
+                "session_id": session_id,
+                "request_id": request_id,
+                "model_mode": self._llm.mode,
+            },
+        )
+        try:
+            # LangGraph 以及同步数据库/模型客户端在线程池运行，保持 SSE 事件循环可响应。
+            turn = await asyncio.to_thread(
+                self.invoke_turn,
+                session_id=session_id,
+                user_message=user_message,
+                operator=operator,
+                device_id_hint=device_id_hint,
+                fault_code_hint=fault_code_hint,
+                request_id=request_id,
+            )
+        except asyncio.CancelledError:
+            cancelled = True
+            task = asyncio.current_task()
+            if task is not None and task.cancelling() > 0:
+                raise
+            raise
+        except PetroAgentError as exc:
+            # 流已建立，不能再修改 HTTP 状态码。
+            yield "error", {"error_code": exc.error_code, "message": exc.message}
+            yield "done", {"session_id": session_id, "failed": True}
+            return
+        finally:
+            if cancelled:
+                async def _record_cancel_cleanup() -> None:
+                    if self._audit is not None:
+                        await asyncio.to_thread(
+                            self._audit.record,
+                            event_type="SSE_STREAM_CANCELLED",
+                            operator_id=operator.operator_id,
+                            resource_id=session_id,
+                            session_id=session_id,
+                            request_id=request_id,
+                        )
+                    if cleanup_done is not None:
+                        cleanup_done.set()
+
+                await asyncio.shield(_record_cancel_cleanup())
+        if turn.interrupted:
+            yield (
+                "interrupt_required",
+                {
+                    "session_id": session_id,
+                    "active_device_id": turn.active_device_id,
+                    "reason": turn.interrupt_reason,
+                    "manual_action_guidance": turn.manual_action_guidance,
+                },
+            )
+            yield (
+                "done",
+                {
+                    "session_id": session_id,
+                    "interrupted": True,
+                    "input_tokens_estimate": turn.input_tokens_estimate,
+                },
+            )
+            return
+
+        if turn.selected_tool:
+            yield (
+                "tool_result",
+                {
+                    "tool": turn.selected_tool,
+                    "active_device_id": turn.active_device_id,
+                    "active_fault_code": turn.active_fault_code,
+                    "candidate_count": len(turn.candidate_devices),
+                    "candidate_devices": [item.model_dump() for item in turn.candidate_devices],
+                },
+            )
+
+        # 按行分段流式推送回复内容，客户端断开或任务取消时确保清理完成且不吞外层取消
+        completed = False
+        try:
+            for line in turn.answer.splitlines():
+                yield ("answer_chunk", {"text": line + "\n"})
+                await asyncio.sleep(0)
+
+            if turn.citations:
+                yield ("citations", {"citations": turn.citations})
+
+            yield (
+                "done",
+                {
+                    "session_id": session_id,
+                    "interrupted": False,
+                    "active_device_id": turn.active_device_id,
+                    "active_fault_code": turn.active_fault_code,
+                    "input_tokens_estimate": turn.input_tokens_estimate,
+                },
+            )
+            completed = True
+        finally:
+            if not completed and cleanup_done is not None:
+                async def _stream_cancel_cleanup() -> None:
+                    cleanup_done.set()
+
+                await asyncio.shield(_stream_cancel_cleanup())
+
+
+def count_tokens_safe(text: str) -> int:
+    from petro_alarm_agent.agent.memory import count_tokens
+
+    return count_tokens(text)

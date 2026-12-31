@@ -1,0 +1,302 @@
+[
+  {
+    "session_id": "MT-01",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "P-101A",
+    "expected_fault_code": "ALM-PMP-101",
+    "turns": [
+      "帮我看看催化区进料泵的状态",
+      "我指的是 P-101A，查下它近24小时告警",
+      "针对刚才查到的主要故障码，帮我找下检修规程",
+      "继续看下这一故障现场听诊和油质核对要点是什么",
+      "再确认一下现在它的实时指标有没有超限"
+    ]
+  },
+  {
+    "session_id": "MT-02",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "RBT-01",
+    "expected_fault_code": "ERR-RBT-502",
+    "turns": [
+      "查下巡检机器人有哪些在催化区",
+      "确认是 RBT-01，查下它近24小时报了什么告警",
+      "这个防爆仓故障的排查步骤和依据是什么",
+      "继续查下同类故障在防爆区能不能带电拖离",
+      "再核对一下这台设备最新上报的实时状态"
+    ]
+  },
+  {
+    "session_id": "MT-03",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "K-101",
+    "expected_fault_code": "ALM-CMP-301",
+    "turns": [
+      "查一下 K-101 的实时运行状态",
+      "看下它近24小时告警记录",
+      "刚才报的喘振故障对应哪条规程",
+      "继续查下这个故障需要核对哪些回流阀和流量指标",
+      "再帮我看一眼这台设备当前工况读数"
+    ]
+  },
+  {
+    "session_id": "MT-04",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "GT-101",
+    "expected_fault_code": "ALM-GAS-401",
+    "turns": [
+      "催化区可燃气体探头有哪几台",
+      "确认 GT-101，查近24小时告警记录",
+      "这个故障码对应的处置规程是什么",
+      "继续查下超过25%LEL时的核对依据",
+      "再查下它最新上报的浓度数值"
+    ]
+  },
+  {
+    "session_id": "MT-05",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "GT-102",
+    "expected_fault_code": "ALM-GAS-402",
+    "turns": [
+      "查下 GT-102 当前状态",
+      "查它近24小时历史告警",
+      "刚才的硫化氢超标故障怎么查规程",
+      "继续说明现场核查防护装备依据",
+      "再看下这台探头现在的读数"
+    ]
+  },
+  {
+    "session_id": "MT-06",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "FV-101",
+    "expected_fault_code": "ALM-VLV-601",
+    "turns": [
+      "查下催化区调节阀有哪些",
+      "是 FV-101，查近24小时告警",
+      "查下这个阀位偏差故障码的处理依据",
+      "继续查下仪表风压力和填料函排查要点",
+      "再看下它当前开度指标"
+    ]
+  },
+  {
+    "session_id": "MT-07",
+    "allowed_zones": [
+      "ZONE_A"
+    ],
+    "expected_device_id": "P-102A",
+    "expected_fault_code": "ALM-PMP-102",
+    "turns": [
+      "查下 P-102A 实时状态",
+      "看看它近24小时告警明细",
+      "这个机封故障码的检修规程是什么",
+      "继续查下冲洗液压力核对要求",
+      "再复核一下它当前运行指标"
+    ]
+  },
+  {
+    "session_id": "MT-08",
+    "allowed_zones": [
+      "ZONE_B"
+    ],
+    "expected_device_id": "P-201A",
+    "expected_fault_code": "ALM-PMP-104",
+    "turns": [
+      "帮我找下加氢区的进料泵",
+      "确认是 P-201A，查近24小时告警",
+      "查一下这个气蚀故障码的排查步骤",
+      "继续查下上游缓冲罐和排气排查要点",
+      "再看下它现在的实时压力指标"
+    ]
+  },
+  {
+    "session_id": "MT-09",
+    "allowed_zones": [
+      "ZONE_B"
+    ],
+    "expected_device_id": "K-201",
+    "expected_fault_code": "ALM-CMP-302",
+    "turns": [
+      "加氢区压缩机对应哪几台设备",
+      "确认 K-201，查近24小时历史告警",
+      "查一下刚才这个干气密封故障的规程",
+      "继续查下密封气过滤器和火炬放空排查要点",
+      "再看下它最新上报状态"
+    ]
+  },
+  {
+    "session_id": "MT-10",
+    "allowed_zones": [
+      "ZONE_B"
+    ],
+    "expected_device_id": "RBT-02",
+    "expected_fault_code": "ERR-RBT-503",
+    "turns": [
+      "查下 RBT-02 最新上报状态",
+      "查下它近24小时告警列表",
+      "这个电池过温故障码的处置依据是什么",
+      "继续查下电芯超过60度后的隔离规范",
+      "再确认下这台机器人当前电量和温度"
+    ]
+  },
+  {
+    "session_id": "MT-11",
+    "allowed_zones": [
+      "ZONE_B"
+    ],
+    "expected_device_id": "GT-201",
+    "expected_fault_code": "ALM-GAS-403",
+    "turns": [
+      "查下 GT-201 实时状态",
+      "查看它近24小时报过什么告警",
+      "查下这个氢气泄漏故障码的排查依据",
+      "继续查下氢气泄漏为什么重点看框架顶部",
+      "再看下它当前实时浓度读数"
+    ]
+  },
+  {
+    "session_id": "MT-12",
+    "allowed_zones": [
+      "ZONE_B"
+    ],
+    "expected_device_id": "R-201",
+    "expected_fault_code": "ALM-PRC-801",
+    "turns": [
+      "查下 R-201 的实时工况",
+      "看看它近24小时告警记录",
+      "这个床层温升故障码对应哪节规程",
+      "继续查下温升速率超限的通报要求",
+      "再查下它最新上报的温度和压差"
+    ]
+  },
+  {
+    "session_id": "MT-13",
+    "allowed_zones": [
+      "ZONE_C"
+    ],
+    "expected_device_id": "TK-301",
+    "expected_fault_code": "ALM-TNK-701",
+    "turns": [
+      "储罐区储罐有哪些设备号",
+      "确认是 TK-301，查近24小时告警",
+      "查下这个高高液位故障码的排查步骤",
+      "继续查下怎么排除单台液位计假液位",
+      "再看下它最新上报液位指标"
+    ]
+  },
+  {
+    "session_id": "MT-14",
+    "allowed_zones": [
+      "ZONE_C"
+    ],
+    "expected_device_id": "TK-302",
+    "expected_fault_code": "ALM-TNK-704",
+    "turns": [
+      "查下 TK-302 实时运行状态",
+      "查它近24小时告警明细",
+      "查一下这个接地电阻超标故障码的规程",
+      "继续查下超标期间装卸作业限制依据",
+      "再看下它当前最新上报数据"
+    ]
+  },
+  {
+    "session_id": "MT-15",
+    "allowed_zones": [
+      "ZONE_C"
+    ],
+    "expected_device_id": "RBT-03",
+    "expected_fault_code": "ERR-RBT-504",
+    "turns": [
+      "查下罐区巡检机器人状态",
+      "确认是 RBT-03，查近24小时告警",
+      "查一下红外漂移故障码的检修规程",
+      "继续查下锗玻璃视窗和黑体校对步骤",
+      "再看下它当前在线状态和信号"
+    ]
+  },
+  {
+    "session_id": "MT-16",
+    "allowed_zones": [
+      "ZONE_C"
+    ],
+    "expected_device_id": "GT-301",
+    "expected_fault_code": "ALM-GAS-401",
+    "turns": [
+      "查下罐区可燃气体探头有哪些",
+      "确认 GT-301，查近24小时告警",
+      "查下这个可燃气告警的排查规程",
+      "继续查下怎么区分单点误报和真实泄漏",
+      "再看下它最新上报的 LEL 数值"
+    ]
+  },
+  {
+    "session_id": "MT-17",
+    "allowed_zones": [
+      "ZONE_C"
+    ],
+    "expected_device_id": "FV-301",
+    "expected_fault_code": "ALM-VLV-602",
+    "turns": [
+      "查下 FV-301 当前状态",
+      "查它近24小时历史告警记录",
+      "查一下这个切断阀限位故障的检修依据",
+      "继续查下电磁阀和接近开关排查步骤",
+      "再复核一下它现在的开度回讯"
+    ]
+  },
+  {
+    "session_id": "MT-18",
+    "allowed_zones": [
+      "ZONE_D"
+    ],
+    "expected_device_id": "P-401A",
+    "expected_fault_code": "ALM-PMP-108",
+    "turns": [
+      "查下公用区循环泵有哪些",
+      "确认是 P-401A，查近24小时告警",
+      "查下这个入口压差高故障码的规程",
+      "继续查下清洗滤网前的切换准备步骤",
+      "再看下它当前流量和压力读数"
+    ]
+  },
+  {
+    "session_id": "MT-19",
+    "allowed_zones": [
+      "ZONE_D"
+    ],
+    "expected_device_id": "RBT-04",
+    "expected_fault_code": "ERR-RBT-508",
+    "turns": [
+      "查下 RBT-04 当前运行状态",
+      "查看它近24小时报过什么错",
+      "查下这个自动回充失败故障码的排查规程",
+      "继续查下充电桩红外信标和触点检查要点",
+      "再看下它现在剩余电量多少"
+    ]
+  },
+  {
+    "session_id": "MT-20",
+    "allowed_zones": [
+      "ZONE_D"
+    ],
+    "expected_device_id": "SW-401",
+    "expected_fault_code": "ALM-UTL-904",
+    "turns": [
+      "查下 SW-401 实时指标",
+      "查它近24小时告警记录",
+      "查一下这个配电柜温升和绝缘故障的规程",
+      "继续查下三相温差严重缺陷判定标准",
+      "再复核一次它最新上报母排温度"
+    ]
+  }
+]

@@ -1,0 +1,1676 @@
+[
+  {
+    "device_id": "P-101A",
+    "name": "催化裂化原料进料泵A",
+    "short_name": "进料泵",
+    "device_type": "pump",
+    "zone": "ZONE_A",
+    "location": "催化裂化框架1层东侧",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "bearing_temp_c": 88.4,
+      "vibration_mm_s": 8.7,
+      "discharge_mpa": 1.62
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-101A",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P101AX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-101A 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-101A-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101A-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101A-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101A-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "进料泵",
+      "101A泵",
+      "催化进料泵A",
+      "原料泵A"
+    ],
+    "last_reported_at": "2026-09-15T09:59:00Z"
+  },
+  {
+    "device_id": "P-101B",
+    "name": "催化裂化原料进料泵B",
+    "short_name": "进料泵",
+    "device_type": "pump",
+    "zone": "ZONE_A",
+    "location": "催化裂化框架1层西侧",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "bearing_temp_c": 52.1,
+      "vibration_mm_s": 1.9,
+      "discharge_mpa": 1.65
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-101B",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P101BX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-101B 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-101B-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101B-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101B-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-101B-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "进料泵",
+      "101B泵",
+      "催化进料泵B",
+      "备用进料泵"
+    ],
+    "last_reported_at": "2026-09-15T09:57:00Z"
+  },
+  {
+    "device_id": "P-102A",
+    "name": "催化油浆循环泵A",
+    "short_name": "循环泵",
+    "device_type": "pump",
+    "zone": "ZONE_A",
+    "location": "分馏塔底泵房",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "bearing_temp_c": 76.2,
+      "seal_flush_mpa": 0.41,
+      "vibration_mm_s": 4.9
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-102A",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P102AX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-102A 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-102A-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-102A-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-102A-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-102A-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "循环泵",
+      "油浆泵A",
+      "102A循环泵"
+    ],
+    "last_reported_at": "2026-09-15T09:55:00Z"
+  },
+  {
+    "device_id": "K-101",
+    "name": "催化富气压缩机",
+    "short_name": "压缩机",
+    "device_type": "compressor",
+    "zone": "ZONE_A",
+    "location": "压缩机厂房1号位",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "discharge_temp_c": 124.5,
+      "surge_margin_pct": 6.2,
+      "oil_pressure_mpa": 0.24
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-K-101",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.K101X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "K-101 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-K-101-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-101-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-101-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-101-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "压缩机",
+      "富气压缩机",
+      "101压缩机"
+    ],
+    "last_reported_at": "2026-09-15T09:53:00Z"
+  },
+  {
+    "device_id": "RBT-01",
+    "name": "催化区防爆巡检机器人1号",
+    "short_name": "巡检机器人",
+    "device_type": "robot",
+    "zone": "ZONE_A",
+    "location": "催化装置A线轨道",
+    "explosion_proof_grade": "Ex d px IIB T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "battery_pct": 62,
+      "ex_chamber_pa": 38.0,
+      "lidar_status": "DEGRADED"
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-RBT-01",
+      "manufacturer": "凌天防爆装备",
+      "model_spec": "ROBOT-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.RBT01X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "RBT-01 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-RBT-01-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-01-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-01-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-01-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "巡检机器人",
+      "1号机器人",
+      "催化机器人",
+      "防爆机器人1号"
+    ],
+    "last_reported_at": "2026-09-15T09:51:00Z"
+  },
+  {
+    "device_id": "GT-101",
+    "name": "催化框架可燃气体探头101",
+    "short_name": "可燃气体探头",
+    "device_type": "gas_detector",
+    "zone": "ZONE_A",
+    "location": "催化泵区南阀组",
+    "explosion_proof_grade": "Ex d IIC T6",
+    "status": "ALARM",
+    "latest_metrics": {
+      "lel_pct": 28.5,
+      "h2s_ppm": 2.1,
+      "sensor_mv": 412
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-GT-101",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.GT101X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "GT-101 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-GT-101-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-101-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-101-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-101-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "可燃气体探头",
+      "气体探头",
+      "探头101",
+      "催化可燃气探头"
+    ],
+    "last_reported_at": "2026-09-15T09:49:00Z"
+  },
+  {
+    "device_id": "GT-102",
+    "name": "催化分馏区硫化氢探头102",
+    "short_name": "气体探头",
+    "device_type": "gas_detector",
+    "zone": "ZONE_A",
+    "location": "分馏塔顶平台",
+    "explosion_proof_grade": "Ex d IIC T6",
+    "status": "WARNING",
+    "latest_metrics": {
+      "lel_pct": 4.2,
+      "h2s_ppm": 14.8,
+      "sensor_mv": 325
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-GT-102",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.GT102X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "GT-102 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-GT-102-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-102-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-102-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-102-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "气体探头",
+      "硫化氢探头",
+      "探头102",
+      "H2S探头"
+    ],
+    "last_reported_at": "2026-09-15T09:47:00Z"
+  },
+  {
+    "device_id": "FV-101",
+    "name": "催化进料主调节阀",
+    "short_name": "调节阀",
+    "device_type": "valve",
+    "zone": "ZONE_A",
+    "location": "反应进料主管线",
+    "explosion_proof_grade": "Ex ia IIC T6",
+    "status": "WARNING",
+    "latest_metrics": {
+      "setpoint_pct": 65.0,
+      "actual_opening_pct": 57.2,
+      "air_supply_mpa": 0.36
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-FV-101",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "VALVE-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.FV101X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "FV-101 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-FV-101-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-101-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-101-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-101-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "调节阀",
+      "进料阀",
+      "101调节阀"
+    ],
+    "last_reported_at": "2026-09-15T09:45:00Z"
+  },
+  {
+    "device_id": "E-101",
+    "name": "催化原料油浆换热器",
+    "short_name": "换热器",
+    "device_type": "exchanger",
+    "zone": "ZONE_A",
+    "location": "催化换热区南排",
+    "explosion_proof_grade": "Ex e IIB T3",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "delta_p_kpa": 48.0,
+      "outlet_temp_c": 218.0
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-E-101",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "EXCHANGER-EX-IIBT4-ZONE_A",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.E101X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "E-101 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-E-101-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-101-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-101-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-101-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "换热器",
+      "油浆换热器",
+      "101换热器"
+    ],
+    "last_reported_at": "2026-09-15T09:43:00Z"
+  },
+  {
+    "device_id": "P-201A",
+    "name": "加氢精制高压进料泵A",
+    "short_name": "进料泵",
+    "device_type": "pump",
+    "zone": "ZONE_B",
+    "location": "加氢装置泵区东",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "bearing_temp_c": 79.6,
+      "vibration_mm_s": 6.4,
+      "suction_mpa": 0.31
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-201A",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P201AX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-201A 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-201A-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201A-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201A-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201A-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "进料泵",
+      "加氢进料泵A",
+      "201A泵",
+      "高压进料泵"
+    ],
+    "last_reported_at": "2026-09-15T09:41:00Z"
+  },
+  {
+    "device_id": "P-201B",
+    "name": "加氢精制高压进料泵B",
+    "short_name": "进料泵",
+    "device_type": "pump",
+    "zone": "ZONE_B",
+    "location": "加氢装置泵区西",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "bearing_temp_c": 54.0,
+      "vibration_mm_s": 2.0,
+      "suction_mpa": 0.55
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-201B",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P201BX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-201B 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-201B-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201B-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201B-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-201B-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "进料泵",
+      "加氢进料泵B",
+      "201B泵"
+    ],
+    "last_reported_at": "2026-09-15T09:39:00Z"
+  },
+  {
+    "device_id": "K-201",
+    "name": "加氢循环氢压缩机",
+    "short_name": "压缩机",
+    "device_type": "compressor",
+    "zone": "ZONE_B",
+    "location": "加氢压缩机棚A跨",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "discharge_temp_c": 131.0,
+      "seal_gas_delta_kpa": 18.0,
+      "vibration_mm_s": 7.1
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-K-201",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.K201X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "K-201 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-K-201-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-201-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-201-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-201-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "压缩机",
+      "循环氢压缩机",
+      "201压缩机"
+    ],
+    "last_reported_at": "2026-09-15T09:37:00Z"
+  },
+  {
+    "device_id": "K-202",
+    "name": "加氢新氢往复压缩机",
+    "short_name": "压缩机",
+    "device_type": "compressor",
+    "zone": "ZONE_B",
+    "location": "加氢压缩机棚B跨",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "discharge_temp_c": 96.2,
+      "oil_pressure_mpa": 0.42,
+      "vibration_mm_s": 2.5
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-K-202",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.K202X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "K-202 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-K-202-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-202-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-202-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-K-202-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "压缩机",
+      "新氢压缩机",
+      "202压缩机"
+    ],
+    "last_reported_at": "2026-09-15T09:35:00Z"
+  },
+  {
+    "device_id": "RBT-02",
+    "name": "加氢区防爆巡检机器人2号",
+    "short_name": "巡检机器人",
+    "device_type": "robot",
+    "zone": "ZONE_B",
+    "location": "加氢临氢装置走廊",
+    "explosion_proof_grade": "Ex d px IIC T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "battery_pct": 44,
+      "battery_temp_c": 61.5,
+      "ex_chamber_pa": 120.0
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-RBT-02",
+      "manufacturer": "凌天防爆装备",
+      "model_spec": "ROBOT-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.RBT02X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "RBT-02 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-RBT-02-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-02-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-02-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-02-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "巡检机器人",
+      "2号机器人",
+      "加氢机器人",
+      "防爆机器人2号"
+    ],
+    "last_reported_at": "2026-09-15T09:33:00Z"
+  },
+  {
+    "device_id": "GT-201",
+    "name": "加氢反应器区氢气探头201",
+    "short_name": "可燃气体探头",
+    "device_type": "gas_detector",
+    "zone": "ZONE_B",
+    "location": "加氢反应器二层平台",
+    "explosion_proof_grade": "Ex d IIC T6",
+    "status": "ALARM",
+    "latest_metrics": {
+      "lel_pct": 31.2,
+      "h2_ppm": 12400,
+      "sensor_mv": 448
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-GT-201",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.GT201X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "GT-201 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-GT-201-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-201-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-201-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-201-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "可燃气体探头",
+      "氢气探头",
+      "探头201",
+      "气体探头"
+    ],
+    "last_reported_at": "2026-09-15T09:31:00Z"
+  },
+  {
+    "device_id": "FV-201",
+    "name": "加氢高压紧急切断调节阀",
+    "short_name": "调节阀",
+    "device_type": "valve",
+    "zone": "ZONE_B",
+    "location": "加氢进料高压段",
+    "explosion_proof_grade": "Ex ia IIC T6",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "setpoint_pct": 72.0,
+      "actual_opening_pct": 71.8,
+      "air_supply_mpa": 0.52
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-FV-201",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "VALVE-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.FV201X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "FV-201 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-FV-201-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-201-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-201-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-201-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "调节阀",
+      "加氢调节阀",
+      "201阀门"
+    ],
+    "last_reported_at": "2026-09-15T09:29:00Z"
+  },
+  {
+    "device_id": "R-201",
+    "name": "加氢精制主反应器",
+    "short_name": "反应器",
+    "device_type": "reactor",
+    "zone": "ZONE_B",
+    "location": "加氢核心塔区",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "bed_temp_c": 378.4,
+      "delta_t_c": 19.2,
+      "pressure_mpa": 8.4
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-R-201",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "REACTOR-EX-IIBT4-ZONE_B",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.R201X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "R-201 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-R-201-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-R-201-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-R-201-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-R-201-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "反应器",
+      "加氢反应器",
+      "201反应器"
+    ],
+    "last_reported_at": "2026-09-15T09:27:00Z"
+  },
+  {
+    "device_id": "TK-301",
+    "name": "1号原油外浮顶储罐",
+    "short_name": "储罐",
+    "device_type": "tank",
+    "zone": "ZONE_C",
+    "location": "储罐区东一罐组",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "level_m": 16.4,
+      "high_high_m": 16.2,
+      "tank_temp_c": 46.2
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-TK-301",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "TANK-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.TK301X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "TK-301 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-TK-301-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-301-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-301-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-301-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "储罐",
+      "1号罐",
+      "原油储罐",
+      "301罐"
+    ],
+    "last_reported_at": "2026-09-15T09:25:00Z"
+  },
+  {
+    "device_id": "TK-302",
+    "name": "2号石脑油内浮顶储罐",
+    "short_name": "储罐",
+    "device_type": "tank",
+    "zone": "ZONE_C",
+    "location": "储罐区东二罐组",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "level_m": 11.8,
+      "vapor_kpa": 2.9,
+      "ground_ohm": 14.5
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-TK-302",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "TANK-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.TK302X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "TK-302 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-TK-302-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-302-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-302-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-302-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "储罐",
+      "2号罐",
+      "石脑油储罐",
+      "302罐"
+    ],
+    "last_reported_at": "2026-09-15T09:23:00Z"
+  },
+  {
+    "device_id": "TK-303",
+    "name": "3号液化气球罐",
+    "short_name": "储罐",
+    "device_type": "tank",
+    "zone": "ZONE_C",
+    "location": "储罐区南球罐组",
+    "explosion_proof_grade": "Ex d IIC T4",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "level_m": 8.4,
+      "pressure_mpa": 0.86,
+      "spray_ready": true
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-TK-303",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "TANK-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.TK303X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "TK-303 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-TK-303-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-303-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-303-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-TK-303-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "储罐",
+      "3号球罐",
+      "液化气球罐",
+      "303罐"
+    ],
+    "last_reported_at": "2026-09-15T09:21:00Z"
+  },
+  {
+    "device_id": "RBT-03",
+    "name": "储罐区防爆巡检机器人3号",
+    "short_name": "巡检机器人",
+    "device_type": "robot",
+    "zone": "ZONE_C",
+    "location": "储罐区防火堤主路",
+    "explosion_proof_grade": "Ex d px IIB T4",
+    "status": "ALARM",
+    "latest_metrics": {
+      "battery_pct": 51,
+      "ir_camera": "DRIFT",
+      "rssi_dbm": -96
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-RBT-03",
+      "manufacturer": "凌天防爆装备",
+      "model_spec": "ROBOT-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.RBT03X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "RBT-03 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-RBT-03-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-03-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-03-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-03-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "巡检机器人",
+      "3号机器人",
+      "罐区机器人",
+      "防爆机器人3号"
+    ],
+    "last_reported_at": "2026-09-15T09:19:00Z"
+  },
+  {
+    "device_id": "GT-301",
+    "name": "储罐区东排可燃气体探头301",
+    "short_name": "可燃气体探头",
+    "device_type": "gas_detector",
+    "zone": "ZONE_C",
+    "location": "TK-301防火堤外侧",
+    "explosion_proof_grade": "Ex d IIC T6",
+    "status": "ALARM",
+    "latest_metrics": {
+      "lel_pct": 24.8,
+      "h2s_ppm": 1.2,
+      "sensor_mv": 398
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-GT-301",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.GT301X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "GT-301 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-GT-301-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-301-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-301-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-301-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "可燃气体探头",
+      "罐区探头301",
+      "探头301",
+      "气体探头"
+    ],
+    "last_reported_at": "2026-09-15T09:17:00Z"
+  },
+  {
+    "device_id": "GT-302",
+    "name": "储罐区球罐可燃气体探头302",
+    "short_name": "可燃气体探头",
+    "device_type": "gas_detector",
+    "zone": "ZONE_C",
+    "location": "TK-303罐底法兰区",
+    "explosion_proof_grade": "Ex d IIC T6",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "lel_pct": 1.4,
+      "h2s_ppm": 0.3,
+      "sensor_mv": 108
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-GT-302",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.GT302X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "GT-302 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-GT-302-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-302-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-302-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-GT-302-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "可燃气体探头",
+      "罐区探头302",
+      "探头302",
+      "气体探头"
+    ],
+    "last_reported_at": "2026-09-15T09:15:00Z"
+  },
+  {
+    "device_id": "FV-301",
+    "name": "原油外输紧急切断阀",
+    "short_name": "调节阀",
+    "device_type": "valve",
+    "zone": "ZONE_C",
+    "location": "TK-301出口管廊",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "setpoint_pct": 100.0,
+      "actual_opening_pct": 91.5,
+      "air_supply_mpa": 0.48
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-FV-301",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "VALVE-EX-IIBT4-ZONE_C",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.FV301X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "FV-301 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-FV-301-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-301-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-301-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FV-301-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "调节阀",
+      "罐区切断阀",
+      "301阀门"
+    ],
+    "last_reported_at": "2026-09-15T09:13:00Z"
+  },
+  {
+    "device_id": "P-401A",
+    "name": "循环水场主供水泵A",
+    "short_name": "循环泵",
+    "device_type": "pump",
+    "zone": "ZONE_D",
+    "location": "公用循环水泵房",
+    "explosion_proof_grade": "Ex e IIB T3",
+    "status": "ALARM",
+    "latest_metrics": {
+      "bearing_temp_c": 66.0,
+      "discharge_mpa": 0.29,
+      "flow_m3_h": 620
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-401A",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P401AX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-401A 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-401A-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401A-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401A-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401A-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "循环泵",
+      "供水泵A",
+      "401A泵",
+      "循环水泵"
+    ],
+    "last_reported_at": "2026-09-15T09:11:00Z"
+  },
+  {
+    "device_id": "P-401B",
+    "name": "循环水场主供水泵B",
+    "short_name": "循环泵",
+    "device_type": "pump",
+    "zone": "ZONE_D",
+    "location": "公用循环水泵房",
+    "explosion_proof_grade": "Ex e IIB T3",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "bearing_temp_c": 49.0,
+      "discharge_mpa": 0.46,
+      "flow_m3_h": 980
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-P-401B",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "PUMP-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.P401BX",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "P-401B 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-P-401B-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401B-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401B-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-P-401B-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "循环泵",
+      "供水泵B",
+      "401B泵"
+    ],
+    "last_reported_at": "2026-09-15T09:09:00Z"
+  },
+  {
+    "device_id": "RBT-04",
+    "name": "公用工程防爆巡检机器人4号",
+    "short_name": "巡检机器人",
+    "device_type": "robot",
+    "zone": "ZONE_D",
+    "location": "配电与水场通道",
+    "explosion_proof_grade": "Ex d px IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "battery_pct": 19,
+      "dock_align": "FAIL",
+      "motor_current_a": 11.2
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-RBT-04",
+      "manufacturer": "凌天防爆装备",
+      "model_spec": "ROBOT-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.RBT04X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "RBT-04 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-RBT-04-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-04-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-04-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-RBT-04-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "巡检机器人",
+      "4号机器人",
+      "公用机器人",
+      "防爆机器人4号"
+    ],
+    "last_reported_at": "2026-09-15T09:07:00Z"
+  },
+  {
+    "device_id": "FN-401",
+    "name": "空冷器防爆轴流风机1号",
+    "short_name": "风机",
+    "device_type": "fan",
+    "zone": "ZONE_D",
+    "location": "公用空冷平台",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "vibration_mm_s": 6.9,
+      "motor_temp_c": 82.1
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-FN-401",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "FAN-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.FN401X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "FN-401 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-FN-401-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-401-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-401-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-401-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "风机",
+      "空冷风机",
+      "401风机"
+    ],
+    "last_reported_at": "2026-09-15T09:05:00Z"
+  },
+  {
+    "device_id": "FN-402",
+    "name": "循环水冷却塔风机2号",
+    "short_name": "风机",
+    "device_type": "fan",
+    "zone": "ZONE_D",
+    "location": "冷却塔顶2号位",
+    "explosion_proof_grade": "Ex e IIB T3",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "vibration_mm_s": 2.1,
+      "motor_temp_c": 51.0
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-FN-402",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "FAN-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.FN402X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "FN-402 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-FN-402-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-402-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-402-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-FN-402-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "风机",
+      "冷却塔风机",
+      "402风机"
+    ],
+    "last_reported_at": "2026-09-15T09:03:00Z"
+  },
+  {
+    "device_id": "E-401",
+    "name": "公用板式冷却换热器",
+    "short_name": "换热器",
+    "device_type": "exchanger",
+    "zone": "ZONE_D",
+    "location": "公用换热站",
+    "explosion_proof_grade": "Ex e IIB T3",
+    "status": "WARNING",
+    "latest_metrics": {
+      "delta_p_kpa": 118.0,
+      "return_water_c": 47.6
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-E-401",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "EXCHANGER-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.E401X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "E-401 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-E-401-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-401-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-401-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-E-401-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "换热器",
+      "冷却换热器",
+      "401换热器"
+    ],
+    "last_reported_at": "2026-09-15T09:01:00Z"
+  },
+  {
+    "device_id": "SW-401",
+    "name": "防爆区10kV主配电柜",
+    "short_name": "配电柜",
+    "device_type": "electrical",
+    "zone": "ZONE_D",
+    "location": "总变电所南室",
+    "explosion_proof_grade": "Ex d IIB T4",
+    "status": "WARNING",
+    "latest_metrics": {
+      "busbar_temp_c": 78.5,
+      "insulation_mohm": 3.2
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-SW-401",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "ELECTRICAL-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.SW401X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "SW-401 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-SW-401-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-SW-401-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-SW-401-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-SW-401-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "配电柜",
+      "10kV配电柜",
+      "401配电柜"
+    ],
+    "last_reported_at": "2026-09-15T08:59:00Z"
+  },
+  {
+    "device_id": "UPS-401",
+    "name": "仪表联锁双路UPS电源",
+    "short_name": "电源",
+    "device_type": "electrical",
+    "zone": "ZONE_D",
+    "location": "中央控制室配电间",
+    "explosion_proof_grade": "IP54",
+    "status": "NORMAL",
+    "latest_metrics": {
+      "load_pct": 42.0,
+      "battery_health_pct": 96.0
+    },
+    "full_ledger_metadata": {
+      "asset_tag": "ASSET-PETRO-UPS-401",
+      "manufacturer": "中石化配套厂",
+      "model_spec": "ELECTRICAL-EX-IIBT4-ZONE_D",
+      "commissioning_date": "2022-05-18",
+      "ex_certificate_no": "CNEx22.UPS401X",
+      "maintenance_cycle_days": 90,
+      "last_overhaul_summary": "UPS-401 上次定检已完成隔爆面间隙、接地电阻与传感器双点标定，符合 GB 3836 要求。",
+      "inspection_checkpoints": [
+        {
+          "point_id": "PT-UPS-401-01",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-UPS-401-02",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-UPS-401-03",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        },
+        {
+          "point_id": "PT-UPS-401-04",
+          "sensor": "IR+GAS",
+          "interval_s": 30
+        }
+      ]
+    },
+    "aliases": [
+      "电源",
+      "UPS",
+      "401电源"
+    ],
+    "last_reported_at": "2026-09-15T08:57:00Z"
+  }
+]

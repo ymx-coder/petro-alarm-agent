@@ -1,0 +1,67 @@
+# 独立演示环境。初始化容器与对话 API 使用不同数据库身份。
+x-embedding: &embedding
+  EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
+  EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+  EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local-lsa}
+  EMBEDDING_DIM: ${EMBEDDING_DIM:-128}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    ports:
+      - "127.0.0.1:5435:5432"
+    environment:
+      POSTGRES_USER: petro_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: petro_alarm
+      READER_PASSWORD: ${READER_PASSWORD:?Set READER_PASSWORD}
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./sql/02-reader.sql:/docker-entrypoint-initdb.d/02-reader.sql:ro
+      - demo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U petro_owner -d petro_alarm"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  seed:
+    image: petro-alarm-agent:local
+    build: .
+    environment:
+      <<: *embedding
+      DATABASE_URL: postgresql://petro_owner:${POSTGRES_PASSWORD}@postgres:5432/petro_alarm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # 与 API 共享合成回放清单。API 镜像不复制宿主机的数据库、令牌或审计记录。
+    volumes:
+      - demo_audit:/app/data
+    command: ["python", "scripts/generate_data.py", "--load-postgres"]
+    restart: "no"
+
+  api:
+    image: petro-alarm-agent:local
+    environment:
+      <<: *embedding
+      STORAGE_BACKEND: postgres
+      DATABASE_URL: postgresql://alarm_reader:${READER_PASSWORD}@postgres:5432/petro_alarm
+      DEMO_OPERATOR_PASSCODE: ${DEMO_OPERATOR_PASSCODE:?Set DEMO_OPERATOR_PASSCODE}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
+      REPLAY_REFERENCE_TIME: ${REPLAY_REFERENCE_TIME:-2026-09-15T10:00:00Z}
+      LLM_MODE: ${LLM_MODE:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-Qwen2.5-14B-Instruct}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - demo_audit:/app/data
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+volumes:
+  demo_pgdata:
+  demo_audit:

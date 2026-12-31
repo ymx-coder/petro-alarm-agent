@@ -1,0 +1,843 @@
+[
+  {
+    "alarm_id": "ALM-001",
+    "device_id": "P-101A",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-PMP-101",
+    "severity": "CRITICAL",
+    "title": "驱动端轴承振动超标",
+    "description": "X/Y轴综合振动速度达 8.7 mm/s，超过高高限 7.1 mm/s。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        10.0,
+        10.3,
+        10.6,
+        10.9,
+        11.2,
+        11.5,
+        11.8,
+        12.1,
+        12.4,
+        12.7,
+        13.0,
+        13.3
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03E8",
+      "diagnostics_blob": "diag_dump_ALM-001_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T08:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-002",
+    "device_id": "P-101A",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-PMP-103",
+    "severity": "HIGH",
+    "title": "电机绕组温度超限",
+    "description": "驱动电机定子温度持续升至 88.4℃，伴随温升斜率增大。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        10.7,
+        11.0,
+        11.3,
+        11.6,
+        11.9,
+        12.2,
+        12.5,
+        12.8,
+        13.1,
+        13.4,
+        13.7,
+        14.0
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03E9",
+      "diagnostics_blob": "diag_dump_ALM-002_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T05:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-003",
+    "device_id": "P-101A",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-PMP-102",
+    "severity": "MEDIUM",
+    "title": "机械密封微量渗漏预警",
+    "description": "48小时前曾触发机封冲洗液压力轻微下降。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        11.4,
+        11.7,
+        12.0,
+        12.3,
+        12.6,
+        12.9,
+        13.2,
+        13.5,
+        13.8,
+        14.1,
+        14.4,
+        14.7
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03EA",
+      "diagnostics_blob": "diag_dump_ALM-003_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-13T10:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-004",
+    "device_id": "P-102A",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-PMP-102",
+    "severity": "HIGH",
+    "title": "机械密封端面渗漏",
+    "description": "油浆循环泵机封冲洗液压力跌落且巡检红外发现端面渗液。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        12.1,
+        12.4,
+        12.7,
+        13.0,
+        13.3,
+        13.6,
+        13.9,
+        14.2,
+        14.5,
+        14.8,
+        15.1,
+        15.4
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03EB",
+      "diagnostics_blob": "diag_dump_ALM-004_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T06:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-005",
+    "device_id": "K-101",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-CMP-301",
+    "severity": "CRITICAL",
+    "title": "压缩机防喘振裕度不足",
+    "description": "喘振裕度降至 6.2%，出口流量出现周期性波动。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        12.8,
+        13.1,
+        13.4,
+        13.7,
+        14.0,
+        14.3,
+        14.6,
+        14.9,
+        15.2,
+        15.5,
+        15.8,
+        16.1
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03EC",
+      "diagnostics_blob": "diag_dump_ALM-005_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T09:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-006",
+    "device_id": "K-101",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-CMP-303",
+    "severity": "HIGH",
+    "title": "润滑油供油压力偏低",
+    "description": "主润滑油母管压力 0.24 MPa，接近低低联锁值。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        13.5,
+        13.8,
+        14.1,
+        14.4,
+        14.7,
+        15.0,
+        15.3,
+        15.6,
+        15.9,
+        16.2,
+        16.5,
+        16.8
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03ED",
+      "diagnostics_blob": "diag_dump_ALM-006_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T03:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-007",
+    "device_id": "RBT-01",
+    "zone": "ZONE_A",
+    "fault_code": "ERR-RBT-502",
+    "severity": "CRITICAL",
+    "title": "防爆正压仓微正压失压",
+    "description": "防爆电子仓气压跌至 38 Pa（阈值 >= 60 Pa），触发防爆保护预警。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        14.2,
+        14.5,
+        14.8,
+        15.1,
+        15.4,
+        15.7,
+        16.0,
+        16.3,
+        16.6,
+        16.9,
+        17.2,
+        17.5
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03EE",
+      "diagnostics_blob": "diag_dump_ALM-007_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T09:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-008",
+    "device_id": "RBT-01",
+    "zone": "ZONE_A",
+    "fault_code": "ERR-RBT-501",
+    "severity": "HIGH",
+    "title": "激光雷达SLAM导航丢定位",
+    "description": "催化框架强蒸汽干扰导致点云匹配度低于 0.35。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        14.9,
+        15.2,
+        15.5,
+        15.8,
+        16.1,
+        16.4,
+        16.7,
+        17.0,
+        17.3,
+        17.6,
+        17.9,
+        18.2
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03EF",
+      "diagnostics_blob": "diag_dump_ALM-008_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T04:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-009",
+    "device_id": "GT-101",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-GAS-401",
+    "severity": "CRITICAL",
+    "title": "可燃气体浓度一级超标",
+    "description": "催化泵区南阀组甲烷浓度升至 28.5% LEL。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        15.6,
+        15.9,
+        16.2,
+        16.5,
+        16.8,
+        17.1,
+        17.4,
+        17.7,
+        18.0,
+        18.3,
+        18.6,
+        18.9
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03F0",
+      "diagnostics_blob": "diag_dump_ALM-009_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T09:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-010",
+    "device_id": "GT-102",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-GAS-402",
+    "severity": "HIGH",
+    "title": "硫化氢有毒气体超标",
+    "description": "分馏塔顶平台 H2S 浓度 14.8 ppm，超出职业接触限值。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        16.3,
+        16.6,
+        16.9,
+        17.2,
+        17.5,
+        17.8,
+        18.1,
+        18.4,
+        18.7,
+        19.0,
+        19.3,
+        19.6
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03F1",
+      "diagnostics_blob": "diag_dump_ALM-010_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T07:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-011",
+    "device_id": "FV-101",
+    "zone": "ZONE_A",
+    "fault_code": "ALM-VLV-601",
+    "severity": "MEDIUM",
+    "title": "调节阀阀位跟踪偏差大",
+    "description": "设定开度 65.0%，实际回讯 57.2%，存在机械卡涩。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        17.0,
+        17.3,
+        17.6,
+        17.9,
+        18.2,
+        18.5,
+        18.8,
+        19.1,
+        19.4,
+        19.7,
+        20.0,
+        20.3
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x03F2",
+      "diagnostics_blob": "diag_dump_ALM-011_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T02:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-012",
+    "device_id": "P-201A",
+    "zone": "ZONE_B",
+    "fault_code": "ALM-PMP-104",
+    "severity": "CRITICAL",
+    "title": "高压进料泵入口气蚀抽空",
+    "description": "入口压力骤降至 0.31 MPa，泵体产生明显气蚀高频振动。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        17.7,
+        18.0,
+        18.3,
+        18.6,
+        18.9,
+        19.2,
+        19.5,
+        19.8,
+        20.1,
+        20.4,
+        20.7,
+        21.0
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F3",
+      "diagnostics_blob": "diag_dump_ALM-012_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T08:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-013",
+    "device_id": "P-201A",
+    "zone": "ZONE_B",
+    "fault_code": "ALM-PMP-105",
+    "severity": "HIGH",
+    "title": "加氢进料泵润滑油压波动",
+    "description": "辅油泵切换后轴承箱油压短时跌落。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        18.4,
+        18.7,
+        19.0,
+        19.3,
+        19.6,
+        19.9,
+        20.2,
+        20.5,
+        20.8,
+        21.1,
+        21.4,
+        21.7
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F4",
+      "diagnostics_blob": "diag_dump_ALM-013_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-14T23:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-014",
+    "device_id": "K-201",
+    "zone": "ZONE_B",
+    "fault_code": "ALM-CMP-302",
+    "severity": "CRITICAL",
+    "title": "循环氢压缩机干气密封压差低",
+    "description": "一级干气密封气与隔离气压差低于 20 kPa。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        19.1,
+        19.4,
+        19.7,
+        20.0,
+        20.3,
+        20.6,
+        20.9,
+        21.2,
+        21.5,
+        21.8,
+        22.1,
+        22.4
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F5",
+      "diagnostics_blob": "diag_dump_ALM-014_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T07:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-015",
+    "device_id": "RBT-02",
+    "zone": "ZONE_B",
+    "fault_code": "ERR-RBT-503",
+    "severity": "CRITICAL",
+    "title": "防爆锂电池BMS电芯过温",
+    "description": "机器人 2 号电池仓最高电芯温度达 61.5℃。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        19.8,
+        20.1,
+        20.4,
+        20.7,
+        21.0,
+        21.3,
+        21.6,
+        21.9,
+        22.2,
+        22.5,
+        22.8,
+        23.1
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F6",
+      "diagnostics_blob": "diag_dump_ALM-015_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T08:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-016",
+    "device_id": "GT-201",
+    "zone": "ZONE_B",
+    "fault_code": "ALM-GAS-403",
+    "severity": "CRITICAL",
+    "title": "临氢区域氢气泄漏告警",
+    "description": "加氢反应器平台氢气浓度达到 31.2% LEL。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        20.5,
+        20.8,
+        21.1,
+        21.4,
+        21.7,
+        22.0,
+        22.3,
+        22.6,
+        22.9,
+        23.2,
+        23.5,
+        23.8
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F7",
+      "diagnostics_blob": "diag_dump_ALM-016_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T09:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-017",
+    "device_id": "R-201",
+    "zone": "ZONE_B",
+    "fault_code": "ALM-PRC-801",
+    "severity": "HIGH",
+    "title": "加氢反应器床层温升偏快",
+    "description": "催化剂床层轴向温差升至 19.2℃，存在局部飞温趋势。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        21.2,
+        21.5,
+        21.8,
+        22.1,
+        22.4,
+        22.7,
+        23.0,
+        23.3,
+        23.6,
+        23.9,
+        24.2,
+        24.5
+      ],
+      "gateway_id": "GW-ZONE_B-01",
+      "packet_crc": "0x03F8",
+      "diagnostics_blob": "diag_dump_ALM-017_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T06:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-018",
+    "device_id": "TK-301",
+    "zone": "ZONE_C",
+    "fault_code": "ALM-TNK-701",
+    "severity": "CRITICAL",
+    "title": "原油储罐高高液位预警",
+    "description": "液位 16.4m 已超过高高液位设定值 16.2m。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        21.9,
+        22.2,
+        22.5,
+        22.8,
+        23.1,
+        23.4,
+        23.7,
+        24.0,
+        24.3,
+        24.6,
+        24.9,
+        25.2
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03F9",
+      "diagnostics_blob": "diag_dump_ALM-018_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T09:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-019",
+    "device_id": "TK-302",
+    "zone": "ZONE_C",
+    "fault_code": "ALM-TNK-704",
+    "severity": "MEDIUM",
+    "title": "储罐防静电接地电阻超标",
+    "description": "巡检复测罐体跨接接地电阻达 14.5 Ω（标准 <= 10 Ω）。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        22.6,
+        22.9,
+        23.2,
+        23.5,
+        23.8,
+        24.1,
+        24.4,
+        24.7,
+        25.0,
+        25.3,
+        25.6,
+        25.9
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03FA",
+      "diagnostics_blob": "diag_dump_ALM-019_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-14T22:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-020",
+    "device_id": "RBT-03",
+    "zone": "ZONE_C",
+    "fault_code": "ERR-RBT-504",
+    "severity": "HIGH",
+    "title": "红外热像仪测温漂移异常",
+    "description": "罐区巡检红外画面出现明显温漂，黑体标定偏差超 4.5℃。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        23.3,
+        23.6,
+        23.9,
+        24.2,
+        24.5,
+        24.8,
+        25.1,
+        25.4,
+        25.7,
+        26.0,
+        26.3,
+        26.6
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03FB",
+      "diagnostics_blob": "diag_dump_ALM-020_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T07:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-021",
+    "device_id": "RBT-03",
+    "zone": "ZONE_C",
+    "fault_code": "ERR-RBT-505",
+    "severity": "MEDIUM",
+    "title": "5G专网通信心跳超时",
+    "description": "防火堤盲区信号跌至 -96 dBm，图传丢帧。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        24.0,
+        24.3,
+        24.6,
+        24.9,
+        25.2,
+        25.5,
+        25.8,
+        26.1,
+        26.4,
+        26.7,
+        27.0,
+        27.3
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03FC",
+      "diagnostics_blob": "diag_dump_ALM-021_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T01:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-022",
+    "device_id": "GT-301",
+    "zone": "ZONE_C",
+    "fault_code": "ALM-GAS-401",
+    "severity": "CRITICAL",
+    "title": "罐区防火堤可燃气浓度超标",
+    "description": "TK-301 外侧检测点可燃气达 24.8% LEL。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        24.7,
+        25.0,
+        25.3,
+        25.6,
+        25.9,
+        26.2,
+        26.5,
+        26.8,
+        27.1,
+        27.4,
+        27.7,
+        28.0
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03FD",
+      "diagnostics_blob": "diag_dump_ALM-022_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T08:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-023",
+    "device_id": "FV-301",
+    "zone": "ZONE_C",
+    "fault_code": "ALM-VLV-602",
+    "severity": "MEDIUM",
+    "title": "紧急切断阀回讯限位偏差",
+    "description": "全开指令下阀位反馈停留在 91.5%。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        25.4,
+        25.7,
+        26.0,
+        26.3,
+        26.6,
+        26.9,
+        27.2,
+        27.5,
+        27.8,
+        28.1,
+        28.4,
+        28.7
+      ],
+      "gateway_id": "GW-ZONE_C-01",
+      "packet_crc": "0x03FE",
+      "diagnostics_blob": "diag_dump_ALM-023_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T00:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-024",
+    "device_id": "P-401A",
+    "zone": "ZONE_D",
+    "fault_code": "ALM-PMP-108",
+    "severity": "HIGH",
+    "title": "循环水泵入口滤网压差高",
+    "description": "入口压差升高且供水流量从 980 降至 620 m3/h。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        26.1,
+        26.4,
+        26.7,
+        27.0,
+        27.3,
+        27.6,
+        27.9,
+        28.2,
+        28.5,
+        28.8,
+        29.1,
+        29.4
+      ],
+      "gateway_id": "GW-ZONE_D-01",
+      "packet_crc": "0x03FF",
+      "diagnostics_blob": "diag_dump_ALM-024_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T05:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-025",
+    "device_id": "RBT-04",
+    "zone": "ZONE_D",
+    "fault_code": "ERR-RBT-508",
+    "severity": "MEDIUM",
+    "title": "巡检机器人自动回充对位失败",
+    "description": "低电量返回充电桩连续 3 次红外对位失败。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        26.8,
+        27.1,
+        27.4,
+        27.7,
+        28.0,
+        28.3,
+        28.6,
+        28.9,
+        29.2,
+        29.5,
+        29.8,
+        30.1
+      ],
+      "gateway_id": "GW-ZONE_D-01",
+      "packet_crc": "0x0400",
+      "diagnostics_blob": "diag_dump_ALM-025_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T06:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-026",
+    "device_id": "FN-401",
+    "zone": "ZONE_D",
+    "fault_code": "ALM-UTL-902",
+    "severity": "HIGH",
+    "title": "空冷器风机振动与电机超温",
+    "description": "叶片结垢引发不平衡振动 6.9 mm/s，电机温度 82.1℃。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        27.5,
+        27.8,
+        28.1,
+        28.4,
+        28.7,
+        29.0,
+        29.3,
+        29.6,
+        29.9,
+        30.2,
+        30.5,
+        30.8
+      ],
+      "gateway_id": "GW-ZONE_D-01",
+      "packet_crc": "0x0401",
+      "diagnostics_blob": "diag_dump_ALM-026_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T04:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-027",
+    "device_id": "E-401",
+    "zone": "ZONE_D",
+    "fault_code": "ALM-UTL-901",
+    "severity": "HIGH",
+    "title": "冷却水换热器结垢压差超限",
+    "description": "壳程压差升至 118 kPa，回水温度偏高。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        28.2,
+        28.5,
+        28.8,
+        29.1,
+        29.4,
+        29.7,
+        30.0,
+        30.3,
+        30.6,
+        30.9,
+        31.2,
+        31.5
+      ],
+      "gateway_id": "GW-ZONE_D-01",
+      "packet_crc": "0x0402",
+      "diagnostics_blob": "diag_dump_ALM-027_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T03:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-028",
+    "device_id": "SW-401",
+    "zone": "ZONE_D",
+    "fault_code": "ALM-UTL-904",
+    "severity": "HIGH",
+    "title": "10kV防爆配电柜母排温升与绝缘下降",
+    "description": "母排红外测温 78.5℃，相间绝缘电阻降至 3.2 MΩ。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        28.9,
+        29.2,
+        29.5,
+        29.8,
+        30.1,
+        30.4,
+        30.7,
+        31.0,
+        31.3,
+        31.6,
+        31.9,
+        32.2
+      ],
+      "gateway_id": "GW-ZONE_D-01",
+      "packet_crc": "0x0403",
+      "diagnostics_blob": "diag_dump_ALM-028_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-15T07:00:00Z"
+  },
+  {
+    "alarm_id": "ALM-029",
+    "device_id": "RBT-01",
+    "zone": "ZONE_A",
+    "fault_code": "ERR-RBT-506",
+    "severity": "LOW",
+    "title": "历史履带过流记录",
+    "description": "72小时前经过雨水沟短暂过流。",
+    "sensor_payload": {
+      "raw_channel_samples": [
+        29.6,
+        29.9,
+        30.2,
+        30.5,
+        30.8,
+        31.1,
+        31.4,
+        31.7,
+        32.0,
+        32.3,
+        32.6,
+        32.9
+      ],
+      "gateway_id": "GW-ZONE_A-01",
+      "packet_crc": "0x0404",
+      "diagnostics_blob": "diag_dump_ALM-029_verbose_telemetry_header_v3"
+    },
+    "triggered_at": "2026-09-12T10:00:00Z"
+  }
+]

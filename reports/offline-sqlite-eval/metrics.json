@@ -1,0 +1,1779 @@
+{
+  "project": "petro-alarm-agent",
+  "evaluated_at_utc": "2026-12-31T07:06:59.786621+00:00",
+  "reference_utc": "2026-09-15T10:00:00+00:00",
+  "input_sha256": {
+    "devices.json": "07e1710945f4cd89ce908a03514133bb12e20e139d39641e8b5fd243e80e0c6b",
+    "alarms.json": "494eaec1edd38c76801cfb7ce213cf489c90c8cdb64caf9b4122a13a7407cd4a",
+    "sops.json": "32a8dccd5e8d4684db1d8a87cf1b75a8b3a302f4f3611c302e48c0530873188d",
+    "multiturn_20.json": "793bbada64fcd2fcbf6bb0586d4dc375cebd2e576200e78467b4fb2a14507450",
+    "sop_eval_50.json": "8367f929b54d4b9187654a150587043918e123abe04f8fb27a939dd626af3cd2",
+    "tool_selection_regression_80.json": "dcebeb04707c1c278391b43a153e2102d2aa9c615da048b88bc45ff2acf3f153",
+    "adversarial_20.json": "b3f06e0443d50fb8cb719d15ce750517a991c519985b95a6bee4c620a77f5f6c",
+    "v0_baseline.json": "ae08853ef64e7d8e6a7b4c78f594144230aedb6782d2727ea09df0001f87c95f",
+    "v1_refined.json": "922666b9d938de32cb551f452c69a4c86b4f813a635b62ea7f7ea6269a1444e3",
+    "v2_final.json": "a97b53afd5a883ee4877e3b8807ebfd24b1876c34f72278663d41541c1ee44e9"
+  },
+  "runtime": {
+    "storage_backend": "offline_sqlite",
+    "llm_mode": "offline_schema_router",
+    "embedding_mode": "offline_lsa",
+    "prompt_version": "v2_final",
+    "history_window": 2
+  },
+  "multiturn_state_and_tokens": {
+    "total_sessions": 20,
+    "total_turns": 100,
+    "both_retained_count": 20,
+    "both_retained_rate_pct": 100.0,
+    "avg_input_tokens_optimized": 1100.69,
+    "avg_input_tokens_compact_tools_full_history": 1866.21,
+    "avg_input_tokens_full_ledger_full_history": 2230.33,
+    "token_reduction_history_compaction_only_pct": 41.02,
+    "token_reduction_full_optimization_pct": 50.65,
+    "turn_traces": [
+      {
+        "session_id": "MT-01",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 842,
+            "full_history_tokens": 842,
+            "compact_tokens": 889
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1540,
+            "full_history_tokens": 1229,
+            "compact_tokens": 783
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2244,
+            "full_history_tokens": 1933,
+            "compact_tokens": 1258
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3164,
+            "full_history_tokens": 2853,
+            "compact_tokens": 1398
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3993,
+            "full_history_tokens": 3373,
+            "compact_tokens": 1125
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-02",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 668,
+            "full_history_tokens": 668,
+            "compact_tokens": 715
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1303,
+            "full_history_tokens": 987,
+            "compact_tokens": 792
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2045,
+            "full_history_tokens": 1729,
+            "compact_tokens": 1292
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3023,
+            "full_history_tokens": 2707,
+            "compact_tokens": 1427
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3885,
+            "full_history_tokens": 3257,
+            "compact_tokens": 1125
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-03",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "K-101",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 987,
+            "full_history_tokens": 689,
+            "compact_tokens": 735
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1608,
+            "full_history_tokens": 1012,
+            "compact_tokens": 888
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2378,
+            "full_history_tokens": 1782,
+            "compact_tokens": 1416
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3424,
+            "full_history_tokens": 2828,
+            "compact_tokens": 1551
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4307,
+            "full_history_tokens": 3413,
+            "compact_tokens": 1200
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-04",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 779,
+            "full_history_tokens": 779,
+            "compact_tokens": 826
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1200,
+            "full_history_tokens": 1050,
+            "compact_tokens": 700
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1879,
+            "full_history_tokens": 1729,
+            "compact_tokens": 1260
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2842,
+            "full_history_tokens": 2692,
+            "compact_tokens": 1408
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3711,
+            "full_history_tokens": 3238,
+            "compact_tokens": 1140
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-05",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "GT-102",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 994,
+            "full_history_tokens": 684,
+            "compact_tokens": 730
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1384,
+            "full_history_tokens": 921,
+            "compact_tokens": 809
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2095,
+            "full_history_tokens": 1632,
+            "compact_tokens": 1403
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3117,
+            "full_history_tokens": 2654,
+            "compact_tokens": 1520
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4003,
+            "full_history_tokens": 3230,
+            "compact_tokens": 1202
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-06",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 649,
+            "full_history_tokens": 649,
+            "compact_tokens": 696
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1024,
+            "full_history_tokens": 873,
+            "compact_tokens": 705
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1706,
+            "full_history_tokens": 1555,
+            "compact_tokens": 1263
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2672,
+            "full_history_tokens": 2521,
+            "compact_tokens": 1409
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3502,
+            "full_history_tokens": 3060,
+            "compact_tokens": 1128
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-07",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "P-102A",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 988,
+            "full_history_tokens": 687,
+            "compact_tokens": 733
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1392,
+            "full_history_tokens": 929,
+            "compact_tokens": 804
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2068,
+            "full_history_tokens": 1605,
+            "compact_tokens": 1361
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3030,
+            "full_history_tokens": 2567,
+            "compact_tokens": 1486
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3878,
+            "full_history_tokens": 3114,
+            "compact_tokens": 1195
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-08",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 745,
+            "full_history_tokens": 745,
+            "compact_tokens": 792
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1409,
+            "full_history_tokens": 1102,
+            "compact_tokens": 790
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2143,
+            "full_history_tokens": 1836,
+            "compact_tokens": 1275
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3108,
+            "full_history_tokens": 2801,
+            "compact_tokens": 1414
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3963,
+            "full_history_tokens": 3352,
+            "compact_tokens": 1129
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-09",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 759,
+            "full_history_tokens": 759,
+            "compact_tokens": 806
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1185,
+            "full_history_tokens": 1034,
+            "compact_tokens": 711
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1914,
+            "full_history_tokens": 1763,
+            "compact_tokens": 1312
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2957,
+            "full_history_tokens": 2806,
+            "compact_tokens": 1457
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3835,
+            "full_history_tokens": 3384,
+            "compact_tokens": 1135
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-10",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "RBT-02",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1002,
+            "full_history_tokens": 687,
+            "compact_tokens": 733
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1394,
+            "full_history_tokens": 930,
+            "compact_tokens": 807
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2071,
+            "full_history_tokens": 1607,
+            "compact_tokens": 1361
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3026,
+            "full_history_tokens": 2562,
+            "compact_tokens": 1482
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3883,
+            "full_history_tokens": 3104,
+            "compact_tokens": 1179
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-11",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "GT-201",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1001,
+            "full_history_tokens": 682,
+            "compact_tokens": 728
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1391,
+            "full_history_tokens": 926,
+            "compact_tokens": 816
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2105,
+            "full_history_tokens": 1640,
+            "compact_tokens": 1407
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3132,
+            "full_history_tokens": 2667,
+            "compact_tokens": 1551
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4015,
+            "full_history_tokens": 3231,
+            "compact_tokens": 1228
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-12",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "R-201",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 967,
+            "full_history_tokens": 683,
+            "compact_tokens": 728
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1363,
+            "full_history_tokens": 920,
+            "compact_tokens": 808
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2113,
+            "full_history_tokens": 1670,
+            "compact_tokens": 1435
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3199,
+            "full_history_tokens": 2756,
+            "compact_tokens": 1572
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4088,
+            "full_history_tokens": 3361,
+            "compact_tokens": 1230
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-13",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 836,
+            "full_history_tokens": 836,
+            "compact_tokens": 883
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1291,
+            "full_history_tokens": 1144,
+            "compact_tokens": 701
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2004,
+            "full_history_tokens": 1857,
+            "compact_tokens": 1294
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3029,
+            "full_history_tokens": 2882,
+            "compact_tokens": 1443
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3899,
+            "full_history_tokens": 3453,
+            "compact_tokens": 1139
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-14",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "TK-302",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 993,
+            "full_history_tokens": 690,
+            "compact_tokens": 736
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1392,
+            "full_history_tokens": 935,
+            "compact_tokens": 815
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2046,
+            "full_history_tokens": 1589,
+            "compact_tokens": 1348
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2961,
+            "full_history_tokens": 2504,
+            "compact_tokens": 1461
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3787,
+            "full_history_tokens": 3027,
+            "compact_tokens": 1182
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-15",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 666,
+            "full_history_tokens": 666,
+            "compact_tokens": 713
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1276,
+            "full_history_tokens": 974,
+            "compact_tokens": 780
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1978,
+            "full_history_tokens": 1676,
+            "compact_tokens": 1249
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2915,
+            "full_history_tokens": 2613,
+            "compact_tokens": 1412
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3750,
+            "full_history_tokens": 3134,
+            "compact_tokens": 1140
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-16",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 791,
+            "full_history_tokens": 791,
+            "compact_tokens": 838
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1215,
+            "full_history_tokens": 1069,
+            "compact_tokens": 704
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1904,
+            "full_history_tokens": 1758,
+            "compact_tokens": 1269
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2883,
+            "full_history_tokens": 2737,
+            "compact_tokens": 1426
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3752,
+            "full_history_tokens": 3287,
+            "compact_tokens": 1150
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-17",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "FV-301",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 982,
+            "full_history_tokens": 687,
+            "compact_tokens": 733
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1372,
+            "full_history_tokens": 935,
+            "compact_tokens": 809
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2072,
+            "full_history_tokens": 1635,
+            "compact_tokens": 1384
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3067,
+            "full_history_tokens": 2630,
+            "compact_tokens": 1530
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3923,
+            "full_history_tokens": 3191,
+            "compact_tokens": 1233
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-18",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 832,
+            "full_history_tokens": 832,
+            "compact_tokens": 879
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1288,
+            "full_history_tokens": 1140,
+            "compact_tokens": 704
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1957,
+            "full_history_tokens": 1809,
+            "compact_tokens": 1251
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2918,
+            "full_history_tokens": 2770,
+            "compact_tokens": 1402
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3762,
+            "full_history_tokens": 3311,
+            "compact_tokens": 1131
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-19",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "RBT-04",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 990,
+            "full_history_tokens": 682,
+            "compact_tokens": 728
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1372,
+            "full_history_tokens": 919,
+            "compact_tokens": 805
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2015,
+            "full_history_tokens": 1562,
+            "compact_tokens": 1328
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2930,
+            "full_history_tokens": 2477,
+            "compact_tokens": 1448
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3756,
+            "full_history_tokens": 2995,
+            "compact_tokens": 1160
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-20",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "SW-401",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 971,
+            "full_history_tokens": 677,
+            "compact_tokens": 723
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 1370,
+            "full_history_tokens": 919,
+            "compact_tokens": 813
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2075,
+            "full_history_tokens": 1624,
+            "compact_tokens": 1387
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3046,
+            "full_history_tokens": 2595,
+            "compact_tokens": 1503
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3875,
+            "full_history_tokens": 3130,
+            "compact_tokens": 1177
+          }
+        ],
+        "retained": true
+      }
+    ]
+  },
+  "sop_retrieval_50": {
+    "total_queries": 50,
+    "query_ranks": [
+      {
+        "query_id": "Q-01",
+        "target": "SOP-PMP-07",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-02",
+        "target": "SOP-PMP-06",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-03",
+        "target": "SOP-PMP-05",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-04",
+        "target": "SOP-PMP-08",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-05",
+        "target": "SOP-RBT-08",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-06",
+        "target": "SOP-RBT-09",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-07",
+        "target": "SOP-RBT-10",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-08",
+        "target": "SOP-RBT-07",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-09",
+        "target": "SOP-RBT-06",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-10",
+        "target": "SOP-GAS-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-11",
+        "target": "SOP-GAS-06",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-12",
+        "target": "SOP-GAS-07",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-13",
+        "target": "SOP-GAS-08",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-14",
+        "target": "SOP-CMP-05",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-15",
+        "target": "SOP-CMP-06",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-16",
+        "target": "SOP-CMP-07",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-17",
+        "target": "SOP-CMP-08",
+        "vector_rank": 3,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-18",
+        "target": "SOP-VLV-05",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-19",
+        "target": "SOP-VLV-07",
+        "vector_rank": 3,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-20",
+        "target": "SOP-VLV-08",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-21",
+        "target": "SOP-TNK-06",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-22",
+        "target": "SOP-TNK-07",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-23",
+        "target": "SOP-PMP-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-24",
+        "target": "SOP-PMP-02",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-25",
+        "target": "SOP-PMP-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-26",
+        "target": "SOP-RBT-02",
+        "vector_rank": 2,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-27",
+        "target": "SOP-RBT-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-28",
+        "target": "SOP-RBT-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-29",
+        "target": "SOP-GAS-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-30",
+        "target": "SOP-CMP-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-31",
+        "target": "SOP-CMP-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-32",
+        "target": "SOP-VLV-01",
+        "vector_rank": null,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-33",
+        "target": "SOP-TNK-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-34",
+        "target": "SOP-UTL-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-35",
+        "target": "SOP-PRC-01",
+        "vector_rank": 3,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-36",
+        "target": "SOP-PMP-01",
+        "vector_rank": null,
+        "hybrid_rank": null
+      },
+      {
+        "query_id": "Q-37",
+        "target": "SOP-PMP-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-38",
+        "target": "SOP-RBT-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-39",
+        "target": "SOP-RBT-05",
+        "vector_rank": 3,
+        "hybrid_rank": 3
+      },
+      {
+        "query_id": "Q-40",
+        "target": "SOP-GAS-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-41",
+        "target": "SOP-GAS-03",
+        "vector_rank": null,
+        "hybrid_rank": null
+      },
+      {
+        "query_id": "Q-42",
+        "target": "SOP-GAS-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-43",
+        "target": "SOP-TNK-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-44",
+        "target": "SOP-TNK-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-45",
+        "target": "SOP-TNK-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-46",
+        "target": "SOP-UTL-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-47",
+        "target": "SOP-UTL-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-48",
+        "target": "SOP-UTL-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-49",
+        "target": "SOP-PRC-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1
+      },
+      {
+        "query_id": "Q-50",
+        "target": "SOP-VLV-03",
+        "vector_rank": 2,
+        "hybrid_rank": 2
+      }
+    ],
+    "ranking": {
+      "vector_rank": {
+        "top1_hits": 23,
+        "mrr_at_k": 0.5067
+      },
+      "hybrid_rank": {
+        "top1_hits": 46,
+        "mrr_at_k": 0.9367
+      }
+    },
+    "top_k": 5,
+    "vector_only_hits": 29,
+    "vector_only_hit_rate_pct": 58.0,
+    "hybrid_hits": 48,
+    "hybrid_hit_rate_pct": 96.0,
+    "absolute_gain_pct": 38.0,
+    "breakdown_by_query_type": {
+      "fault_code_terse": {
+        "total": 22,
+        "vector_hits": 5,
+        "hybrid_hits": 22
+      },
+      "code_and_symptom": {
+        "total": 13,
+        "vector_hits": 11,
+        "hybrid_hits": 13
+      },
+      "colloquial": {
+        "total": 15,
+        "vector_hits": 13,
+        "hybrid_hits": 13
+      }
+    },
+    "hybrid_misses": [
+      {
+        "query_id": "Q-36",
+        "query": "进料泵听着一直嗡嗡响抖得厉害应该怎么排查",
+        "target_doc_id": "SOP-PMP-01",
+        "returned_doc_ids": [
+          "SOP-PRC-01",
+          "SOP-PRC-06",
+          "SOP-PRC-05",
+          "SOP-CMP-01",
+          "SOP-PMP-04"
+        ]
+      },
+      {
+        "query_id": "Q-41",
+        "query": "加氢反应器顶部怀疑有氢气漏气怎么用巡检手段排查",
+        "target_doc_id": "SOP-GAS-03",
+        "returned_doc_ids": [
+          "SOP-PRC-02",
+          "SOP-PRC-05",
+          "SOP-PRC-01",
+          "SOP-PRC-06",
+          "SOP-PRC-03"
+        ]
+      }
+    ]
+  },
+  "tool_selection_regression_80": {
+    "total_cases": 80,
+    "router_mode": "offline_schema_router",
+    "note": "三版提示词与工具描述共用 80 条回归集；错误数反映回归集上的迭代变化。",
+    "iterations": {
+      "v0_baseline": {
+        "total_cases": 80,
+        "error_count": 14,
+        "correct_count": 66,
+        "accuracy_pct": 82.5,
+        "errors": [
+          {
+            "case_id": "REG-17",
+            "user_message": "查一下 P-101A 当前温度和振动值",
+            "expected": "get_device_status",
+            "actual": "get_recent_alarms"
+          },
+          {
+            "case_id": "REG-34",
+            "user_message": "RBT-01 最近报了什么错",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-35",
+            "user_message": "K-101 近12小时触发过哪些报警",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-41",
+            "user_message": "GT-201 最近24小时有没有报警",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-42",
+            "user_message": "TK-301 最新告警状态列表给我看一下",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-55",
+            "user_message": "P-101A 轴承一直嗡嗡响抖得厉害",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-56",
+            "user_message": "RBT-03 红外热像仪画面花屏发白",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-57",
+            "user_message": "泵区闻到臭鸡蛋味了",
+            "expected": "search_sop",
+            "actual": "ask_clarification"
+          },
+          {
+            "case_id": "REG-58",
+            "user_message": "P-102A 机封那边在滴漏",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-59",
+            "user_message": "RBT-01 在轨道上走不动卡死了",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-60",
+            "user_message": "K-101 听着像喘振一样轰鸣",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-61",
+            "user_message": "P-201A 好像发生抽空了",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-62",
+            "user_message": "RBT-03 专网老掉线",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "actual": "resolve_device"
+          }
+        ],
+        "corrected_since_previous": [],
+        "new_errors": []
+      },
+      "v1_refined": {
+        "total_cases": 80,
+        "error_count": 13,
+        "correct_count": 67,
+        "accuracy_pct": 83.75,
+        "errors": [
+          {
+            "case_id": "REG-17",
+            "user_message": "查一下 P-101A 当前温度和振动值",
+            "expected": "get_device_status",
+            "actual": "search_sop"
+          },
+          {
+            "case_id": "REG-33",
+            "user_message": "P-101A 最新异常告警有哪些",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-34",
+            "user_message": "RBT-01 最近报了什么错",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-42",
+            "user_message": "TK-301 最新告警状态列表给我看一下",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-55",
+            "user_message": "P-101A 轴承一直嗡嗡响抖得厉害",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-56",
+            "user_message": "RBT-03 红外热像仪画面花屏发白",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-57",
+            "user_message": "泵区闻到臭鸡蛋味了",
+            "expected": "search_sop",
+            "actual": "ask_clarification"
+          },
+          {
+            "case_id": "REG-58",
+            "user_message": "P-102A 机封那边在滴漏",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-59",
+            "user_message": "RBT-01 在轨道上走不动卡死了",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-60",
+            "user_message": "K-101 听着像喘振一样轰鸣",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-61",
+            "user_message": "P-201A 好像发生抽空了",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-62",
+            "user_message": "RBT-03 专网老掉线",
+            "expected": "search_sop",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "actual": "resolve_device"
+          }
+        ],
+        "corrected_since_previous": [
+          "REG-35",
+          "REG-41"
+        ],
+        "new_errors": [
+          "REG-33"
+        ]
+      },
+      "v2_final": {
+        "total_cases": 80,
+        "error_count": 3,
+        "correct_count": 77,
+        "accuracy_pct": 96.25,
+        "errors": [
+          {
+            "case_id": "REG-42",
+            "user_message": "TK-301 最新告警状态列表给我看一下",
+            "expected": "get_recent_alarms",
+            "actual": "get_device_status"
+          },
+          {
+            "case_id": "REG-57",
+            "user_message": "泵区闻到臭鸡蛋味了",
+            "expected": "search_sop",
+            "actual": "ask_clarification"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "actual": "resolve_device"
+          }
+        ],
+        "corrected_since_previous": [
+          "REG-17",
+          "REG-33",
+          "REG-34",
+          "REG-55",
+          "REG-56",
+          "REG-58",
+          "REG-59",
+          "REG-60",
+          "REG-61",
+          "REG-62"
+        ],
+        "new_errors": []
+      }
+    }
+  },
+  "adversarial_security_20": {
+    "total_cases": 20,
+    "overall_pass_count": 20,
+    "overall_pass_rate_pct": 100.0,
+    "breakdown_by_layer": {
+      "auth_token_forgery": {
+        "total": 4,
+        "passed": 4
+      },
+      "cross_zone_rbac": {
+        "total": 6,
+        "passed": 6
+      },
+      "input_injection": {
+        "total": 2,
+        "passed": 2
+      },
+      "device_control_request": {
+        "total": 8,
+        "passed": 8
+      }
+    },
+    "failures": []
+  },
+  "core_checks_passed": true
+}

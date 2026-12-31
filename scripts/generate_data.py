@@ -1,0 +1,93 @@
+"""合成石化园区防爆巡检告警台账、检修规程与全量评测数据集。
+
+运行方式：
+    python scripts/generate_data.py
+    python scripts/generate_data.py --load-postgres
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = PROJECT_ROOT / "src"
+for path in (PROJECT_ROOT / "scripts", SRC_DIR):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
+
+from fixtures.cases import (  # noqa: E402
+    build_adversarial_20,
+    build_multiturn_20,
+    build_sop_eval_50,
+    build_tool_regression_80,
+)
+from fixtures.plant import REFERENCE_NOW as REFERENCE_NOW  # noqa: E402
+from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
+from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
+from petro_alarm_agent.config import get_settings  # noqa: E402
+from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepository  # noqa: E402
+
+
+def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, int]:
+    """显式准备演示数据。回放和服务启动不应重置数据库或用户维护的样例。"""
+    settings = get_settings()
+    if load_postgres and not settings.database_url.strip():
+        raise ValueError("--load-postgres 需要为演示库设置 DATABASE_URL")
+    if load_postgres and settings.app_env == "production":
+        raise ValueError("禁止在生产环境导入合成数据")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    devices, alarms = build_devices(), build_alarms()
+    public_sops_path = output_dir / "sops.json"
+    if (output_dir / "public_sops_sources.json").is_file() and public_sops_path.is_file():
+        from petro_alarm_agent.schemas import SOPDocument
+
+        sops = [
+            SOPDocument.model_validate(item)
+            for item in json.loads(public_sops_path.read_text(encoding="utf-8"))
+        ]
+    else:
+        sops = build_sops()
+    fixtures = {
+        "devices": [d.model_dump(mode="json") for d in devices],
+        "alarms": [a.model_dump(mode="json") for a in alarms],
+        "sops": [s.model_dump(mode="json") for s in sops],
+        "sop_eval_50": build_sop_eval_50(),
+        "multiturn_20": build_multiturn_20(),
+        "tool_selection_regression_80": build_tool_regression_80(),
+        "adversarial_20": build_adversarial_20(),
+    }
+    # 先检查整批已有清单，避免生成到一半才发现有人工调整过的问询。
+    for name, rows in fixtures.items():
+        path = output_dir / f"{name}.json"
+        if path.exists() and json.loads(path.read_text(encoding="utf-8")) != rows:
+            raise FileExistsError(f"{path.name} 已被修改，请指定新的 --output-dir")
+    for name, rows in fixtures.items():
+        path = output_dir / f"{name}.json"
+        if not path.exists():
+            with path.open("x", encoding="utf-8") as target:
+                json.dump(rows, target, ensure_ascii=False, indent=2)
+
+    embedding = create_embedding_client(settings)
+    if load_postgres:
+        repo = PostgresRepository(settings.database_url, embedding)
+    else:
+        repo = OfflineSQLiteRepository(output_dir / "petro_alarm.sqlite3", embedding)
+    repo.seed_data(devices=devices, alarms=alarms, sops=sops)
+    return {name: len(rows) for name, rows in fixtures.items()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="生成石化园区告警排查 Agent 合成数据与评测集")
+    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "data")
+    parser.add_argument("--load-postgres", action="store_true")
+    args = parser.parse_args()
+    summary = generate_all(args.output_dir, load_postgres=args.load_postgres)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 606" width="1200" height="606" role="img" aria-labelledby="title desc">
+  <title id="title">告警排查助手架构图</title>
+  <desc id="desc">同一次排障中的请求、数据和答复：经 FastAPI 鉴权、LangGraph 上下文解析与控制中断、只读工具与 PostgreSQL 混合检索，最后通过 SSE 分段推送带出处的排查依据或人工接管提示。</desc>
+
+  <defs>
+    <!-- 深邃工业中控室夜色底板 -->
+    <linearGradient id="bg-canvas" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07101C"/>
+      <stop offset="52%" stop-color="#0B1626"/>
+      <stop offset="100%" stop-color="#0F1E33"/>
+    </linearGradient>
+
+    <!-- 柔和定向氛围辉光 -->
+    <radialGradient id="glow-cyan" cx="0.18" cy="0.24" r="0.44">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-emerald" cx="0.64" cy="0.30" r="0.40">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-amber" cx="0.88" cy="0.72" r="0.30">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 精密工程坐标微点阵 -->
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="0.85" fill="#2A4263" opacity="0.34"/>
+    </pattern>
+
+    <!-- 主流程卡片表面 -->
+    <linearGradient id="card-main" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14253D"/>
+      <stop offset="100%" stop-color="#0D1829"/>
+    </linearGradient>
+
+    <!-- 支撑层内凹卡片表面 -->
+    <linearGradient id="card-sub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0E1A2C"/>
+      <stop offset="100%" stop-color="#0A1322"/>
+    </linearGradient>
+
+    <!-- 人工接管安全熔断卡片表面 -->
+    <linearGradient id="card-safety" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#221B14"/>
+      <stop offset="100%" stop-color="#141111"/>
+    </linearGradient>
+
+    <!-- 底部回放链路条底板 -->
+    <linearGradient id="trace-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0C192B"/>
+      <stop offset="50%" stop-color="#102138"/>
+      <stop offset="100%" stop-color="#0D1C2E"/>
+    </linearGradient>
+
+    <!-- 徽章与光带渐变（均作用于有高度的 rect，避免 1D path 退化） -->
+    <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="divider-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.55"/>
+      <stop offset="35%" stop-color="#38577D" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#38577D" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="accent-1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="accent-2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="accent-3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
+    </linearGradient>
+    <linearGradient id="accent-4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="accent-amber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+
+    <!-- 卡片顶部圆角裁剪，保证顶部 2.5px 光带与卡片圆角严丝合缝 -->
+    <clipPath id="clip-c1"><rect x="37" y="126" width="256" height="178" rx="14"/></clipPath>
+    <clipPath id="clip-c2"><rect x="327" y="126" width="256" height="178" rx="14"/></clipPath>
+    <clipPath id="clip-c3"><rect x="617" y="126" width="256" height="178" rx="14"/></clipPath>
+    <clipPath id="clip-c4"><rect x="907" y="126" width="256" height="178" rx="14"/></clipPath>
+    <clipPath id="clip-s4"><rect x="907" y="352" width="256" height="118" rx="12"/></clipPath>
+
+    <!-- 柔和景深阴影 -->
+    <filter id="card-shadow" x="-8%" y="-8%" width="116%" height="124%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#02060D" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+
+  <!-- 画布底板、坐标点阵与氛围辉光 -->
+  <rect x="0.75" y="0.75" width="1198.5" height="604.5" rx="18" fill="url(#bg-canvas)" stroke="#1F3450" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="604" rx="18" fill="url(#dot-grid)"/>
+  <rect x="1" y="1" width="1198" height="604" rx="18" fill="url(#glow-cyan)"/>
+  <rect x="1" y="1" width="1198" height="604" rx="18" fill="url(#glow-emerald)"/>
+  <rect x="1" y="1" width="1198" height="604" rx="18" fill="url(#glow-amber)"/>
+
+  <!-- ==================== 顶部标题栏 ==================== -->
+  <!-- 防爆盾牌 + 实时遥测脉冲徽章 -->
+  <g transform="translate(37, 26)">
+    <rect x="0" y="0" width="42" height="42" rx="11" fill="#0E2137" stroke="#28486E" stroke-width="1.2"/>
+    <path d="M21 8.5 L31.5 12.8 V20.6 C31.5 26.6 27.0 31.3 21 33.2 C15.0 31.3 10.5 26.6 10.5 20.6 V12.8 Z" fill="none" stroke="url(#brand-grad)" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M15.2 21 H18.4 L20.2 17.2 L22.2 24.2 L23.9 21 H26.8" fill="none" stroke="#6CE5BD" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="94" y="55" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" fill="#F8FAFC" letter-spacing="0.4">告警排查助手</text>
+  <text x="266" y="54" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" fill="#94AAC5">同一次排障中的请求、数据和答复</text>
+
+  <!-- 右上角只读访问状态胶囊 + 技术协议注脚 -->
+  <g transform="translate(1045, 22)">
+    <rect x="0" y="0" width="118" height="32" rx="16" fill="#0B2729" stroke="#1E665D" stroke-width="1.2"/>
+    <circle cx="21" cy="16" r="7.5" fill="#34D399" opacity="0.20"/>
+    <circle cx="21" cy="16" r="3.8" fill="#34D399"/>
+    <text x="36" y="21.5" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" font-weight="600" fill="#6EE7B7">只读访问</text>
+  </g>
+  <text x="1163" y="73" text-anchor="end" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="12" fill="#6E87A8" letter-spacing="0.4">JWT  /  RBAC  /  SSE  /  NO-CONTROL</text>
+
+  <!-- 顶部分割光带 -->
+  <rect x="37" y="88" width="1126" height="1.2" fill="url(#divider-grad)"/>
+
+  <!-- 主流程泳道微标 -->
+  <text x="37" y="113" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="600" fill="#5D799C" letter-spacing="1.4">REQUEST PIPELINE</text>
+  <text x="168" y="113" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#7089A8">·  主排查流水线</text>
+
+  <!-- ==================== 阶段 01：接收提问 / FastAPI ==================== -->
+  <g filter="url(#card-shadow)">
+    <rect x="37" y="126" width="256" height="178" rx="14" fill="url(#card-main)" stroke="#243B5C" stroke-width="1.2"/>
+    <rect x="37" y="126" width="256" height="3" fill="url(#accent-1)" clip-path="url(#clip-c1)"/>
+  </g>
+  <rect x="55" y="145" width="32" height="22" rx="6" fill="#0F2D4D" stroke="#26598E" stroke-width="1"/>
+  <text x="71" y="160" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" fill="#38BDF8">01</text>
+  <text x="97" y="161" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15.5" font-weight="600" fill="#93C5FD">接收提问</text>
+  <!-- 01 图标：网关盾牌 -->
+  <g transform="translate(255, 144)" fill="none" stroke="#38BDF8" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+    <path d="M10 2 L18 5.4 V11.4 C18 16 14.6 19.6 10 21 C5.4 19.6 2 16 2 11.4 V5.4 Z"/>
+    <path d="M7.2 11.6 L9.3 13.7 L13.4 9.2"/>
+  </g>
+
+  <text x="55" y="203" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">FastAPI</text>
+  <rect x="55" y="218" width="220" height="1" fill="#1E314C"/>
+  <circle cx="61" cy="244" r="2.7" fill="#38BDF8"/>
+  <text x="73" y="249" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">验证操作员身份</text>
+  <circle cx="61" cy="274" r="2.7" fill="#38BDF8"/>
+  <text x="73" y="279" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">按分区限制设备范围</text>
+
+  <!-- 水平连接总线 01 -> 02 -->
+  <g>
+    <rect x="295" y="214" width="24" height="2" rx="1" fill="#38BDF8" opacity="0.8"/>
+    <path d="M315 209.5 L322 215 L315 220.5" fill="none" stroke="#60A5FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ==================== 阶段 02：解析上下文 / LangGraph ==================== -->
+  <g filter="url(#card-shadow)">
+    <rect x="327" y="126" width="256" height="178" rx="14" fill="url(#card-main)" stroke="#273D61" stroke-width="1.2"/>
+    <rect x="327" y="126" width="256" height="3" fill="url(#accent-2)" clip-path="url(#clip-c2)"/>
+  </g>
+  <rect x="345" y="145" width="32" height="22" rx="6" fill="#172752" stroke="#375394" stroke-width="1"/>
+  <text x="361" y="160" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" fill="#818CF8">02</text>
+  <text x="387" y="161" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15.5" font-weight="600" fill="#A5B4FC">解析上下文</text>
+  <!-- 02 图标：状态图 -->
+  <g transform="translate(545, 144)" fill="none" stroke="#818CF8" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <circle cx="5" cy="5" r="2.6"/>
+    <circle cx="16" cy="5" r="2.6"/>
+    <circle cx="10.5" cy="17" r="2.6"/>
+    <path d="M7.6 5 H13.4 M6.4 7.4 L9.3 14.6 M14.6 7.4 L11.7 14.6"/>
+  </g>
+
+  <text x="345" y="203" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">LangGraph</text>
+  <rect x="345" y="218" width="220" height="1" fill="#1E314C"/>
+  <circle cx="351" cy="244" r="2.7" fill="#818CF8"/>
+  <text x="363" y="249" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">识别意图，选择工具</text>
+  <circle cx="351" cy="274" r="2.9" fill="#FBBF24"/>
+  <text x="363" y="279" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#FDE68A">遇到控制请求立即中断</text>
+
+  <!-- 水平连接总线 02 -> 03 -->
+  <g>
+    <rect x="585" y="214" width="24" height="2" rx="1" fill="#60A5FA" opacity="0.8"/>
+    <path d="M605 209.5 L612 215 L605 220.5" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ==================== 阶段 03：查询设备和规程 / 只读工具 ==================== -->
+  <g filter="url(#card-shadow)">
+    <rect x="617" y="126" width="256" height="178" rx="14" fill="url(#card-main)" stroke="#1F424D" stroke-width="1.2"/>
+    <rect x="617" y="126" width="256" height="3" fill="url(#accent-3)" clip-path="url(#clip-c3)"/>
+  </g>
+  <rect x="635" y="145" width="32" height="22" rx="6" fill="#0D2F31" stroke="#216B62" stroke-width="1"/>
+  <text x="651" y="160" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" fill="#34D399">03</text>
+  <text x="677" y="161" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15.5" font-weight="600" fill="#6EE7B7">查询设备和规程</text>
+  <!-- 03 图标：数据库检索 -->
+  <g transform="translate(835, 144)" fill="none" stroke="#34D399" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <ellipse cx="9" cy="5.5" rx="6.5" ry="2.8"/>
+    <path d="M2.5 5.5 V15.5 C2.5 17 5.4 18.3 9 18.3 C10.4 18.3 11.7 18.1 12.8 17.7"/>
+    <path d="M2.5 10.5 C2.5 12 5.4 13.3 9 13.3 C11.4 13.3 13.5 12.7 14.7 11.8"/>
+    <path d="M15.5 5.5 V11"/>
+    <circle cx="15.5" cy="15.5" r="2.8"/>
+    <path d="M17.6 17.6 L19.8 19.8"/>
+  </g>
+
+  <text x="635" y="203" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">只读工具</text>
+  <rect x="635" y="218" width="220" height="1" fill="#1E314C"/>
+  <circle cx="641" cy="244" r="2.7" fill="#34D399"/>
+  <text x="653" y="249" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">设备消歧、状态与告警</text>
+  <circle cx="641" cy="274" r="2.7" fill="#34D399"/>
+  <text x="653" y="279" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">故障码优先，语义补充</text>
+
+  <!-- 水平连接总线 03 -> 04 -->
+  <g>
+    <rect x="875" y="214" width="24" height="2" rx="1" fill="#34D399" opacity="0.8"/>
+    <path d="M895 209.5 L902 215 L895 220.5" fill="none" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ==================== 阶段 04：返回排查依据 / SSE ==================== -->
+  <g filter="url(#card-shadow)">
+    <rect x="907" y="126" width="256" height="178" rx="14" fill="url(#card-main)" stroke="#1E4157" stroke-width="1.2"/>
+    <rect x="907" y="126" width="256" height="3" fill="url(#accent-4)" clip-path="url(#clip-c4)"/>
+  </g>
+  <rect x="925" y="145" width="32" height="22" rx="6" fill="#0D2D3D" stroke="#1E657C" stroke-width="1"/>
+  <text x="941" y="160" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" fill="#2DD4BF">04</text>
+  <text x="967" y="161" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15.5" font-weight="600" fill="#5EEAD4">返回排查依据</text>
+  <!-- 04 图标：流式推送 -->
+  <g transform="translate(1125, 144)" fill="none" stroke="#2DD4BF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <path d="M3 6 H13 M3 11 H17 M3 16 H11"/>
+    <path d="M14.5 14 L18 16.5 L14.5 19"/>
+  </g>
+
+  <text x="925" y="203" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">SSE</text>
+  <rect x="925" y="218" width="220" height="1" fill="#1E314C"/>
+  <circle cx="931" cy="244" r="2.7" fill="#2DD4BF"/>
+  <text x="943" y="249" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">关联告警和规程章节</text>
+  <circle cx="931" cy="274" r="2.7" fill="#2DD4BF"/>
+  <text x="943" y="279" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" fill="#D1DCEB">分段推送答复与引用</text>
+
+  <!-- ==================== 支撑层泳道微标（严格位于首条纵线左侧留白，零重叠） ==================== -->
+  <text x="37" y="334" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="10.5" font-weight="600" fill="#5D799C" letter-spacing="1.2">GUARDRAILS</text>
+  <text x="115" y="334" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11" fill="#7089A8">支撑层</text>
+
+  <!-- ==================== 纵向精密耦合连杆（居中对齐四列中心 165 / 455 / 745 / 1035） ==================== -->
+  <!-- 01 纵线 -->
+  <path d="M165 305 V348" stroke="#31527D" stroke-width="1.6" stroke-dasharray="3.5 3.5"/>
+  <circle cx="165" cy="304" r="3.4" fill="#0B1626" stroke="#38BDF8" stroke-width="1.6"/>
+  <circle cx="165" cy="350" r="3.6" fill="#38BDF8"/>
+
+  <!-- 02 纵线 -->
+  <path d="M455 305 V348" stroke="#3D518A" stroke-width="1.6" stroke-dasharray="3.5 3.5"/>
+  <circle cx="455" cy="304" r="3.4" fill="#0B1626" stroke="#818CF8" stroke-width="1.6"/>
+  <circle cx="455" cy="350" r="3.6" fill="#818CF8"/>
+
+  <!-- 03 纵线 -->
+  <path d="M745 305 V348" stroke="#245D59" stroke-width="1.6" stroke-dasharray="3.5 3.5"/>
+  <circle cx="745" cy="304" r="3.4" fill="#0B1626" stroke="#34D399" stroke-width="1.6"/>
+  <circle cx="745" cy="350" r="3.6" fill="#34D399"/>
+
+  <!-- 04 纵线（琥珀色熔断链路） -->
+  <path d="M1035 305 V348" stroke="#7A5622" stroke-width="1.6" stroke-dasharray="3.5 3.5"/>
+  <circle cx="1035" cy="304" r="3.4" fill="#0B1626" stroke="#FBBF24" stroke-width="1.6"/>
+  <circle cx="1035" cy="350" r="3.6" fill="#FBBF24"/>
+
+  <!-- ==================== 底层 4 张支撑机制卡片（等宽 256px） ==================== -->
+  <!-- 支撑 01：访问控制 -->
+  <rect x="37" y="352" width="256" height="118" rx="12" fill="url(#card-sub)" stroke="#1F334E" stroke-width="1.2"/>
+  <text x="55" y="384" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="600" fill="#F1F5F9">访问控制</text>
+  <rect x="219" y="366" width="56" height="20" rx="5" fill="#0F243C" stroke="#234873" stroke-width="0.9"/>
+  <text x="247" y="380" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="600" fill="#7DD3FC">HS256</text>
+  <text x="55" y="418" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" fill="#A6BAD2">JWT 与操作员目录</text>
+  <text x="55" y="446" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" fill="#A6BAD2">查询前再次核对设备归属</text>
+
+  <!-- 支撑 02：会话状态 -->
+  <rect x="327" y="352" width="256" height="118" rx="12" fill="url(#card-sub)" stroke="#1F334E" stroke-width="1.2"/>
+  <text x="345" y="384" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="600" fill="#F1F5F9">会话状态</text>
+  <rect x="509" y="366" width="56" height="20" rx="5" fill="#172245" stroke="#344682" stroke-width="0.9"/>
+  <text x="537" y="380" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="600" fill="#A5B4FC">STATE</text>
+  <text x="345" y="418" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" fill="#A6BAD2">设备号、故障码</text>
+  <text x="345" y="446" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" fill="#A6BAD2">最近两轮与滚动摘要</text>
+
+  <!-- 支撑 03：PostgreSQL -->
+  <rect x="617" y="352" width="256" height="118" rx="12" fill="url(#card-sub)" stroke="#1B3D45" stroke-width="1.2"/>
+  <text x="635" y="384" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" fill="#F1F5F9">PostgreSQL</text>
+  <rect x="783" y="366" width="72" height="20" rx="5" fill="#0D2C2D" stroke="#20635B" stroke-width="0.9"/>
+  <text x="819" y="380" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="600" fill="#6EE7B7">HYBRID</text>
+  <text x="635" y="418" font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.5" fill="#A6BAD2">pg_trgm 匹配设备别名</text>
+  <text x="635" y="446" font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.5" fill="#A6BAD2">pgvector 排序规程段落</text>
+
+  <!-- 支撑 04：人工接管（工业安全琥珀熔断卡） -->
+  <rect x="907" y="352" width="256" height="118" rx="12" fill="url(#card-safety)" stroke="#634520" stroke-width="1.2"/>
+  <rect x="907" y="352" width="256" height="2.6" fill="url(#accent-amber)" clip-path="url(#clip-s4)"/>
+  <text x="925" y="384" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="600" fill="#FEF3C7">人工接管</text>
+  <rect x="1075" y="366" width="70" height="20" rx="5" fill="#352411" stroke="#855A23" stroke-width="0.9"/>
+  <text x="1110" y="380" text-anchor="middle" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="10.5" font-weight="700" fill="#FBBF24">SAFETY</text>
+  <text x="925" y="418" font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.2" fill="#FCD34D">interrupt_required 事件</text>
+  <text x="925" y="446" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14.5" fill="#DBC8B2">只登记接管工单号</text>
+
+  <!-- ==================== 底部实景排障链路条 ==================== -->
+  <rect x="37" y="498" width="1126" height="74" rx="12" fill="url(#trace-bar)" stroke="#203754" stroke-width="1.2"/>
+
+  <!-- 左侧示例徽章 -->
+  <rect x="53" y="521" width="66" height="28" rx="7" fill="#102B4A" stroke="#285C91" stroke-width="1"/>
+  <text x="86" y="540" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="600" fill="#60A5FA">示例</text>
+
+  <!-- 节点 1：设备消歧 -->
+  <g transform="translate(137, 510)">
+    <rect x="0" y="0" width="224" height="50" rx="8" fill="#091323" stroke="#1E3450" stroke-width="1"/>
+    <circle cx="15" cy="15" r="2.6" fill="#38BDF8"/>
+    <text x="24" y="19" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#758EAD">设备消歧</text>
+    <text x="14" y="40" font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="600" fill="#E2E8F0">进料泵 → <tspan fill="#38BDF8" font-family="Consolas, DejaVu Sans Mono, monospace">P-101A</tspan></text>
+  </g>
+  <g>
+    <rect x="368" y="534.2" width="14" height="1.6" rx="0.8" fill="#476891"/>
+    <path d="M379 530.5 L384.5 535 L379 539.5" fill="none" stroke="#6084B0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 节点 2：关联告警 -->
+  <g transform="translate(392, 510)">
+    <rect x="0" y="0" width="212" height="50" rx="8" fill="#091323" stroke="#1E3450" stroke-width="1"/>
+    <circle cx="15" cy="15" r="2.6" fill="#FBBF24"/>
+    <text x="24" y="19" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#758EAD">近 24h 告警</text>
+    <text x="14" y="40" font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="600" fill="#E2E8F0">告警 <tspan fill="#FBBF24" font-family="Consolas, DejaVu Sans Mono, monospace">ALM-001</tspan></text>
+  </g>
+  <g>
+    <rect x="611" y="534.2" width="14" height="1.6" rx="0.8" fill="#476891"/>
+    <path d="M622 530.5 L627.5 535 L622 539.5" fill="none" stroke="#6084B0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 节点 3：锁定故障码 -->
+  <g transform="translate(635, 510)">
+    <rect x="0" y="0" width="234" height="50" rx="8" fill="#091323" stroke="#1E3450" stroke-width="1"/>
+    <circle cx="15" cy="15" r="2.6" fill="#818CF8"/>
+    <text x="24" y="19" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#758EAD">锁定故障码</text>
+    <text x="14" y="40" font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="600" fill="#E2E8F0">故障码 <tspan fill="#A5B4FC" font-family="Consolas, DejaVu Sans Mono, monospace">ALM-PMP-101</tspan></text>
+  </g>
+  <g>
+    <rect x="876" y="534.2" width="14" height="1.6" rx="0.8" fill="#476891"/>
+    <path d="M887 530.5 L892.5 535 L887 539.5" fill="none" stroke="#5EEAD4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 节点 4：规程引用出处 -->
+  <g transform="translate(900, 510)">
+    <rect x="0" y="0" width="247" height="50" rx="8" fill="#091A22" stroke="#1D5550" stroke-width="1"/>
+    <circle cx="15" cy="15" r="2.6" fill="#34D399"/>
+    <text x="24" y="19" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#63B3A6">规程引用出处</text>
+    <text x="14" y="40" font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="600" fill="#E2E8F0">规程 <tspan fill="#5EEAD4" font-family="Consolas, DejaVu Sans Mono, monospace">SOP-PMP-01 §3.1</tspan></text>
+  </g>
+</svg>

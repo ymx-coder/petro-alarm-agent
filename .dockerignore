@@ -1,0 +1,13 @@
+.env
+.git
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+data/*.sqlite3
+data/.dev_jwt_secret
+tests
+reports
+.env.*
+data/
+*.onnx

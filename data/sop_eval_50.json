@@ -1,0 +1,302 @@
+[
+  {
+    "query_id": "Q-01",
+    "query": "P-101A 报 ALM-PMP-107 怎么查",
+    "target_doc_id": "SOP-PMP-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-02",
+    "query": "进料泵出现 ALM-PMP-106 查哪条规程",
+    "target_doc_id": "SOP-PMP-06",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-03",
+    "query": "P-201A 触发 ALM-PMP-105 怎么处理",
+    "target_doc_id": "SOP-PMP-05",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-04",
+    "query": "泵站报 ALM-PMP-108 请给排查依据",
+    "target_doc_id": "SOP-PMP-08",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-05",
+    "query": "RBT-04 报错 ERR-RBT-508 怎么查",
+    "target_doc_id": "SOP-RBT-08",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-06",
+    "query": "巡检机器人报 ERR-RBT-509 处理流程",
+    "target_doc_id": "SOP-RBT-09",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-07",
+    "query": "RBT-01 报 ERR-RBT-510 是什么原因",
+    "target_doc_id": "SOP-RBT-10",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-08",
+    "query": "机器人出现 ERR-RBT-507 怎么核对",
+    "target_doc_id": "SOP-RBT-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-09",
+    "query": "RBT-02 报 ERR-RBT-506 查什么项目",
+    "target_doc_id": "SOP-RBT-06",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-10",
+    "query": "探头报 ALM-GAS-405 怎么排查",
+    "target_doc_id": "SOP-GAS-05",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-11",
+    "query": "GT-301 触发 ALM-GAS-406 规程依据",
+    "target_doc_id": "SOP-GAS-06",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-12",
+    "query": "装置报 ALM-GAS-407 怎么核查",
+    "target_doc_id": "SOP-GAS-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-13",
+    "query": "GDS 报 ALM-GAS-408 怎么查",
+    "target_doc_id": "SOP-GAS-08",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-14",
+    "query": "K-101 报 ALM-CMP-305 排查步骤",
+    "target_doc_id": "SOP-CMP-05",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-15",
+    "query": "K-202 出现 ALM-CMP-306 怎么看",
+    "target_doc_id": "SOP-CMP-06",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-16",
+    "query": "压缩机报 ALM-CMP-307 查哪一节",
+    "target_doc_id": "SOP-CMP-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-17",
+    "query": "压缩机仪表报 ALM-CMP-308 怎么处理",
+    "target_doc_id": "SOP-CMP-08",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-18",
+    "query": "FV-101 报 ALM-VLV-605 怎么查",
+    "target_doc_id": "SOP-VLV-05",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-19",
+    "query": "阀门报 ALM-VLV-607 排查要点",
+    "target_doc_id": "SOP-VLV-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-20",
+    "query": "调节阀出现 ALM-VLV-608 怎么办",
+    "target_doc_id": "SOP-VLV-08",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-21",
+    "query": "TK-302 触发 ALM-TNK-706 怎么排查",
+    "target_doc_id": "SOP-TNK-06",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-22",
+    "query": "罐区报 ALM-TNK-707 查哪条标准",
+    "target_doc_id": "SOP-TNK-07",
+    "query_type": "fault_code_terse"
+  },
+  {
+    "query_id": "Q-23",
+    "query": "P-101A 报 ALM-PMP-101 轴承振动超标怎么排查",
+    "target_doc_id": "SOP-PMP-01",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-24",
+    "query": "P-102A 报 ALM-PMP-102 机封滴漏按什么规程查",
+    "target_doc_id": "SOP-PMP-02",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-25",
+    "query": "P-101A 触发 ALM-PMP-103 电机绕组发烫怎么办",
+    "target_doc_id": "SOP-PMP-03",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-26",
+    "query": "RBT-01 报 ERR-RBT-502 防爆正压仓气压掉下来了怎么处理",
+    "target_doc_id": "SOP-RBT-02",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-27",
+    "query": "RBT-02 报 ERR-RBT-503 电池过温排查步骤",
+    "target_doc_id": "SOP-RBT-03",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-28",
+    "query": "RBT-03 报 ERR-RBT-504 红外热像仪测温漂移怎么查",
+    "target_doc_id": "SOP-RBT-04",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-29",
+    "query": "GT-102 报 ALM-GAS-402 硫化氢超标如何处置",
+    "target_doc_id": "SOP-GAS-02",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-30",
+    "query": "K-101 报 ALM-CMP-301 防喘振裕度不足怎么核对",
+    "target_doc_id": "SOP-CMP-01",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-31",
+    "query": "K-201 报 ALM-CMP-302 干气密封压差低怎么处理",
+    "target_doc_id": "SOP-CMP-02",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-32",
+    "query": "FV-101 报 ALM-VLV-601 阀位偏差大怎么排查",
+    "target_doc_id": "SOP-VLV-01",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-33",
+    "query": "TK-301 报 ALM-TNK-701 原油罐高高液位应急核对步骤",
+    "target_doc_id": "SOP-TNK-01",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-34",
+    "query": "SW-401 报 ALM-UTL-904 配电柜母排温升和绝缘低怎么查",
+    "target_doc_id": "SOP-UTL-04",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-35",
+    "query": "R-201 报 ALM-PRC-801 加氢反应器床层温升快怎么排查",
+    "target_doc_id": "SOP-PRC-01",
+    "query_type": "code_and_symptom"
+  },
+  {
+    "query_id": "Q-36",
+    "query": "进料泵听着一直嗡嗡响抖得厉害应该怎么排查",
+    "target_doc_id": "SOP-PMP-01",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-37",
+    "query": "泵体入口压力掉下来而且里面噼里啪啦像石子响怎么办",
+    "target_doc_id": "SOP-PMP-04",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-38",
+    "query": "巡检机器人在装置里转圈激光雷达丢定位找不到路了怎么查",
+    "target_doc_id": "SOP-RBT-01",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-39",
+    "query": "机器人5G专网老是掉线图传卡顿心跳超时排查什么",
+    "target_doc_id": "SOP-RBT-05",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-40",
+    "query": "泵区闻到很重的臭鸡蛋味怀疑有毒气体泄漏按什么流程处理",
+    "target_doc_id": "SOP-GAS-02",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-41",
+    "query": "加氢反应器顶部怀疑有氢气漏气怎么用巡检手段排查",
+    "target_doc_id": "SOP-GAS-03",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-42",
+    "query": "受限空间里一氧化碳偏高怕缺氧窒息怎么核查",
+    "target_doc_id": "SOP-GAS-04",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-43",
+    "query": "储罐防静电接地电阻测出来偏大超过标准怎么排查",
+    "target_doc_id": "SOP-TNK-04",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-44",
+    "query": "外浮顶罐顶上的浮盘好像卡住了倾斜怎么办",
+    "target_doc_id": "SOP-TNK-03",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-45",
+    "query": "罐顶呼吸阀结蜡卡死导致气相压力异常怎么查",
+    "target_doc_id": "SOP-TNK-05",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-46",
+    "query": "板式换热器压差越来越大回水温度偏高是不是结垢了怎么查",
+    "target_doc_id": "SOP-UTL-01",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-47",
+    "query": "循环冷却水快断流了水压掉下来优先查什么",
+    "target_doc_id": "SOP-UTL-03",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-48",
+    "query": "中控室UPS双路电源母线电压波动电池告警怎么查",
+    "target_doc_id": "SOP-UTL-05",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-49",
+    "query": "催化再生器滑阀差压太低怕油气倒窜应该核对哪些参数",
+    "target_doc_id": "SOP-PRC-03",
+    "query_type": "colloquial"
+  },
+  {
+    "query_id": "Q-50",
+    "query": "气动阀门关闭后怀疑阀芯内漏怎么用红外热成像判断",
+    "target_doc_id": "SOP-VLV-03",
+    "query_type": "colloquial"
+  }
+]
