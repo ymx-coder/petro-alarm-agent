@@ -163,6 +163,12 @@ class SOPSearchRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=20)
     mode: Literal["hybrid", "vector_only"] = "hybrid"
 
+    @field_validator("query", mode="before")
+    @classmethod
+    def _strip_query(cls, value: object) -> object:
+        # 先 strip 再验 min_length：纯空白 query 必须 422，不能带着空白进检索
+        return value.strip() if isinstance(value, str) else value
+
     @field_validator("fault_code")
     @classmethod
     def _normalize_optional_fault_code(cls, value: str | None) -> str | None:
@@ -187,6 +193,20 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     device_id_hint: str | None = Field(default=None, max_length=64)
     fault_code_hint: str | None = Field(default=None, max_length=64)
+
+    @field_validator("session_id", "message", mode="before")
+    @classmethod
+    def _strip_required_text(cls, value: object) -> object:
+        # 先 strip 再验长度：纯空白 session/message 必须报错，首尾空白不进会话键
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("device_id_hint", "fault_code_hint", mode="before")
+    @classmethod
+    def _normalize_optional_hints(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip().upper()
+        return cleaned or None
 
 
 class ChatTurnResponse(BaseModel):

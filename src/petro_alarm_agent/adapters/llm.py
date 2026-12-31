@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
+import math
 import re
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -38,8 +41,8 @@ _AMBIGUOUS_SHORT_NAMES: tuple[str, ...] = (
     "风机",
 )
 
-_THINK_BLOCK_PATTERN = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
-_UNCLOSED_THINK_PATTERN = re.compile(r"<think>.*$", re.IGNORECASE | re.DOTALL)
+# 容忍带空格/属性的标签变体，如 < think >、<think lang="zh">、</ think >。
+_THINK_TAG_PATTERN = re.compile(r"<\s*(/?)\s*think\b[^>]*?(/?)\s*>", re.IGNORECASE)
 
 # 拦截远程模型输出中伪称已执行控制操作或指示自动化控制命令下发的危险表述
 _UNSAFE_MODEL_OUTPUT_PATTERN = re.compile(
@@ -53,15 +56,40 @@ _UNSAFE_MODEL_OUTPUT_PATTERN = re.compile(
 )
 
 _MAX_REMOTE_ANSWER_CHARS = 8000
+_MAX_REMOTE_RESPONSE_BYTES = 1_048_576
+_CHAT_TEMPLATE_KWARGS_RETRY_SECONDS = 300.0
+_HOURS_PATTERN = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*个?\s*小时")
+
+
+def parse_hours_window(text: str, default: int = 24) -> int:
+    """解析“近 N 小时”窗口，支持小数（如近1.5小时向上取整为 2），钳位至 [1, 168]。"""
+    match = _HOURS_PATTERN.search(text or "")
+    if not match:
+        return max(1, min(int(default), 168))
+    return max(1, min(math.ceil(float(match.group(1))), 168))
 
 
 def strip_thinking_blocks(text: str) -> str:
-    """剥离 Qwen3 等推理模型可能输出的 <think>...</think>（含未闭合尾段）标签。"""
+    """剥离推理模型的 think 块：处理嵌套、带空格/属性标签、游离闭合与未闭合尾段。"""
     if not text:
         return ""
-    cleaned = _THINK_BLOCK_PATTERN.sub("", text)
-    cleaned = _UNCLOSED_THINK_PATTERN.sub("", cleaned)
-    return cleaned.strip()
+    parts: list[str] = []
+    depth = 0
+    pos = 0
+    for match in _THINK_TAG_PATTERN.finditer(text):
+        if depth == 0:
+            parts.append(text[pos : match.start()])
+        is_close = match.group(1) == "/"
+        is_self_closing = match.group(2) == "/"
+        if is_close:
+            depth = max(0, depth - 1)
+        elif not is_self_closing:
+            depth += 1
+        pos = match.end()
+    if depth == 0:
+        parts.append(text[pos:])
+    # depth>0 说明尾段未闭合，整段丢弃（不拼入 parts）。
+    return "".join(parts).strip()
 
 
 def contains_unsafe_control_directive(text: str) -> bool:
@@ -83,6 +111,9 @@ class LLMClient(ABC):
     """大模型统一抽象接口。"""
 
     mode: str = "offline_schema_router"
+    # 最近一次 synthesize_answer 实际产出回答的来源（远程/降级模板），供上层如实标注。
+    last_synthesis_mode: str = "offline_schema_router"
+    last_usage: dict[str, int] | None = None
 
     @abstractmethod
     def decide_tool(
@@ -147,6 +178,7 @@ class OfflineSchemaRouterLLM(LLMClient):
 
     def __init__(self, *, min_similarity_threshold: float = 0.045) -> None:
         self.mode = "offline_schema_router"
+        self.last_synthesis_mode = self.mode
         self._min_sim = min_similarity_threshold
 
     @staticmethod
@@ -191,7 +223,10 @@ class OfflineSchemaRouterLLM(LLMClient):
         if control.is_control_intent:
             return ToolDecision(
                 action="block_control_intent",
-                arguments={"category": control.category, "matched_text": control.matched_text},
+                arguments={
+                    "category": control.category or "device_control",
+                    "matched_text": control.matched_text,
+                },
                 rationale="前置只读边界守卫识别到设备控制或写入意图。",
                 model_mode="control_guard",
             )
@@ -301,10 +336,8 @@ class OfflineSchemaRouterLLM(LLMClient):
         elif best_tool == "get_device_status":
             args = {"device_id": target_device or ""}
         elif best_tool == "get_recent_alarms":
-            # 完整提取连续数字，避免 "1000小时" 被截成 "000"，并将窗口钳位至 [1, 168]
-            hours_match = re.search(r"(?<!\d)(\d+)(?!\d)\s*小时", user_message)
-            raw_hours = int(hours_match.group(1)) if hours_match else 24
-            clamped_hours = max(1, min(raw_hours, 168))
+            # 支持小数小时（近1.5小时→2），避免误读成 5 小时；窗口钳位至 [1, 168]。
+            clamped_hours = parse_hours_window(user_message)
             args = {
                 "device_id": target_device or "",
                 "hours": clamped_hours,
@@ -393,7 +426,11 @@ class OfflineSchemaRouterLLM(LLMClient):
                     f"（{alarm['title']}，记录 {alarm['alarm_id']}）。"
                 )
             elif active_device_id and active_fault_code:
-                heading = f"{active_device_id} 近24小时未查到 {active_fault_code} 的对应告警，请核对时间与位号。"
+                window = tool_payload.get("window_hours") or tool_payload.get("hours") or 24
+                heading = (
+                    f"{active_device_id} 近{window}小时未查到 {active_fault_code} "
+                    "的对应告警，请核对时间与位号。"
+                )
             else:
                 heading = "以下为规程参考，请先核对现场现象和故障码。"
             return "\n".join((heading, top["excerpt"], f"依据：{top['citation']}"))
@@ -424,6 +461,9 @@ class OpenAICompatibleLLMClient(LLMClient):
         top_p: float = 0.8,
         max_response_chars: int = _MAX_REMOTE_ANSWER_CHARS,
         fallback: OfflineSchemaRouterLLM | None = None,
+        supports_chat_template_kwargs: bool | None = None,
+        chat_template_kwargs_retry_seconds: float = _CHAT_TEMPLATE_KWARGS_RETRY_SECONDS,
+        max_response_bytes: int = _MAX_REMOTE_RESPONSE_BYTES,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
@@ -434,13 +474,72 @@ class OpenAICompatibleLLMClient(LLMClient):
         self._temperature = temperature
         self._top_p = top_p
         self._max_response_chars = max_response_chars
-        self._supports_chat_template_kwargs = True
+        # 显式配置（True/False）覆盖按模型名子串的启发式判断；None 表示自动判断。
+        self._supports_chat_template_kwargs_explicit = supports_chat_template_kwargs
+        self._chat_template_kwargs_retry_seconds = max(
+            0.0, float(chat_template_kwargs_retry_seconds)
+        )
+        self._chat_template_kwargs_disabled_until = 0.0
+        self._max_response_bytes = max(1024, int(max_response_bytes))
         self._fallback = fallback or OfflineSchemaRouterLLM()
         self.mode = f"openai_compatible:{model}"
-        self.last_usage: dict[str, int] | None = None
+        # 请求局部状态：并发请求互不串扰（同一客户端被多线程/多任务共用时）。
+        self._last_usage_var: contextvars.ContextVar[dict[str, int] | None] = (
+            contextvars.ContextVar(f"llm_last_usage_{id(self)}", default=None)
+        )
+        self._last_synthesis_mode_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+            f"llm_last_synthesis_mode_{id(self)}", default=self.mode
+        )
+
+    @property
+    def last_usage(self) -> dict[str, int] | None:  # type: ignore[override]
+        return self._last_usage_var.get()
+
+    @last_usage.setter
+    def last_usage(self, value: dict[str, int] | None) -> None:
+        self._last_usage_var.set(value)
+
+    @property
+    def last_synthesis_mode(self) -> str:  # type: ignore[override]
+        return self._last_synthesis_mode_var.get()
+
+    @last_synthesis_mode.setter
+    def last_synthesis_mode(self, value: str) -> None:
+        self._last_synthesis_mode_var.set(value)
 
     def _is_qwen3_model(self) -> bool:
         return "qwen3" in self._model.lower()
+
+    def _should_send_chat_template_kwargs(self) -> bool:
+        if self._supports_chat_template_kwargs_explicit is not None:
+            supported = self._supports_chat_template_kwargs_explicit
+        else:
+            supported = self._is_qwen3_model()
+        if not supported:
+            return False
+        # 曾被网关明确拒绝时在冷却期内不发送；过期后重新探活，而不是永久禁用。
+        return time.monotonic() >= self._chat_template_kwargs_disabled_until
+
+    def _post_limited(
+        self, client: httpx.Client, headers: dict[str, str], payload: dict[str, Any]
+    ) -> tuple[int, bytes]:
+        """流式读取远程响应体并限制总字节数，防止异常网关用超大响应打爆内存。"""
+        chunks: list[bytes] = []
+        total = 0
+        with client.stream(
+            "POST",
+            f"{self._base_url}/chat/completions",
+            headers=headers,
+            json=payload,
+        ) as resp:
+            for chunk in resp.iter_bytes():
+                total += len(chunk)
+                if total > self._max_response_bytes:
+                    raise ValueError(
+                        f"远程 LLM 响应体超过上限 {self._max_response_bytes} 字节，已中止读取。"
+                    )
+                chunks.append(chunk)
+            return resp.status_code, b"".join(chunks)
 
     def _chat_completion(
         self,
@@ -464,31 +563,53 @@ class OpenAICompatibleLLMClient(LLMClient):
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
-        if self._is_qwen3_model() and self._supports_chat_template_kwargs:
+        sent_chat_template_kwargs = self._should_send_chat_template_kwargs()
+        if sent_chat_template_kwargs:
             payload["chat_template_kwargs"] = {"enable_thinking": self._enable_thinking}
 
         with httpx.Client(timeout=self._timeout) as client:
-            resp = client.post(
-                f"{self._base_url}/chat/completions", headers=headers, json=payload
-            )
-            if resp.status_code == 400 and "chat_template_kwargs" in payload:
-                logger.warning(
-                    "兼容网关返回 HTTP 400 拒收 chat_template_kwargs，自动剥离该字段重试。"
+            status, raw_body = self._post_limited(client, headers, payload)
+            if status == 400 and "chat_template_kwargs" in payload:
+                # 只有错误信息明确指向该字段时才降级；任意 400（参数错误/内容拦截等）
+                # 不能永久关掉 enable_thinking。降级带冷却期，过期后自动探活恢复。
+                error_text = raw_body.decode("utf-8", errors="replace").lower()
+                if "chat_template_kwargs" in error_text or "enable_thinking" in error_text:
+                    logger.warning(
+                        "兼容网关明确拒收 chat_template_kwargs，剥离重试并在 %.0f 秒后探活恢复。",
+                        self._chat_template_kwargs_retry_seconds,
+                    )
+                    payload.pop("chat_template_kwargs", None)
+                    sent_chat_template_kwargs = False
+                    self._chat_template_kwargs_disabled_until = (
+                        time.monotonic() + self._chat_template_kwargs_retry_seconds
+                    )
+                    status, raw_body = self._post_limited(client, headers, payload)
+            if status >= 400:
+                request = httpx.Request(
+                    "POST", f"{self._base_url}/chat/completions", headers=headers
                 )
-                payload.pop("chat_template_kwargs", None)
-                self._supports_chat_template_kwargs = False
-                resp = client.post(
-                    f"{self._base_url}/chat/completions", headers=headers, json=payload
+                response = httpx.Response(
+                    status, content=raw_body[:4096], request=request
                 )
-            resp.raise_for_status()
-            body = resp.json()
+                raise httpx.HTTPStatusError(
+                    f"远程 LLM 返回 HTTP {status}", request=request, response=response
+                )
+            if sent_chat_template_kwargs:
+                # 探活成功，清除冷却状态。
+                self._chat_template_kwargs_disabled_until = 0.0
+            body = json.loads(raw_body.decode("utf-8", errors="replace"))
+            if not isinstance(body, dict):
+                raise ValueError("远程 LLM 响应不是 JSON 对象。")
             usage = body.get("usage")
             if isinstance(usage, dict):
-                self.last_usage = {
-                    "prompt_tokens": int(usage.get("prompt_tokens", 0)),
-                    "completion_tokens": int(usage.get("completion_tokens", 0)),
-                    "total_tokens": int(usage.get("total_tokens", 0)),
-                }
+                try:
+                    self.last_usage = {
+                        "prompt_tokens": int(usage.get("prompt_tokens", 0)),
+                        "completion_tokens": int(usage.get("completion_tokens", 0)),
+                        "total_tokens": int(usage.get("total_tokens", 0)),
+                    }
+                except (TypeError, ValueError):
+                    self.last_usage = None
             return body
 
     def decide_tool(
@@ -505,7 +626,10 @@ class OpenAICompatibleLLMClient(LLMClient):
         if control.is_control_intent:
             return ToolDecision(
                 action="block_control_intent",
-                arguments={"category": control.category, "matched_text": control.matched_text},
+                arguments={
+                    "category": control.category or "device_control",
+                    "matched_text": control.matched_text,
+                },
                 rationale="前置只读守卫识别到设备控制意图，阻断工具调用。",
                 model_mode="control_guard",
             )
@@ -593,9 +717,11 @@ class OpenAICompatibleLLMClient(LLMClient):
             {"role": "user", "content": json.dumps(tool_payload, ensure_ascii=False)},
         ]
         # 没有可引用的规程、需确认设备或工具调用无效时，直接给出确定性澄清。
+        # 回答实际由离线模板产出，标注必须如实写降级，不能仍标远程模型。
         if tool_name in {"ask_clarification", "resolve_device"} or (
             tool_name == "search_sop" and not tool_payload.get("hits")
         ):
+            self.last_synthesis_mode = "offline_schema_router_fallback"
             return self._fallback.synthesize_answer(
                 prompt_bundle=prompt_bundle,
                 user_message=user_message,
@@ -610,13 +736,6 @@ class OpenAICompatibleLLMClient(LLMClient):
             raw_content = body["choices"][0]["message"].get("content")
             answer = strip_thinking_blocks(str(raw_content or ""))
             if answer:
-                if len(answer) > self._max_response_chars:
-                    logger.warning(
-                        "远程模型输出长度 %d 超出上限 %d，已自动截断。",
-                        len(answer),
-                        self._max_response_chars,
-                    )
-                    answer = answer[: self._max_response_chars].rstrip() + "…"
                 if contains_unsafe_control_directive(answer):
                     logger.warning("拦截到远程模型生成越界控制指令表述，已替换为只读安全提示。")
                     answer = (
@@ -624,12 +743,30 @@ class OpenAICompatibleLLMClient(LLMClient):
                         "开关阀、复位或清除告警等控制操作；请值班员依据规程与操作票由人工核验执行。"
                     )
                 if tool_name == "search_sop":
-                    evidence = tool_payload["hits"][0]["citation"]
+                    evidence = str(tool_payload["hits"][0]["citation"])
                     if evidence not in answer:
-                        answer += f"\n依据：{evidence}"
+                        suffix = f"\n依据：{evidence}"
+                        # 追加引用后总长仍不得突破 max_response_chars。
+                        if len(answer) + len(suffix) > self._max_response_chars:
+                            head_budget = self._max_response_chars - len(suffix) - 1
+                            if head_budget > 0:
+                                answer = answer[:head_budget].rstrip() + "…" + suffix
+                            else:
+                                answer = suffix.strip()[: self._max_response_chars]
+                        else:
+                            answer += suffix
+                if len(answer) > self._max_response_chars:
+                    logger.warning(
+                        "远程模型输出长度 %d 超出上限 %d，已自动截断。",
+                        len(answer),
+                        self._max_response_chars,
+                    )
+                    answer = answer[: self._max_response_chars - 1].rstrip() + "…"
+                self.last_synthesis_mode = self.mode
                 return answer
         except Exception as exc:
             logger.warning("外部 LLM 回答生成失败，降级使用本地模板总结: %s", exc)
+        self.last_synthesis_mode = "offline_schema_router_fallback"
         return self._fallback.synthesize_answer(
             prompt_bundle=prompt_bundle,
             user_message=user_message,
@@ -689,6 +826,18 @@ def create_llm_client(settings: Settings) -> LLMClient:
                 "LLM_BASE_URL=%s 为远程地址但未配置 LLM_API_KEY，请求可能被远端鉴权拒绝。",
                 resolved_url,
             )
+        # 可选显式配置覆盖按模型名判断 chat_template_kwargs 支持与否；
+        # config.py 未定义该字段时 getattr 返回 None，保持自动判断。
+        supports_kwargs: bool | None = None
+        for attr in (
+            "llm_supports_chat_template_kwargs",
+            "llm_chat_template_kwargs_supported",
+            "llm_enable_thinking_supported",
+        ):
+            value = getattr(settings, attr, None)
+            if isinstance(value, bool):
+                supports_kwargs = value
+                break
         return OpenAICompatibleLLMClient(
             base_url=resolved_url,
             api_key=api_key,
@@ -699,6 +848,7 @@ def create_llm_client(settings: Settings) -> LLMClient:
             temperature=settings.llm_temperature,
             top_p=settings.llm_top_p,
             fallback=offline,
+            supports_chat_template_kwargs=supports_kwargs,
         )
     logger.info("未配置外部或本地 LLM 端点，自动切换至离线 Schema 路由器（mock 模式）。")
     return offline

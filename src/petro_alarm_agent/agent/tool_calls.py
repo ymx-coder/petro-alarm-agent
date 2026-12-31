@@ -104,7 +104,14 @@ def validate_decision(
     """模型决定查询类型，先经 JSON Schema + Pydantic 参数校验，再校验设备号和故障码权限锚点。"""
     name = decision.action
     if name == "block_control_intent":
-        return name, {}
+        raw_category = decision.arguments.get("category")
+        category = (
+            raw_category.strip()
+            if isinstance(raw_category, str) and raw_category.strip()
+            and raw_category.strip().lower() not in {"none", "null"}
+            else "device_control"
+        )
+        return name, {"category": category}
     schema = _SCHEMAS.get(name)
     if schema is None:
         return "ask_clarification", {}

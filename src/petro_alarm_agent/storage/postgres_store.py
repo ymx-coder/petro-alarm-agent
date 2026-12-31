@@ -20,7 +20,13 @@ from petro_alarm_agent.schemas import (
     SOPSearchHit,
 )
 from petro_alarm_agent.security import extract_fault_codes
-from petro_alarm_agent.storage.base import PetroRepository
+from petro_alarm_agent.storage.base import (
+    PetroRepository,
+    validate_hours,
+    validate_resolve_limit,
+    validate_search_mode,
+    validate_top_k,
+)
 from petro_alarm_agent.storage.sop_index import SOPIndex
 
 logger = logging.getLogger("petro_alarm_agent.storage.postgres")
@@ -90,6 +96,21 @@ class PostgresRepository(PetroRepository):
         sops: list[SOPDocument],
     ) -> None:
         """仅向四张全部为空的表写入样例，重复初始化不覆盖在用台账。"""
+        try:
+            self._seed_data(devices=devices, alarms=alarms, sops=sops)
+        except StorageError:
+            raise
+        except Exception as exc:
+            # 种子写入的原始 psycopg/向量异常统一成 StorageError（67）。
+            raise StorageError("PostgreSQL 样例数据写入失败，请核查数据库与向量配置。") from exc
+
+    def _seed_data(
+        self,
+        *,
+        devices: list[DeviceRecord],
+        alarms: list[AlarmRecord],
+        sops: list[SOPDocument],
+    ) -> None:
         if not self.is_empty():
             logger.info("PostgreSQL 已含业务数据，跳过样例初始化。")
             return
@@ -181,6 +202,7 @@ class PostgresRepository(PetroRepository):
         allowed_zones: list[str],
         limit: int = 5,
     ) -> list[DeviceCandidate]:
+        validate_resolve_limit(limit)
         if not allowed_zones:
             return []
         normalized_zones = [z.strip().upper() for z in allowed_zones]
@@ -259,6 +281,7 @@ class PostgresRepository(PetroRepository):
         hours: int = 24,
         reference_time: datetime | None = None,
     ) -> list[AlarmRecord]:
+        validate_hours(hours)
         normalized_id = device_id.strip().upper()
         ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
@@ -287,23 +310,36 @@ class PostgresRepository(PetroRepository):
             for row in rows
         ]
 
-    def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute("""
-                SELECT doc_id, title, section, device_type, fault_codes, keywords, content, citation,
-                       embedding::text AS embedding
-                  FROM sop_documents ORDER BY doc_id
-            """)
-            rows = cur.fetchall()
+    @staticmethod
+    def _fetch_sops(cur: psycopg.Cursor[dict[str, Any]]) -> tuple[list[SOPDocument], list[list[float]]]:
+        cur.execute("""
+            SELECT doc_id, title, section, device_type, fault_codes, keywords, content, citation,
+                   embedding::text AS embedding
+              FROM sop_documents ORDER BY doc_id
+        """)
+        rows = cur.fetchall()
         return (
             [SOPDocument.model_validate(row) for row in rows],
             [json.loads(row["embedding"]) for row in rows],
         )
 
+    def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            return self._fetch_sops(cur)
+
+    def _sop_manifest_matches(
+        self, actual: list[SOPDocument], vectors: list[list[float]], expected: list[SOPDocument]
+    ) -> bool:
+        expected_sorted = sorted(expected, key=lambda doc: doc.doc_id)
+        if actual != expected_sorted:
+            return False
+        # 文本相等不代表向量没被换（58）：核维度、单位范数与编码器指纹。
+        return self._index.verify_stored_embeddings(actual, vectors)
+
     def matches_sop_manifest(self, expected: list[SOPDocument]) -> bool:
-        """回放时核对实际入库的文本、故障码和出处，避免旧卷被误标成新语料。"""
-        actual, _ = self._load_sops()
-        return actual == sorted(expected, key=lambda doc: doc.doc_id)
+        """回放时核对实际入库的文本、故障码、出处与 embedding 指纹（58）。"""
+        actual, vectors = self._load_sops()
+        return self._sop_manifest_matches(actual, vectors, expected)
 
     def matches_data_manifest(
         self,
@@ -312,26 +348,25 @@ class PostgresRepository(PetroRepository):
         alarms: list[AlarmRecord],
         sops: list[SOPDocument],
     ) -> bool:
-        """全量核对 PostgreSQL 中的 devices / alarms / sops 清单与评测快照一致。"""
+        """单事务快照内全量核对 devices/alarms/sops+embedding（68）。
+
+        四张表在同一 REPEATABLE READ 只读事务里读取，避免核对途中并发写入
+        造成跨表拼接出一个从未存在过的清单状态。
+        """
         with self._connect() as conn, conn.cursor() as cur:
-            # 四张表必须来自同一个快照，避免并发更新时分别核对不同版本。
+            # 事务内第一条语句即定隔离级别，之后四表读取同属一个快照。
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            cur.execute(
-                """
-                SELECT doc_id, title, section, device_type, fault_codes, keywords, content, citation
-                  FROM sop_documents ORDER BY doc_id
-                """
-            )
-            if [SOPDocument.model_validate(row) for row in cur.fetchall()] != sorted(
-                sops, key=lambda doc: doc.doc_id
-            ):
-                return False
+            actual_sops, vectors = self._fetch_sops(cur)
             cur.execute("SELECT * FROM devices ORDER BY device_id")
             dev_rows = cur.fetchall()
             cur.execute("SELECT device_id, alias FROM device_aliases ORDER BY device_id, alias")
             alias_rows = cur.fetchall()
             cur.execute("SELECT * FROM alarms ORDER BY alarm_id")
             alarm_rows = cur.fetchall()
+            conn.rollback()
+
+        if not self._sop_manifest_matches(actual_sops, vectors, sops):
+            return False
 
         alias_map: dict[str, list[str]] = {}
         for row in alias_rows:
@@ -395,13 +430,22 @@ class PostgresRepository(PetroRepository):
         top_k: int = 5,
         mode: str = "hybrid",
     ) -> list[SOPSearchHit]:
-        vector = self._index.query(query, self._load_sops)
+        validate_top_k(top_k)
+        validate_search_mode(mode)
+        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
+        # 只校验过滤集向量（69），与离线后端同一口径。
+        vector = self._index.query(
+            query,
+            self._load_sops,
+            include=(lambda doc: doc.device_type.strip().lower() == clean_type)
+            if clean_type
+            else None,
+        )
         if vector is None:
             return []
         codes = set(extract_fault_codes(query))
         if fault_code and fault_code.strip():
             codes.add(fault_code.strip().upper())
-        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
 
         # 对当前小型规程库使用 pgvector 精确余弦距离。出现零向量时余弦未定义，
         # 归零后再按文档 ID 稳定排序，避免 NaN 升到前排。

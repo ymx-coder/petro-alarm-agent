@@ -55,9 +55,13 @@ def test_confirm_device_then_follow_alarm_to_single_cited_sop(
     assert candidates.active_device_id is None
     assert ask("P-101A").active_device_id == "P-101A"
     alarms = ask("查它近24小时告警记录")
-    assert alarms.active_fault_code == "ALM-PMP-101"
+    # 36：查告警只列出记录，不自动把最新一条锁成 active_fault_code；
+    # 两条告警都在回答里，由用户指明要跟哪一条。
+    assert alarms.active_fault_code is None
+    assert "ALM-PMP-101" in alarms.answer and "ALM-PMP-103" in alarms.answer
 
-    reply = ask("这个故障码对应的处置规程是什么")
+    reply = ask("ALM-PMP-101对应的处置规程是什么")
+    assert reply.active_fault_code == "ALM-PMP-101"
     assert len(reply.citations) == 1
     assert "SOP-PMP-01" in reply.citations[0]
     assert reply.citations[0] in reply.answer

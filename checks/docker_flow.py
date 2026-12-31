@@ -94,6 +94,42 @@ def main():
         waiting = call("GET", path, headers=sup)
         assert waiting[0]["alarm_id"] == "ALM-001" and waiting[0]["status"] == "pending_review"
         report["handover"] = waiting
+
+        # 分页头实测（74）：不写死总数，逐页核对 X-Total-Count/X-Has-More
+        # 与实际返回条数自洽、页间不重不漏、越界页为空且 has_more=false。
+        def page(limit, offset):
+            res = c.get(path, headers=sup, params={"limit": limit, "offset": offset})
+            assert res.status_code == 200, (res.status_code, res.text[:140])
+            total = int(res.headers["X-Total-Count"])
+            has_more = res.headers["X-Has-More"]
+            assert has_more in ("true", "false"), has_more
+            body = res.json()
+            assert (has_more == "true") == (offset + len(body) < total), (
+                limit, offset, total, has_more, len(body),
+            )
+            return body, total, has_more == "true"
+
+        first_page, total_count, _ = page(1, 0)
+        assert total_count >= 1 and len(first_page) == 1
+        seen_ids = [item["alarm_id"] for item in first_page]
+        offset = 1
+        while offset < total_count:
+            chunk, chunk_total, _ = page(1, offset)
+            assert chunk_total == total_count and len(chunk) == 1
+            seen_ids.extend(item["alarm_id"] for item in chunk)
+            offset += 1
+        assert len(seen_ids) == total_count and len(set(seen_ids)) == total_count
+        assert seen_ids[: len(waiting)] == [item["alarm_id"] for item in waiting]
+        empty_page, empty_total, empty_more = page(1, total_count)
+        assert empty_page == [] and empty_total == total_count and empty_more is False
+        for bad_params in ({"limit": 0}, {"limit": 201}, {"offset": -1}):
+            bad = c.get(path, headers=sup, params=bad_params)
+            assert bad.status_code == 422, (bad_params, bad.status_code, bad.text[:140])
+        report["pagination_headers"] = {
+            "total_count": total_count,
+            "paged_alarm_ids": seen_ids,
+            "empty_page_has_more": empty_more,
+        }
         move(3, "approve", "自行验收", op, 403)
         move(3, "return", "复测编号缺失", sup)
         move(4, "submit", "补充演示复测回执 A02", op)

@@ -24,7 +24,7 @@ serve:
 	uvicorn petro_alarm_agent.api.app:app --app-dir src --host 127.0.0.1 --port 8080 --reload
 
 docker-up:
-	docker compose up -d
+	docker compose up -d --build
 
 docker-down:
 	docker compose down

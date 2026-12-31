@@ -38,13 +38,15 @@ def _replay(client: TestClient) -> str:
     # 这里模拟值班员从候选清单中选择 A 泵，不按相似度自动选第一项。
     status = ask("我确认是 P-101A，查一下当前状态")
     alarms = ask("查它近24小时告警记录")
-    evidence = ask("这个故障码对应的处置规程是什么")
+    # 36：查告警只列记录不自动锁定故障码，值班员指明 ALM-PMP-101 后再追规程
+    evidence = ask("ALM-PMP-101对应的处置规程是什么")
     if (
         status.selected_tool != "get_device_status"
         or alarms.selected_tool != "get_recent_alarms"
+        or alarms.active_fault_code is not None
+        or "ALM-PMP-101" not in alarms.answer
         or evidence.active_device_id != "P-101A"
-        or not alarms.active_fault_code
-        or evidence.active_fault_code != alarms.active_fault_code
+        or evidence.active_fault_code != "ALM-PMP-101"
         or not evidence.citations
         or evidence.citations[0] not in evidence.answer
     ):

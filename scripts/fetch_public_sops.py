@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -21,9 +22,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fixtures.manifest import canonical_json_sha256
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# 96：生成格式与 data/sops.json + data/public_sops_sources.json 现行格式一致。
+# content_sha256 对落盘 content 字段复算，离线可核；旧 extract_sha256 对未
+# 随仓保存的全文 extract 取哈希，拿到仓库的人无法复算，已废弃。
+HASH_DEFINITION = (
+    "content_sha256 = SHA-256 of the UTF-8 content field of the matching "
+    "doc_id in data/sops.json; recomputable offline. Full-text extract hash "
+    "removed: source extract is not vendored, verify via url+revid."
+)
+EXCERPT_NOTE = "content 的公开工程原理部分为节选（已删硬截断残句），完整条文见 sources.url/revid。"
+EXCERPT_LABEL = "【公开工程原理节选】"
+CHECK_LABEL = "【现场只读核查要点】"
 
 
 def _atomic_write_json(path: Path, data: Any) -> None:
@@ -37,8 +48,9 @@ def _atomic_write_json(path: Path, data: Any) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
-    finally:
+    except Exception:
         tmp_path.unlink(missing_ok=True)
+        raise
 
 # 64 篇规程与真实公开维基百科工程词条映射：
 # (doc_id, title, section, device_type, fault_code, wiki_title, focus_keywords, operational_check)
@@ -313,21 +325,78 @@ def _fetch_wiki_batch(titles: list[str]) -> dict[str, dict[str, Any]]:
     return fetched
 
 
+def _is_relevant_search_hit(requested_title: str, hit_title: str) -> bool:
+    """搜索回退的相关性门槛（66）：首条结果不能冒充目标词条。
+
+    规范化后互为子串、或编辑相似度/字集重合足够高才算同一主题；否则宁可
+    报缺失让人工处理，也不用无关词条的正文拼规程。
+    """
+    def norm(text: str) -> str:
+        return re.sub(r"[\s\W_]+", "", text, flags=re.UNICODE).lower()
+
+    req, hit = norm(requested_title), norm(hit_title)
+    if not req or not hit:
+        return False
+    if req in hit or hit in req:
+        return True
+    if difflib.SequenceMatcher(None, req, hit).ratio() >= 0.6:
+        return True
+    req_chars, hit_chars = set(req), set(hit)
+    jaccard = len(req_chars & hit_chars) / max(len(req_chars | hit_chars), 1)
+    return jaccard >= 0.5
+
+
+def _pick_relevant_search_hit(requested_title: str, hits: list[dict[str, Any]]) -> str | None:
+    for hit in hits:
+        title = str(hit.get("title", ""))
+        if title and _is_relevant_search_hit(requested_title, title):
+            return title
+    return None
+
+
 def _clean_text(text: str) -> str:
     text = re.sub(r"==+\s*[^=\n]+?\s*==+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text
 
 
+_SENTENCE_RE = re.compile(r"[^。！？]+[。！？][”’」』）)]*")
+
+
+def _trim_to_sentences(text: str, max_chars: int) -> str:
+    """按整句拼节选，绝不硬截断出残句（96）。
+
+    从第一句能装进预算的句子起逐句累加，超预算的整句丢弃；若每句都超
+    预算，取最短的整句（宁可略超字数也不切残句）；全文无完整句子时
+    报错让人工处理，不拿半截话充规程正文。
+    """
+    sentences = [s.strip() for s in _SENTENCE_RE.findall(text) if s.strip()]
+    if not sentences:
+        raise ValueError("公开条文节选无完整句子，拒绝硬截断残句。")
+    start = next((i for i, s in enumerate(sentences) if len(s) <= max_chars), None)
+    if start is None:
+        return min(sentences, key=len)
+    excerpt = ""
+    for sentence in sentences[start:]:
+        if len(excerpt) + len(sentence) > max_chars:
+            break
+        excerpt += sentence
+    return excerpt
+
+
 def _select_best_excerpt(extract: str, focus_terms: tuple[str, ...], max_chars: int = 320) -> str:
-    """从抓取到的真实维基百科条文中按自然段切块并选择与技术主题最相关的公开段落。"""
+    """从抓取到的真实维基百科条文中按自然段切块并选择与技术主题最相关的公开段落。
+
+    节选一律整句拼装（见 _trim_to_sentences）：导语段与最相关段各占预算，
+    不再 lead[:150] / combined[:max_chars] 硬切后补句号冒充完整句。
+    """
     paragraphs = [
         _clean_text(p)
         for p in re.split(r"\n{2,}", extract)
         if len(_clean_text(p)) >= 40 and not p.strip().startswith("== 参见") and not p.strip().startswith("== 参考文献")
     ]
     if not paragraphs:
-        return _clean_text(extract)[:max_chars]
+        return _trim_to_sentences(_clean_text(extract), max_chars)
 
     lead = paragraphs[0]
     best_para = lead
@@ -338,58 +407,47 @@ def _select_best_excerpt(extract: str, focus_terms: tuple[str, ...], max_chars: 
             best_score = score
             best_para = para
 
-    if best_para != lead and len(lead) + len(best_para) < max_chars + 120:
-        combined = f"{lead[:150]} {best_para}"
-    else:
-        combined = best_para
-    return combined[:max_chars].rstrip("，、； ") + ("。" if not combined[:max_chars].endswith("。") else "")
+    if best_para != lead:
+        try:
+            lead_part = _trim_to_sentences(lead, 120)
+        except ValueError:
+            lead_part = ""
+        remaining = max_chars - len(lead_part)
+        if lead_part and len(lead_part) <= 120 and remaining >= 40:
+            return lead_part + _trim_to_sentences(best_para, remaining)
+    return _trim_to_sentences(best_para, max_chars)
 
 
-def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
-    """抓取公开中文维基百科技术文档并生成无关键词泄漏的 64 篇规程文档与来源清单。"""
-    unique_titles = list(dict.fromkeys(row[5] for row in PUBLIC_SOP_MAPPING))
-    fetched = _fetch_wiki_batch(unique_titles)
 
-    missing = [t for t in unique_titles if t not in fetched]
-    if missing:
-        print(f"提示：以下 {len(missing)} 个词条直查未命中，执行限速搜索映射: {missing}")
-        resolved_titles: dict[str, str] = {}
-        for req_title in missing:
-            time.sleep(0.6)
-            search_params = urllib.parse.urlencode(
-                {
-                    "action": "query",
-                    "list": "search",
-                    "srsearch": req_title,
-                    "format": "json",
-                    "srlimit": 1,
-                }
-            )
-            req = urllib.request.Request(
-                f"https://zh.wikipedia.org/w/api.php?{search_params}",
-                headers={"User-Agent": "PetroAlarmAgentOpenSourceCorpusFetcher/1.0 (https://github.com/ymx-coder)"},
-            )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                sbody = json.loads(resp.read().decode("utf-8"))
-            hits = sbody.get("query", {}).get("search", [])
-            if hits:
-                resolved_titles[req_title] = hits[0]["title"]
-        if resolved_titles:
-            alt_map = _fetch_wiki_batch(list(dict.fromkeys(resolved_titles.values())))
-            for req_title, alt_title in resolved_titles.items():
-                if alt_title in alt_map:
-                    fetched[req_title] = {**alt_map[alt_title], "requested_title": req_title}
+def _build_sops_and_sources(
+    fetched: dict[str, dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """由已抓取条文组装规程与来源清单，格式与 96 条落盘数据一致（可离线测）。
 
+    content 以【公开工程原理节选】标注节选、整句拼装不留残句；
+    sources 只留可核字段，content_sha256 对 content 字段 UTF-8 复算。
+    """
     sops_out: list[dict[str, Any]] = []
     sources_meta: list[dict[str, Any]] = []
-
-    for doc_id, title, section, dev_type, fault_code, wiki_title, focus_terms, check_note in PUBLIC_SOP_MAPPING:
+    for (
+        doc_id,
+        title,
+        section,
+        dev_type,
+        fault_code,
+        wiki_title,
+        focus_terms,
+        check_note,
+    ) in PUBLIC_SOP_MAPPING:
         art = fetched.get(wiki_title)
         if art is None:
             raise RuntimeError(f"未能从公开维基百科获取词条: {wiki_title}")
         excerpt = _select_best_excerpt(art["extract"], focus_terms, max_chars=280)
-        content = f"【公开工程原理参考】{excerpt}【现场只读核查要点】{check_note}"
-        citation = f"{doc_id}《{title}》{section}（公开参考：{art['url']}，rev.{art['revid']}，CC-BY-SA 4.0）"
+        content = f"{EXCERPT_LABEL}{excerpt}{CHECK_LABEL}{check_note}"
+        citation = (
+            f"{doc_id}《{title}》{section}"
+            f"（公开参考：{art['url']}，rev.{art['revid']}，CC-BY-SA 4.0）"
+        )
         sops_out.append(
             {
                 "doc_id": doc_id,
@@ -411,22 +469,79 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
                 "revid": art["revid"],
                 "rev_timestamp": art["rev_timestamp"],
                 "license": "CC-BY-SA-4.0",
-                "extract_sha256": hashlib.sha256(art["extract"].encode("utf-8")).hexdigest(),
+                "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
             }
         )
+    return sops_out, sources_meta
+
+
+def _build_manifest(
+    sops_out: list[dict[str, Any]],
+    sources_meta: list[dict[str, Any]],
+    *,
+    fetched_at_utc: str | None = None,
+) -> dict[str, Any]:
+    """来源清单 manifest，含 96 条的 hash_definition 与 excerpt_note。"""
+    return {
+        "fetched_at_utc": fetched_at_utc or datetime.now(UTC).isoformat(),
+        "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
+        "license": "CC-BY-SA-4.0",
+        "documents_count": len(sops_out),
+        "unique_articles_count": len({m["url"] for m in sources_meta}),
+        "hash_definition": HASH_DEFINITION,
+        "excerpt_note": EXCERPT_NOTE,
+        "sources": sources_meta,
+    }
+
+
+def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
+    """抓取公开中文维基百科技术文档并生成无关键词泄漏的 64 篇规程文档与来源清单。"""
+    unique_titles = list(dict.fromkeys(row[5] for row in PUBLIC_SOP_MAPPING))
+    fetched = _fetch_wiki_batch(unique_titles)
+
+    missing = [t for t in unique_titles if t not in fetched]
+    if missing:
+        print(f"提示：以下 {len(missing)} 个词条直查未命中，执行限速搜索映射: {missing}")
+        resolved_titles: dict[str, str] = {}
+        for req_title in missing:
+            time.sleep(0.6)
+            search_params = urllib.parse.urlencode(
+                {
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": req_title,
+                    "format": "json",
+                    "srlimit": 5,
+                }
+            )
+            req = urllib.request.Request(
+                f"https://zh.wikipedia.org/w/api.php?{search_params}",
+                headers={"User-Agent": "PetroAlarmAgentOpenSourceCorpusFetcher/1.0 (https://github.com/ymx-coder)"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                sbody = json.loads(resp.read().decode("utf-8"))
+            hits = sbody.get("query", {}).get("search", [])
+            picked = _pick_relevant_search_hit(req_title, hits)
+            if picked is not None:
+                resolved_titles[req_title] = picked
+            else:
+                print(f"提示：词条 {req_title} 搜索结果均不相关，拒绝用首条冒充。")
+        if resolved_titles:
+            alt_map = _fetch_wiki_batch(list(dict.fromkeys(resolved_titles.values())))
+            for req_title, alt_title in resolved_titles.items():
+                if alt_title in alt_map:
+                    fetched[req_title] = {
+                    **alt_map[alt_title],
+                    "requested_title": req_title,
+                    "search_fallback": True,
+                }
+
+    sops_out, sources_meta = _build_sops_and_sources(fetched)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     sops_path = output_dir / "sops.json"
     manifest_path = output_dir / "public_sops_sources.json"
-    manifest = {
-        "fetched_at_utc": datetime.now(UTC).isoformat(),
-        "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
-        "license": "CC-BY-SA-4.0",
-        "documents_count": len(sops_out),
-        "sops_sha256": canonical_json_sha256(sops_out),
-        "unique_articles_count": len({m["url"] for m in sources_meta}),
-        "sources": sources_meta,
-    }
+    manifest = _build_manifest(sops_out, sources_meta)
     _atomic_write_json(sops_path, sops_out)
     _atomic_write_json(manifest_path, manifest)
     return manifest

@@ -12,13 +12,14 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from petro_alarm_agent.adapters.llm import LLMClient
+from petro_alarm_agent.adapters.llm import LLMClient, parse_hours_window
 from petro_alarm_agent.agent.evidence import collect_sop_evidence
 from petro_alarm_agent.agent.memory import (
     build_optimized_model_messages,
     compact_answer_preserving_citations,
     count_messages_tokens,
     count_tokens,
+    extract_citations,
     filter_recent_messages,
     make_summary_entry,
     render_rolling_summary,
@@ -73,10 +74,23 @@ class AlarmTroubleshootingAgent:
             discard=self._checkpointer.delete_thread,
             db_path=settings.session_db_path,
         )
+        # 中断审计失败登记（thread_id -> 审计明细），恢复时先重试审计再继续；
+        # 已恢复/已审计的 handoff 留墓碑，防止持久化失败后重试造成重复登记。
+        self._pending_interrupt_audits: dict[str, dict[str, Any]] = {}
+        self._resumed_handoffs: dict[str, dict[str, Any]] = {}
+        self._handoff_audited: set[str] = set()
         self._graph = self._build_graph()
 
     @property
     def prompt_bundle(self) -> dict[str, Any]:
+        # 每次访问按 mtime 检查提示词文件，更新后无需重启即可生效；
+        # 文件临时不可读/损坏时保留上一份可用版本，不阻断排查。
+        try:
+            self._prompt_bundle = load_prompt_bundle(
+                self._settings.prompts_dir, self._prompt_version
+            )
+        except Exception as exc:
+            logger.warning("提示词重载失败，继续使用上一版本: %s", exc)
         return self._prompt_bundle
 
     @property
@@ -163,7 +177,7 @@ class AlarmTroubleshootingAgent:
 
     def _node_plan_tool(self, state: TroubleshootingState) -> dict[str, Any]:
         decision = self._llm.decide_tool(
-            prompt_bundle=self._prompt_bundle,
+            prompt_bundle=self.prompt_bundle,
             user_message=state["user_message"],
             active_device_id=state.get("active_device_id"),
             active_fault_code=state.get("active_fault_code"),
@@ -173,13 +187,21 @@ class AlarmTroubleshootingAgent:
         action, arguments = validate_decision(
             decision, state.get("active_device_id"), state.get("active_fault_code")
         )
+        raw_category = arguments.get("category") or decision.arguments.get("category")
+        category = (
+            raw_category.strip()
+            if isinstance(raw_category, str)
+            and raw_category.strip()
+            and raw_category.strip().lower() not in {"none", "null"}
+            else "device_control"
+        )
         return {
             "selected_tool": action,
             "tool_args": arguments,
             "model_mode": decision.model_mode,
             "control_intent": decision.action == "block_control_intent",
             "control_category": (
-                str(decision.arguments.get("category"))
+                category
                 if decision.action == "block_control_intent"
                 else state.get("control_category")
             ),
@@ -218,9 +240,11 @@ class AlarmTroubleshootingAgent:
             )
             candidate_devices = [c.model_dump() for c in candidates]
             payload = {"query": q, "candidates": candidate_devices}
-            # 即便只剩一个高相似候选，仍须值班员明确给出设备号。
-            active_device = None
-            active_code = None
+            if candidate_devices:
+                # 即便只剩一个高相似候选，仍须值班员明确给出设备号。
+                active_device = None
+                active_code = None
+            # 解析失败（无候选）时保留原设备/故障码与历史上下文，不清空。
 
         elif tool_name == "get_device_status":
             dev_id = str(args.get("device_id") or active_device or "")
@@ -246,9 +270,8 @@ class AlarmTroubleshootingAgent:
                 request_id=request_id,
             )
             active_device = dev_id.strip().upper()
-            # 只有尚未指定故障时才取最新码。当前窗口没找到旧码时，也不能暗中换成其他故障。
-            if alarms_all and not active_code:
-                active_code = str(alarms_all[0]["fault_code"]).strip().upper()
+            # 查告警不自动锁定最新故障码：故障码只能由值班员明确给出或此前已锁定，
+            # 不能把窗口内最新一条暗中当成用户要排查的故障。
             alarms_for_context = alarms_all[:_MAX_ALARMS_FOR_MODEL_CONTEXT]
             payload = {
                 "device_id": active_device,
@@ -269,21 +292,24 @@ class AlarmTroubleshootingAgent:
                 session_id=session_id,
                 request_id=request_id,
                 top_k=self._settings.sop_top_k,
+                hours=parse_hours_window(state["user_message"]),
             )
             citations = [hit["citation"] for hit in payload["hits"]]
 
+        # 只有成功解析出候选（切换到待确认设备）才清理旧上下文；失败保留。
+        clear_context = tool_name == "resolve_device" and bool(candidate_devices)
         return {
             "active_device_id": active_device,
             "active_fault_code": active_code,
             "tool_payload": payload,
             "recent_messages": []
-            if tool_name == "resolve_device"
+            if clear_context
             else state.get("recent_messages", []),
             "rolling_summary": ""
-            if tool_name == "resolve_device"
+            if clear_context
             else state.get("rolling_summary", ""),
             "summary_entries": []
-            if tool_name == "resolve_device"
+            if clear_context
             else list(state.get("summary_entries", [])),
             "candidate_devices": candidate_devices,
             "citations": citations,
@@ -299,8 +325,9 @@ class AlarmTroubleshootingAgent:
         recent_messages = filter_recent_messages(list(state.get("recent_messages", [])))
 
         # 统一计量回答上下文，离线模板与远程生成都使用这份输入作对照。
+        bundle = self.prompt_bundle
         model_messages = build_optimized_model_messages(
-            system_prompt=str(self._prompt_bundle["system_prompt"]),
+            system_prompt=str(bundle["system_prompt"]),
             active_device_id=active_device,
             active_fault_code=active_code,
             rolling_summary=rolling_summary,
@@ -311,7 +338,7 @@ class AlarmTroubleshootingAgent:
         input_tokens = count_messages_tokens(model_messages)
 
         answer = self._llm.synthesize_answer(
-            prompt_bundle=self._prompt_bundle,
+            prompt_bundle=bundle,
             user_message=state["user_message"],
             active_device_id=active_device,
             active_fault_code=active_code,
@@ -328,6 +355,8 @@ class AlarmTroubleshootingAgent:
             {
                 "role": "assistant",
                 "content": compact_answer_preserving_citations(answer, max_chars=240),
+                # 内部标记本轮工具，溢出进滚动摘要时保留工具归属与引用。
+                "tool": tool_name,
             },
         ]
         max_entries = self._settings.max_recent_messages * 2
@@ -340,23 +369,27 @@ class AlarmTroubleshootingAgent:
                 oldest_answer = updated_recent.pop(0)
                 u_text = oldest_user["content"]
                 a_text = oldest_answer["content"]
+                oldest_tool = oldest_answer.get("tool")
             else:
                 dropped = updated_recent.pop(0)
                 u_text = dropped["content"] if dropped["role"] == "user" else ""
                 a_text = dropped["content"] if dropped["role"] == "assistant" else ""
+                oldest_tool = dropped.get("tool")
 
             llm_summary = self._llm.summarize_turn(
                 previous_summary=new_summary,
                 active_device_id=active_device,
                 active_fault_code=active_code,
-                tool_name=None,
+                tool_name=oldest_tool,
                 user_message=u_text,
                 answer=a_text,
             )
             entry = make_summary_entry(
-                tool_name=None,
+                tool_name=oldest_tool,
                 user_message=u_text,
                 answer=llm_summary or a_text,
+                # 模型摘要可能改掉出处，引用从原回答提取并显式保留。
+                citations=extract_citations(a_text),
             )
             summary_entries.append(entry)
             summary_entries = summary_entries[-3:]
@@ -380,11 +413,20 @@ class AlarmTroubleshootingAgent:
             "recent_messages": updated_recent[-max_entries:],
             "turn_count": int(state.get("turn_count", 0)) + 1,
             "input_tokens_estimate": input_tokens,
-            "model_mode": state.get("model_mode", self._llm.mode),
+            # 标注回答实际来源：远程生成失败降级模板时不能仍标远程模型。
+            "model_mode": getattr(self._llm, "last_synthesis_mode", None)
+            or state.get("model_mode", self._llm.mode),
         }
 
     def _node_human_interrupt(self, state: TroubleshootingState) -> dict[str, Any]:
-        category = state.get("control_category") or "device_control"
+        raw_category = state.get("control_category")
+        category = (
+            raw_category
+            if isinstance(raw_category, str)
+            and raw_category.strip()
+            and raw_category.strip().lower() not in {"none", "null"}
+            else "device_control"
+        )
         target_dev = state.get("active_device_id") or "现场目标设备"
         reason = f"检测到设备控制或越界写入意图（类别：{category}），已强制中断自动执行。"
         guidance = (
@@ -485,18 +527,30 @@ class AlarmTroubleshootingAgent:
             interrupts = result.get("__interrupt__")
             if interrupts:
                 payload = interrupts[0].value
-                if self._audit is not None:
-                    self._audit.record(
-                        event_type="CONTROL_INTERRUPTED",
-                        operator_id=operator.operator_id,
-                        resource_id=payload.get("device_id") or "unknown",
-                        session_id=session_id,
-                        request_id=request_id,
-                        details={"category": payload.get("category")},
-                    )
+                # 先登记 pending 再写审计：审计或后续持久化失败时中断不消失，
+                # checkpoint 保留、普通轮次被拦截，恢复流程可重试审计。
                 snapshot.pending_interrupt_thread_id = turn_thread_id
                 snapshot.pending_interrupt_operator_id = operator.operator_id
                 snapshot.interrupted_before_restart = False
+                if self._audit is not None:
+                    try:
+                        self._audit.record(
+                            event_type="CONTROL_INTERRUPTED",
+                            operator_id=operator.operator_id,
+                            resource_id=payload.get("device_id") or "unknown",
+                            session_id=session_id,
+                            request_id=request_id,
+                            details={"category": payload.get("category")},
+                        )
+                    except Exception:
+                        self._pending_interrupt_audits[turn_thread_id] = {
+                            "operator_id": operator.operator_id,
+                            "resource_id": payload.get("device_id") or "unknown",
+                            "session_id": session_id,
+                            "request_id": request_id,
+                            "category": payload.get("category"),
+                        }
+                        raise
         finally:
             if snapshot.pending_interrupt_thread_id != turn_thread_id:
                 self._checkpointer.delete_thread(turn_thread_id)
@@ -601,11 +655,32 @@ class AlarmTroubleshootingAgent:
             "ticket_no": ticket_no,
             "note": note,
         }
-        resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
-        snapshot.pending_interrupt_thread_id = None
-        snapshot.pending_interrupt_operator_id = None
-        self._checkpointer.delete_thread(pending)
-        if self._audit is not None:
+        # 中断时审计失败的登记先重试；失败则保留 pending 与 checkpoint，可再次恢复。
+        pending_audit = self._pending_interrupt_audits.get(pending)
+        if pending_audit is not None and self._audit is not None:
+            self._audit.record(
+                event_type="CONTROL_INTERRUPTED",
+                operator_id=str(pending_audit["operator_id"]),
+                resource_id=str(pending_audit["resource_id"]),
+                session_id=str(pending_audit["session_id"]),
+                request_id=str(pending_audit["request_id"]),
+                details={"category": pending_audit.get("category")},
+            )
+            del self._pending_interrupt_audits[pending]
+        # 已恢复过的线程不重复 invoke 图（审计/持久化失败后重试走墓碑缓存）。
+        resumed = self._resumed_handoffs.get(pending)
+        if resumed is None:
+            resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
+            self._resumed_handoffs[pending] = {
+                "answer": resumed.get("answer", "人工接管回执已记录。"),
+                "active_device_id": resumed.get("active_device_id"),
+            }
+            resumed = self._resumed_handoffs[pending]
+            while len(self._resumed_handoffs) > 128:
+                self._resumed_handoffs.pop(next(iter(self._resumed_handoffs)))
+        # 先写审计、成功后才清 pending 并删 checkpoint；审计失败时两者都保留可重试，
+        # 已审计的墓碑防止重试重复登记 HUMAN_HANDOFF。
+        if self._audit is not None and pending not in self._handoff_audited:
             self._audit.record(
                 event_type="HUMAN_HANDOFF",
                 operator_id=operator.operator_id,
@@ -613,6 +688,12 @@ class AlarmTroubleshootingAgent:
                 session_id=session_id,
                 details=ack_payload,
             )
+            self._handoff_audited.add(pending)
+            if len(self._handoff_audited) > 256:
+                self._handoff_audited = set(list(self._handoff_audited)[-128:])
+        snapshot.pending_interrupt_thread_id = None
+        snapshot.pending_interrupt_operator_id = None
+        self._checkpointer.delete_thread(pending)
         return ChatTurnResponse(
             session_id=session_id,
             answer=str(resumed.get("answer", "人工接管回执已记录。")),
@@ -638,7 +719,22 @@ class AlarmTroubleshootingAgent:
         completed = False
         cancelled = False
         worker_task: asyncio.Task[ChatTurnResponse] | None = None
-        request_id = request_id or f"req-{uuid.uuid4().hex[:8]}"
+        worker_started = False
+        worker_thread_done = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        def _invoke_in_thread() -> ChatTurnResponse:
+            try:
+                return self.invoke_turn(
+                    session_id=session_id,
+                    user_message=user_message,
+                    operator=operator,
+                    device_id_hint=device_id_hint,
+                    fault_code_hint=fault_code_hint,
+                    request_id=request_id,
+                )
+            finally:
+                loop.call_soon_threadsafe(worker_thread_done.set)
 
         try:
             yield (
@@ -651,27 +747,15 @@ class AlarmTroubleshootingAgent:
             )
             try:
                 # LangGraph 以及同步数据库/模型客户端在线程池运行，保持 SSE 事件循环可响应。
-                worker_task = asyncio.create_task(
-                    asyncio.to_thread(
-                        self.invoke_turn,
-                        session_id=session_id,
-                        user_message=user_message,
-                        operator=operator,
-                        device_id_hint=device_id_hint,
-                        fault_code_hint=fault_code_hint,
-                        request_id=request_id,
-                    )
-                )
-                # Preserve the worker's lifecycle even when the executor is busy and
-                # the client disconnects before the queued callable starts.
-                turn = await asyncio.shield(worker_task)
+                worker_started = True
+                worker_task = asyncio.create_task(asyncio.to_thread(_invoke_in_thread))
+                turn = await worker_task
             except asyncio.CancelledError:
                 cancelled = True
                 raise
             except PetroAgentError as exc:
                 # 流已建立，不能再修改 HTTP 状态码。
                 yield "error", {"error_code": exc.error_code, "message": exc.message}
-                completed = True
                 yield (
                     "done",
                     {
@@ -680,6 +764,7 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
+                completed = True
                 return
             except Exception as exc:
                 logger.exception("SSE 流式排查发生未预期内部异常: %s", exc)
@@ -690,7 +775,6 @@ class AlarmTroubleshootingAgent:
                         "message": "流式排查发生内部异常，请联系运维人员并附带 request_id。",
                     },
                 )
-                completed = True
                 yield (
                     "done",
                     {
@@ -699,6 +783,7 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
+                completed = True
                 return
 
             if turn.interrupted:
@@ -711,7 +796,6 @@ class AlarmTroubleshootingAgent:
                         "manual_action_guidance": turn.manual_action_guidance,
                     },
                 )
-                completed = True
                 yield (
                     "done",
                     {
@@ -721,6 +805,7 @@ class AlarmTroubleshootingAgent:
                         "model_mode": turn.model_mode,
                     },
                 )
+                completed = True
                 return
 
             if turn.selected_tool:
@@ -743,7 +828,6 @@ class AlarmTroubleshootingAgent:
             if turn.citations:
                 yield ("citations", {"citations": turn.citations})
 
-            completed = True
             yield (
                 "done",
                 {
@@ -755,21 +839,30 @@ class AlarmTroubleshootingAgent:
                     "model_mode": turn.model_mode,
                 },
             )
+            completed = True
         except asyncio.CancelledError:
             cancelled = True
             raise
         finally:
-            if not completed:
+            if completed:
+                if cleanup_done is not None:
+                    cleanup_done.set()
+            else:
 
                 async def _finalize_incomplete_stream() -> None:
                     try:
+                        # 先等底层线程真正退出，再等 worker Task 本身完成并消费异常，
+                        # 最后才置 cleanup_done，不能抢在 worker 之前宣告清理完成。
+                        if worker_started:
+                            await worker_thread_done.wait()
                         if worker_task is not None:
                             try:
                                 await asyncio.shield(worker_task)
+                            except asyncio.CancelledError:
+                                # worker 包装 Task 已被取消，但线程已结束（上面已等待）。
+                                pass
                             except Exception:
-                                # The disconnected client cannot receive another
-                                # response; consume the worker's failure.
-                                logger.warning("SSE 后台查询在清理时未能完成。")
+                                pass  # 异常已消费，避免 "never retrieved"
                         if self._audit is not None:
                             try:
                                 await asyncio.to_thread(
@@ -781,10 +874,8 @@ class AlarmTroubleshootingAgent:
                                     request_id=request_id,
                                     details={"cancelled": cancelled},
                                 )
-                            except Exception:
-                                # Audit failures must not replace the client's
-                                # cancellation or prevent cleanup notification.
-                                logger.exception("SSE 清理审计记录失败。")
+                            except Exception as exc:
+                                logger.warning("SSE 取消审计写入失败: %s", exc)
                     finally:
                         if cleanup_done is not None:
                             cleanup_done.set()

@@ -19,13 +19,9 @@ _TOKEN_ESTIMATE_FALLBACK_USED = False
 
 
 @lru_cache(maxsize=1)
-def _encoding() -> tiktoken.Encoding | None:
-    """首次计量才加载词表；失败也缓存，避免每条消息重新等待词表。"""
-    try:
-        return tiktoken.get_encoding("cl100k_base")
-    except Exception:
-        logger.warning("tiktoken 词表不可用，当前进程改用字符 Token 估算。")
-        return None
+def _encoding() -> tiktoken.Encoding:
+    """首次计量才加载词表，导入 API 工厂时不下载依赖。"""
+    return tiktoken.get_encoding("cl100k_base")
 
 
 def is_token_estimate_fallback() -> bool:
@@ -48,11 +44,7 @@ def count_tokens(text: str) -> int:
     if not text:
         return 0
     try:
-        encoding = _encoding()
-        if encoding is None:
-            _TOKEN_ESTIMATE_FALLBACK_USED = True
-            return _fallback_count_tokens(text)
-        return len(encoding.encode_ordinary(text))
+        return len(_encoding().encode_ordinary(text))
     except Exception as exc:
         if not _TOKEN_ESTIMATE_FALLBACK_USED:
             logger.warning("tiktoken 词表加载或编码不可用（%s），自动回退字符 Token 估算。", exc)
@@ -73,37 +65,37 @@ def count_messages_tokens(messages: list[dict[str, Any]]) -> int:
     return total + 2
 
 
+def extract_citations(text: str) -> list[str]:
+    """从回答文本中提取规程引用行，供滚动摘要在模型改写后仍保留出处。"""
+    seen: list[str] = []
+    for match in _CITATION_LINE_PATTERN.finditer(text or ""):
+        cite = " ".join(match.group(0).split())
+        if cite and cite not in seen:
+            seen.append(cite)
+    return seen
+
+
 def compact_answer_preserving_citations(answer: str, max_chars: int = 240) -> str:
-    """保留较完整回答与关键规程出处，避免摘要或窗口截断丢失引用。"""
+    """保留较完整回答与关键规程出处；总长（含省略号与引用）严格不超过 max_chars。"""
     if max_chars <= 0:
         return ""
     cleaned = " ".join(line.strip() for line in answer.splitlines() if line.strip())
     if len(cleaned) <= max_chars:
         return cleaned
-    if max_chars == 1:
-        return "…"
-
-    # Preserve as many distinct, complete citation strings as fit. A single
-    # arbitrarily long citation cannot override the caller's size budget.
-    citation_budget = max_chars - 2
-    selected: list[str] = []
-    for match in _CITATION_LINE_PATTERN.finditer(answer):
-        cite = match.group(0).strip()
-        if not cite or cite in selected:
-            continue
-        joined = " | ".join([*selected, cite])
-        if len(joined) <= citation_budget:
-            selected.append(cite)
-
-    suffix = " | ".join(selected)
-    if suffix:
-        head_budget = max_chars - len(suffix) - 2
-        head = cleaned[:head_budget]
-        if all(cite in head for cite in selected):
-            return cleaned[:max_chars - 1] + "…"
-        return f"{head}… {suffix}"
-    return cleaned[:max_chars - 1] + "…"
-
+    citation_match = _CITATION_LINE_PATTERN.search(answer)
+    if citation_match:
+        cite = " ".join(citation_match.group(0).split())
+        if len(cite) >= max_chars:
+            # 引用本身超限时也不能突破总长，截断引用并以省略号标记。
+            return cite[: max_chars - 1] + "…" if max_chars > 1 else "…"
+        head_budget = max_chars - len(cite) - 2  # "… " 占 2 字符
+        if head_budget <= 0:
+            return cite
+        head = cleaned[:head_budget].rstrip()
+        if cite in head:
+            return f"{head}…"
+        return f"{head}… {cite}"
+    return cleaned[: max_chars - 1] + "…" if max_chars > 1 else "…"
 
 
 def make_summary_entry(
@@ -121,8 +113,9 @@ def make_summary_entry(
         "user": brief_user,
         "answer": brief_answer,
     }
-    if citations:
-        entry["citations"] = list(citations[:3])
+    kept_citations = list(citations) if citations else extract_citations(answer)
+    if kept_citations:
+        entry["citations"] = kept_citations[:3]
     return entry
 
 
@@ -164,6 +157,7 @@ def update_rolling_summary(
     tool_name: str | None,
     user_message: str,
     answer: str,
+    citations: list[str] | None = None,
 ) -> str:
     """兼容接口：以换行分隔历史条目（不再按中文分号拆分），保留完整引用与事实。"""
     header_parts: list[str] = []
@@ -184,8 +178,15 @@ def update_rolling_summary(
         tool_name=tool_name,
         user_message=user_message,
         answer=answer,
+        citations=citations,
     )
-    step_line = f"- ({entry['tool']}) 问[{entry['user']}] -> 答[{entry['answer']}]"
+    cite_suffix = ""
+    missing_cites = [
+        str(c) for c in entry.get("citations", []) if str(c) not in entry["answer"]
+    ]
+    if missing_cites:
+        cite_suffix = f" [出处: {', '.join(missing_cites)}]"
+    step_line = f"- ({entry['tool']}) 问[{entry['user']}] -> 答[{entry['answer']}]{cite_suffix}"
     lines: list[str] = []
     if header_parts:
         lines.append(" | ".join(header_parts))
@@ -194,8 +195,24 @@ def update_rolling_summary(
     return "\n".join(lines)
 
 
+_KNOWN_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "resolve_device",
+        "get_device_status",
+        "get_recent_alarms",
+        "search_sop",
+        "ask_clarification",
+        "block_control_intent",
+    }
+)
+
+
 def filter_recent_messages(recent_messages: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """仅保留受允许的 user/assistant 角色对话，阻断持久化消息注入 system/tool 角色。"""
+    """仅保留受允许的 user/assistant 角色对话，阻断持久化消息注入 system/tool 角色。
+
+    assistant 消息上合法的 tool 标记一并保留，供滚动摘要归属工具与引用；
+    它只是内部元数据，组装模型消息时会被剥离，不会发给模型。
+    """
     safe: list[dict[str, str]] = []
     for msg in recent_messages:
         if not isinstance(msg, dict):
@@ -203,7 +220,11 @@ def filter_recent_messages(recent_messages: list[dict[str, Any]]) -> list[dict[s
         role = msg.get("role")
         content = msg.get("content")
         if role in _ALLOWED_RECENT_ROLES and isinstance(content, str):
-            safe.append({"role": role, "content": content})
+            item = {"role": role, "content": content}
+            tool = msg.get("tool")
+            if role == "assistant" and isinstance(tool, str) and tool in _KNOWN_TOOL_NAMES:
+                item["tool"] = tool
+            safe.append(item)
     return safe
 
 
@@ -226,9 +247,26 @@ def build_optimized_model_messages(
     current_user_message: str,
 ) -> list[dict[str, Any]]:
     """构建优化后的单轮模型输入消息：system 仅放受控槽位，滚动摘要置于非信任参考块。"""
+    # 槽位会进入 system 头：只接受标准位号/故障码格式，非法值按未锁定处理，
+    # 防止恢复或外部注入的槽位文本冒充系统指令。
+    safe_device = (
+        active_device_id.strip().upper()
+        if isinstance(active_device_id, str)
+        and re.fullmatch(r"[A-Z]{1,6}-\d{2,4}[A-Z]?", active_device_id.strip().upper())
+        else None
+    )
+    safe_code = (
+        active_fault_code.strip().upper()
+        if isinstance(active_fault_code, str)
+        and re.fullmatch(
+            r"(?:(?:ALM|ERR|FLT|WRN)-[A-Z]{2,6}-\d{2,4}[A-Z]?|[FW]-\d{3}[A-Z]?)",
+            active_fault_code.strip().upper(),
+        )
+        else None
+    )
     slot_header = (
-        f"[会话状态槽位] active_device_id={active_device_id or '未锁定'}, "
-        f"active_fault_code={active_fault_code or '未锁定'}"
+        f"[会话状态槽位] active_device_id={safe_device or '未锁定'}, "
+        f"active_fault_code={safe_code or '未锁定'}"
     )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": f"{system_prompt}\n\n{slot_header}"},
@@ -243,7 +281,10 @@ def build_optimized_model_messages(
                 ),
             }
         )
-    messages.extend(filter_recent_messages(recent_messages))
+    messages.extend(
+        {"role": m["role"], "content": m["content"]}
+        for m in filter_recent_messages(recent_messages)
+    )
     messages.append({"role": "user", "content": current_user_message})
     if compact_tool_payload is not None:
         messages.append(evidence_message(compact_tool_payload))

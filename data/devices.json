@@ -15,7 +15,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-101A",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P101AX",
@@ -68,7 +68,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-101B",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P101BX",
@@ -121,7 +121,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-102A",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P102AX",
@@ -173,7 +173,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-K-101",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.K101X",
@@ -225,7 +225,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-RBT-01",
-      "manufacturer": "凌天防爆装备",
+      "manufacturer": "通用防爆装备",
       "model_spec": "ROBOT-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.RBT01X",
@@ -278,7 +278,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-GT-101",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.GT101X",
@@ -331,7 +331,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-GT-102",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.GT102X",
@@ -384,7 +384,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-FV-101",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "VALVE-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.FV101X",
@@ -435,7 +435,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-E-101",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "EXCHANGER-EX-IIBT4-ZONE_A",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.E101X",
@@ -487,7 +487,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-201A",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P201AX",
@@ -540,7 +540,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-201B",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P201BX",
@@ -592,7 +592,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-K-201",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.K201X",
@@ -644,7 +644,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-K-202",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "COMPRESSOR-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.K202X",
@@ -696,7 +696,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-RBT-02",
-      "manufacturer": "凌天防爆装备",
+      "manufacturer": "通用防爆装备",
       "model_spec": "ROBOT-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.RBT02X",
@@ -749,7 +749,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-GT-201",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.GT201X",
@@ -802,7 +802,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-FV-201",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "VALVE-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.FV201X",
@@ -854,7 +854,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-R-201",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "REACTOR-EX-IIBT4-ZONE_B",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.R201X",
@@ -906,7 +906,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-TK-301",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "TANK-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.TK301X",
@@ -959,7 +959,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-TK-302",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "TANK-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.TK302X",
@@ -1012,7 +1012,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-TK-303",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "TANK-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.TK303X",
@@ -1065,7 +1065,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-RBT-03",
-      "manufacturer": "凌天防爆装备",
+      "manufacturer": "通用防爆装备",
       "model_spec": "ROBOT-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.RBT03X",
@@ -1118,7 +1118,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-GT-301",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.GT301X",
@@ -1171,7 +1171,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-GT-302",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "GAS_DETECTOR-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.GT302X",
@@ -1224,7 +1224,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-FV-301",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "VALVE-EX-IIBT4-ZONE_C",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.FV301X",
@@ -1276,7 +1276,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-401A",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P401AX",
@@ -1329,7 +1329,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-P-401B",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "PUMP-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.P401BX",
@@ -1381,7 +1381,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-RBT-04",
-      "manufacturer": "凌天防爆装备",
+      "manufacturer": "通用防爆装备",
       "model_spec": "ROBOT-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.RBT04X",
@@ -1433,7 +1433,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-FN-401",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "FAN-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.FN401X",
@@ -1484,7 +1484,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-FN-402",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "FAN-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.FN402X",
@@ -1535,7 +1535,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-E-401",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "EXCHANGER-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.E401X",
@@ -1586,7 +1586,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-SW-401",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "ELECTRICAL-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.SW401X",
@@ -1637,7 +1637,7 @@
     },
     "full_ledger_metadata": {
       "asset_tag": "ASSET-PETRO-UPS-401",
-      "manufacturer": "中石化配套厂",
+      "manufacturer": "石化配套厂",
       "model_spec": "ELECTRICAL-EX-IIBT4-ZONE_D",
       "commissioning_date": "2022-05-18",
       "ex_certificate_no": "CNEx22.UPS401X",

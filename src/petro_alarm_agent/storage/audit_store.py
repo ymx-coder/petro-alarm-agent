@@ -21,13 +21,9 @@ class AuditStore:
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
-        try:
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA busy_timeout = 5000")
-        except BaseException:
-            conn.close()
-            raise
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
         return conn
 
     def _init_schema(self) -> None:
@@ -102,7 +98,7 @@ class AuditStore:
         params.append(max(1, min(limit, 200)))
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                f"SELECT * FROM audit_events {where} ORDER BY created_at DESC LIMIT ?",
+                f"SELECT * FROM audit_events {where} ORDER BY created_at DESC, event_id DESC LIMIT ?",
                 tuple(params),
             ).fetchall()
         return [

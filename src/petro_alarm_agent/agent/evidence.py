@@ -18,15 +18,21 @@ def collect_sop_evidence(
     session_id: str,
     request_id: str,
     top_k: int,
+    hours: int = 24,
 ) -> dict[str, Any]:
-    """检索候选与回答引用分开。Top-K 可用于测召回，回答只采用适用的规程。"""
+    """检索候选与回答引用分开。Top-K 可用于测召回，回答只采用适用的规程。
+
+    匹配告警的回溯窗口与用户本轮询问的窗口一致（hours），不再固定 24 小时，
+    避免问近 72 小时却只在 24 小时内找对应告警而误报未查到。
+    """
+    window_hours = max(1, min(int(hours), 168))
     device_type = None
     alarm = None
     if device_id:
         device_type = tools.authorized_device(operator, device_id).device_type
         recent = tools.get_recent_alarms(
             device_id=device_id,
-            hours=24,
+            hours=window_hours,
             operator=operator,
             session_id=session_id,
             request_id=request_id,
@@ -54,6 +60,8 @@ def collect_sop_evidence(
         "query": query,
         "device_id": device_id,
         "fault_code": fault_code,
+        "hours": window_hours,
+        "window_hours": window_hours,
         "matching_alarm": alarm,
         "hits": [hit.model_dump() for hit in eligible[:1]],
     }

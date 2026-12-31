@@ -1,10 +1,20 @@
 # 独立演示环境。初始化容器与对话 API 使用不同数据库身份。
-x-embedding: &embedding
-  EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
-  EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
-  EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
-  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local-lsa}
-  EMBEDDING_DIM: ${EMBEDDING_DIM:-128}
+#
+# 宿主机模型端点（82）：容器内的 127.0.0.1/localhost 指容器自身，不是宿主机。
+# 宿主机上跑 vLLM/Qwen3 时不要把 LLM_BASE_URL 写成 http://127.0.0.1:8000/v1，
+# 默认值已指向 host.docker.internal（extra_hosts 在 Linux 上映射到宿主机网关）；
+# 若显式写回环地址且 LLM_MODE=openai，api 启动守卫（Dockerfile 内 petro-guard）
+# 会直接报错退出，不再静默降级。
+#
+# 密码变更（84）：sql/init.sql 与 sql/02-reader.sql 只在空数据卷首次初始化时执行。
+# 已有卷改 POSTGRES_PASSWORD/READER_PASSWORD 不会自动生效，需手动执行例如：
+#   docker compose exec postgres psql -U petro_owner -d petro_alarm \
+#     -c "ALTER ROLE alarm_reader PASSWORD '新密码';"
+# 或在容器内重跑幂等的 02-reader.sql（READER_PASSWORD 需传入该 psql 会话环境）。
+#
+# local_bge（91）：默认 EMBEDDING_MODE=offline 零依赖可启动。启用 local_bge 需
+# 构建时 INSTALL_BGE=true 安装 sentence-transformers，并把宿主机权重目录通过
+# BGE_MODEL_HOST_PATH 挂到容器 EMBEDDING_MODEL_PATH；缺任一条件启动守卫明确报错。
 
 services:
   postgres:
@@ -28,43 +38,133 @@ services:
 
   seed:
     image: petro-alarm-agent:local
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_BGE: ${INSTALL_BGE:-false}
     environment:
-      <<: *embedding
-      DATABASE_URL: postgresql://petro_owner:${POSTGRES_PASSWORD}@postgres:5432/petro_alarm
-    depends_on:
-      postgres:
-        condition: service_healthy
-    # 与 API 共享合成回放清单。API 镜像不复制宿主机的数据库、令牌或审计记录。
-    volumes:
-      - demo_audit:/app/data
-    command: ["python", "scripts/generate_data.py", "--load-postgres"]
-    restart: "no"
-
-  api:
-    image: petro-alarm-agent:local
-    environment:
-      <<: *embedding
-      STORAGE_BACKEND: postgres
-      DATABASE_URL: postgresql://alarm_reader:${READER_PASSWORD}@postgres:5432/petro_alarm
-      DEMO_OPERATOR_PASSCODE: ${DEMO_OPERATOR_PASSCODE:?Set DEMO_OPERATOR_PASSCODE}
-      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
+      APP_ENV: ${APP_ENV:-development}
+      # 部署层固定数据目录，避免 wheel 安装时 data_dir 落到库目录（85 的部署缓解）
+      DATA_DIR: /app/data
+      OFFLINE_DB_PATH: /app/data/petro_alarm.sqlite3
+      SESSION_DB_PATH: /app/data/sessions.sqlite3
+      PROMPTS_DIR: /app/prompts
       REPLAY_REFERENCE_TIME: ${REPLAY_REFERENCE_TIME:-2026-09-15T10:00:00Z}
+      PROMPT_VERSION: ${PROMPT_VERSION:-v2_final}
+      MAX_RECENT_MESSAGES: ${MAX_RECENT_MESSAGES:-2}
+      SOP_TOP_K: ${SOP_TOP_K:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-1800}
+      MAX_SESSIONS: ${MAX_SESSIONS:-1000}
+      MAX_SESSIONS_PER_OPERATOR: ${MAX_SESSIONS_PER_OPERATOR:-100}
+      AUTH_TOKEN_TTL_SECONDS: ${AUTH_TOKEN_TTL_SECONDS:-3600}
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}
+      AUTH_RATE_LIMIT_MAX_ATTEMPTS: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:-30}
+      AUTH_LOCKOUT_THRESHOLD: ${AUTH_LOCKOUT_THRESHOLD:-5}
+      AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-60}
+      CHAT_RATE_LIMIT_PER_MINUTE: ${CHAT_RATE_LIMIT_PER_MINUTE:-60}
+      CHAT_MAX_CONCURRENCY: ${CHAT_MAX_CONCURRENCY:-16}
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local-lsa}
+      EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/models/bge-small-zh-v1.5}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-128}
       LLM_MODE: ${LLM_MODE:-mock}
-      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-Qwen3-14B}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
       LLM_ENABLE_THINKING: ${LLM_ENABLE_THINKING:-false}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
       LLM_TOP_P: ${LLM_TOP_P:-0.8}
+      STORAGE_BACKEND: postgres
+      DATABASE_URL: postgresql://petro_owner:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/petro_alarm
+      # 旧卷数据与新版样例不一致时默认不阻断 api（83）；置 true 可恢复严格失败。
+      SEED_STRICT: ${SEED_STRICT:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - demo_audit:/app/data
+      - ${BGE_MODEL_HOST_PATH:-./models/bge-small-zh-v1.5}:/models/bge-small-zh-v1.5:ro
+    # 幂等容错：重复 up 时 seed 失败（如旧卷清单已被改动）只告警并以 0 退出，
+    # api 用已有卷数据继续启动；全新卷正常灌数。严格模式 SEED_STRICT=true。
+    command:
+      - sh
+      - -c
+      - >-
+        petro-guard && python scripts/generate_data.py --load-postgres ||
+        { echo "WARN: seed 未完成（常见于旧卷样例与新版不一致），api 将使用已有卷数据继续启动；如需严格失败设 SEED_STRICT=true" >&2;
+        [ "$$SEED_STRICT" = "true" ] && exit 1; exit 0; }
+    restart: "no"
+
+  api:
+    image: petro-alarm-agent:local
+    build:
+      context: .
+      args:
+        INSTALL_BGE: ${INSTALL_BGE:-false}
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      # 部署层固定数据目录，避免 wheel 安装时 data_dir 落到库目录（85 的部署缓解）
+      DATA_DIR: /app/data
+      OFFLINE_DB_PATH: /app/data/petro_alarm.sqlite3
+      SESSION_DB_PATH: /app/data/sessions.sqlite3
+      PROMPTS_DIR: /app/prompts
+      REPLAY_REFERENCE_TIME: ${REPLAY_REFERENCE_TIME:-2026-09-15T10:00:00Z}
+      PROMPT_VERSION: ${PROMPT_VERSION:-v2_final}
+      MAX_RECENT_MESSAGES: ${MAX_RECENT_MESSAGES:-2}
+      SOP_TOP_K: ${SOP_TOP_K:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-1800}
+      MAX_SESSIONS: ${MAX_SESSIONS:-1000}
+      MAX_SESSIONS_PER_OPERATOR: ${MAX_SESSIONS_PER_OPERATOR:-100}
+      AUTH_TOKEN_TTL_SECONDS: ${AUTH_TOKEN_TTL_SECONDS:-3600}
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}
+      AUTH_RATE_LIMIT_MAX_ATTEMPTS: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:-30}
+      AUTH_LOCKOUT_THRESHOLD: ${AUTH_LOCKOUT_THRESHOLD:-5}
+      AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-60}
+      CHAT_RATE_LIMIT_PER_MINUTE: ${CHAT_RATE_LIMIT_PER_MINUTE:-60}
+      CHAT_MAX_CONCURRENCY: ${CHAT_MAX_CONCURRENCY:-16}
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-offline}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local-lsa}
+      EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/models/bge-small-zh-v1.5}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-128}
+      LLM_MODE: ${LLM_MODE:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-Qwen3-14B}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_ENABLE_THINKING: ${LLM_ENABLE_THINKING:-false}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
+      LLM_TOP_P: ${LLM_TOP_P:-0.8}
+      STORAGE_BACKEND: postgres
+      DATABASE_URL: postgresql://alarm_reader:${READER_PASSWORD:?Set READER_PASSWORD}@postgres:5432/petro_alarm
+      DEMO_OPERATOR_PASSCODE: ${DEMO_OPERATOR_PASSCODE:?Set DEMO_OPERATOR_PASSCODE}
+      ADMIN_DEMO_PASSCODE: ${ADMIN_DEMO_PASSCODE:-}
+      OPERATOR_PASSCODES_JSON: ${OPERATOR_PASSCODES_JSON:-}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - demo_audit:/app/data
+      - ${BGE_MODEL_HOST_PATH:-./models/bge-small-zh-v1.5}:/models/bge-small-zh-v1.5:ro
     depends_on:
       seed:
         condition: service_completed_successfully
+    command:
+      - sh
+      - -c
+      - "petro-guard && exec uvicorn petro_alarm_agent.api.app:app --app-dir src --host 0.0.0.0 --port 8080"
 
 volumes:
   demo_pgdata:

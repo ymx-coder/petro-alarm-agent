@@ -36,8 +36,16 @@ def test_status_answer_and_baseline_share_authorized_summary(
         device_id="P-101A",
         compact_payload=compact,
     )
-    for key in ("alarm_count_24h", "critical_alarm_count_24h", "latest_fault_code"):
-        assert full["status"][key] == compact["status"][key]
+    # 72：全量基线是未精简台账+告警表，不再掺精简汇总字段；
+    # 精简汇总须能由全量告警表逐项复算，证明两者同源同授权范围。
+    full_alarms = full["alarms"]
+    assert compact["status"]["alarm_count_24h"] == len(full_alarms)
+    assert compact["status"]["critical_alarm_count_24h"] == sum(
+        alarm["severity"] == "CRITICAL" for alarm in full_alarms
+    )
+    assert compact["status"]["latest_fault_code"] == (
+        full_alarms[0]["fault_code"] if full_alarms else None
+    )
     alarms = tools.get_recent_alarms(device_id="P-101A", operator=operator)
     if offset_days:
         assert not alarms

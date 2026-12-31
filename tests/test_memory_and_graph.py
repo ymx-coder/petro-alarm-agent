@@ -101,9 +101,11 @@ def test_multiturn_slot_retention_and_token_savings(
 
     snap = agent.get_session_snapshot("sess-mt-1", operator=op)
     assert snap.active_device_id == "P-101A"
-    assert snap.active_fault_code == "ALM-PMP-101"
+    # 36：全程没人指明具体故障码，查告警不自动锁定，摘要也不得声称已锁定；
+    # 设备槽位跨轮保留与 token 降幅仍是本测的断言主体。
+    assert snap.active_fault_code is None
     assert "锁定设备=P-101A" in snap.rolling_summary
-    assert "锁定故障码=ALM-PMP-101" in snap.rolling_summary
+    assert "锁定故障码" not in snap.rolling_summary
 
     avg_opt = sum(optimized_tokens) / len(optimized_tokens)
     avg_base = sum(baseline_tokens) / len(baseline_tokens)

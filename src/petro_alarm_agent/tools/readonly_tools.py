@@ -273,8 +273,9 @@ class ReadonlyToolService:
         )
         # 分区调整后设备历史告警可能属于旧分区，仍须按告警本身的授权范围过滤。
         alarms = [alarm for alarm in alarms if alarm.zone in operator.allowed_zones]
-        if limit is not None and limit > 0:
-            alarms = alarms[:limit]
+        if limit is not None:
+            # limit<=0 钳位到 1 条，不能把“只要 0/负数条”解释成返回全部。
+            alarms = alarms[: max(1, int(limit))]
         self._audit_event(
             event_type="TOOL_CALL",
             operator=operator,

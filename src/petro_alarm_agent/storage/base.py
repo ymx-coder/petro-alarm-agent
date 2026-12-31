@@ -6,6 +6,7 @@ import re
 from abc import ABC, abstractmethod
 from datetime import datetime
 
+from petro_alarm_agent.exceptions import ValidationError
 from petro_alarm_agent.schemas import (
     AlarmRecord,
     DeviceCandidate,
@@ -97,3 +98,31 @@ class PetroRepository(ABC):
         mode: str = "hybrid",
     ) -> list[SOPSearchHit]:
         """执行纯向量检索（vector_only）或故障码精确匹配+向量混合检索（hybrid）。"""
+
+
+def _validate_int_bound(name: str, value: int, low: int, high: int) -> int:
+    """两后端共用同一参数边界（70）：拒绝 bool/非整数与越界值，不再一端钳位一端报错。"""
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise ValidationError(
+            f"参数 {name}={value!r} 超出允许范围 [{low}, {high}]。",
+            details={name: value},
+        )
+    return value
+
+
+def validate_resolve_limit(limit: int) -> int:
+    return _validate_int_bound("limit", limit, 1, 10)
+
+
+def validate_hours(hours: int) -> int:
+    return _validate_int_bound("hours", hours, 1, 168)
+
+
+def validate_top_k(top_k: int) -> int:
+    return _validate_int_bound("top_k", top_k, 1, 20)
+
+
+def validate_search_mode(mode: str) -> str:
+    if mode not in ("hybrid", "vector_only"):
+        raise ValidationError(f"未知规程检索模式: {mode!r}。", details={"mode": mode})
+    return mode

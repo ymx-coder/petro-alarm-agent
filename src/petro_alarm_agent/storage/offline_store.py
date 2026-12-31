@@ -20,7 +20,14 @@ from petro_alarm_agent.schemas import (
     SOPSearchHit,
 )
 from petro_alarm_agent.security import extract_fault_codes
-from petro_alarm_agent.storage.base import PetroRepository, pg_trgm_similarity
+from petro_alarm_agent.storage.base import (
+    PetroRepository,
+    pg_trgm_similarity,
+    validate_hours,
+    validate_resolve_limit,
+    validate_search_mode,
+    validate_top_k,
+)
 from petro_alarm_agent.storage.sop_index import SOPIndex
 
 
@@ -41,14 +48,10 @@ class OfflineSQLiteRepository(PetroRepository):
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
-        try:
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys = ON")
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA busy_timeout = 5000")
-        except BaseException:
-            conn.close()
-            raise
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
         return conn
 
     @staticmethod
@@ -61,6 +64,24 @@ class OfflineSQLiteRepository(PetroRepository):
     def is_empty(self) -> bool:
         with closing(self._connect()) as conn:
             return self._tables_empty(conn)
+
+    def ping(self) -> bool:
+        """readyz 连通性真查（99）：库文件须存在且核心表齐全，只 SELECT 1 不算。
+
+        文件被删后 sqlite3.connect 会悄悄建空库，故先查 is_file；
+        表缺失（空库/半成品）同样判不就绪。
+        """
+        if not self.db_path.is_file():
+            return False
+        try:
+            with closing(sqlite3.connect(self.db_path, timeout=2.0)) as conn:
+                rows = conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    "AND name IN ('devices', 'device_aliases', 'alarms', 'sop_documents')"
+                ).fetchall()
+            return len(rows) == 4
+        except sqlite3.Error:
+            return False
 
     def _init_schema(self) -> None:
         with closing(self._connect()) as conn, conn:
@@ -110,6 +131,93 @@ class OfflineSQLiteRepository(PetroRepository):
                 );
                 """
             )
+        self._migrate_legacy_foreign_keys()
+
+    _FK_TABLE_DDL = {
+        "device_aliases": """
+            CREATE TABLE device_aliases_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                device_id TEXT NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
+                alias TEXT NOT NULL
+            )
+        """,
+        "alarms": """
+            CREATE TABLE alarms_new (
+                alarm_id TEXT PRIMARY KEY,
+                device_id TEXT NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
+                zone TEXT NOT NULL,
+                fault_code TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                sensor_payload TEXT NOT NULL,
+                triggered_at TEXT NOT NULL
+            )
+        """,
+    }
+    _FK_TABLE_COLUMNS = {
+        "device_aliases": "id, device_id, alias",
+        "alarms": (
+            "alarm_id, device_id, zone, fault_code, severity, title, "
+            "description, sensor_payload, triggered_at"
+        ),
+    }
+
+    def _migrate_legacy_foreign_keys(self) -> None:
+        """旧库表若建于无 FK 时代，CREATE IF NOT EXISTS 永不补 FK（57）。
+
+        检测 foreign_key_list，缺失则在单事务内重建表并原样搬数据；存在孤儿行
+        时 foreign_key_check 失败并整体回滚、抛 StorageError，绝不静默丢数据。
+        """
+        conn = self._connect()
+        try:
+            missing = [
+                table
+                for table in self._FK_TABLE_DDL
+                if not any(
+                    row[2] == "devices"
+                    for row in conn.execute(f"PRAGMA foreign_key_list({table})")
+                )
+            ]
+            if not missing:
+                return
+            conn.isolation_level = None
+            conn.execute("PRAGMA foreign_keys = OFF")
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                for table in missing:
+                    columns = self._FK_TABLE_COLUMNS[table]
+                    conn.execute(self._FK_TABLE_DDL[table])
+                    conn.execute(
+                        f"INSERT INTO {table}_new ({columns}) SELECT {columns} FROM {table}"
+                    )
+                    conn.execute(f"DROP TABLE {table}")
+                    conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_alias_device ON device_aliases(device_id)"
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_alarm_dev_time "
+                    "ON alarms(device_id, triggered_at DESC)"
+                )
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    raise StorageError(
+                        "旧库存在无对应设备的孤儿别名/告警记录，FK 迁移已回滚，"
+                        "请先人工清理孤儿数据。"
+                    )
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.execute("PRAGMA foreign_keys = ON")
+        except StorageError:
+            raise
+        except sqlite3.Error as exc:
+            raise StorageError("旧库外键迁移失败，请核查数据库文件。") from exc
+        finally:
+            conn.close()
 
     def seed_data(
         self,
@@ -118,12 +226,23 @@ class OfflineSQLiteRepository(PetroRepository):
         alarms: list[AlarmRecord],
         sops: list[SOPDocument],
     ) -> None:
+        try:
+            self._seed_data(devices=devices, alarms=alarms, sops=sops)
+        except StorageError:
+            raise
+        except Exception as exc:
+            # 种子写入的原始 sqlite/向量异常统一成 StorageError（67），不向调用方泄漏裸异常。
+            raise StorageError("离线样例数据写入失败，请核查数据库与向量配置。") from exc
+
+    def _seed_data(
+        self,
+        *,
+        devices: list[DeviceRecord],
+        alarms: list[AlarmRecord],
+        sops: list[SOPDocument],
+    ) -> None:
         if not self.is_empty():
             return
-        # 旧版 SQLite 表可能没有外键声明；在初始导入时仍执行一致的关联校验。
-        device_ids = {dev.device_id.strip().upper() for dev in devices}
-        if any(alarm.device_id.strip().upper() not in device_ids for alarm in alarms):
-            raise StorageError("样例告警包含未在设备台账中登记的位号。")
         # 两种后端采用同一语料次序，避免随机 SVD 在行置换后出现不同的近邻排序。
         sops = sorted(sops, key=lambda doc: doc.doc_id)
         sop_vectors = self._index.embed_documents(sops)
@@ -215,6 +334,7 @@ class OfflineSQLiteRepository(PetroRepository):
         allowed_zones: list[str],
         limit: int = 5,
     ) -> list[DeviceCandidate]:
+        validate_resolve_limit(limit)
         if not allowed_zones:
             return []
         q_clean = query.strip().lower()
@@ -310,6 +430,7 @@ class OfflineSQLiteRepository(PetroRepository):
         hours: int = 24,
         reference_time: datetime | None = None,
     ) -> list[AlarmRecord]:
+        validate_hours(hours)
         normalized_id = device_id.strip().upper()
         with closing(self._connect()) as conn:
             rows = conn.execute(
@@ -365,10 +486,19 @@ class OfflineSQLiteRepository(PetroRepository):
         top_k: int = 5,
         mode: str = "hybrid",
     ) -> list[SOPSearchHit]:
-        query_vec = self._index.query(query, self._load_sops)
+        validate_top_k(top_k)
+        validate_search_mode(mode)
+        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
+        # 只校验过滤集向量（69）：其他设备类型的坏向量不阻断本次检索。
+        query_vec = self._index.query(
+            query,
+            self._load_sops,
+            include=(lambda doc: doc.device_type.strip().lower() == clean_type)
+            if clean_type
+            else None,
+        )
         if query_vec is None:
             return []
-        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
         with closing(self._connect()) as conn:
             if clean_type:
                 rows = conn.execute(
@@ -387,7 +517,11 @@ class OfflineSQLiteRepository(PetroRepository):
             doc_vec = np.asarray(json.loads(row["embedding"]), dtype=np.float32)
             if doc_vec.shape != query_vec.shape or not np.isfinite(doc_vec).all():
                 raise StorageError(f"规程 {row['doc_id']} 的向量维度或数值非法。")
-            vector_score = float(np.dot(query_vec, doc_vec))
+            norm = float(np.linalg.norm(doc_vec))
+            if norm <= 1e-12:
+                raise StorageError(f"规程 {row['doc_id']} 是零向量，请重建索引。")
+            # 存储向量未归一化时点积不是余弦（56）：两侧都归一化后再算。
+            vector_score = float(np.dot(query_vec, doc_vec / norm))
             if not np.isfinite(vector_score):
                 vector_score = 0.0
             doc_codes = [str(c).strip().upper() for c in json.loads(row["fault_codes"])]

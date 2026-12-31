@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 from statistics import fmean
 from typing import Any
 
@@ -28,49 +27,59 @@ def _full_tool_payload(
     device_id: str | None,
     compact_payload: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    """构造未精简工具字段基线（含完整台账或完整传感器告警载荷）用于严格消融对比。"""
+    """构造真全量基线（72）：每种工具都展开为未精简的完整记录。
+
+    此前只有状态/告警两类展开，消歧与规程轮次直接复用精简载荷，且状态里
+    还掺入精简汇总字段，所谓“全量台账基线”其实被精简过、消融对比失真。
+    """
     if not compact_payload:
         return None
     if tool_name == "get_device_status" and device_id:
-        status = tools.get_device_status(device_id=device_id, operator=operator, compact=False)
-        # 完整台账没有跨表汇总字段。复用本轮查到的统计，保证两组输入包含同样的业务事实。
-        compact_status = compact_payload["status"]
-        # Detect a changing data source instead of comparing token counts from
-        # two different logical observations. Timestamp spelling can differ
-        # between JSON ("Z") and isoformat ("+00:00").
-        if any(
-            key in compact_status and status.get(key) != compact_status[key]
-            for key in ("device_id", "name", "zone", "status")
-        ) or (
-            "key_metrics" in compact_status
-            and status.get("latest_metrics") != compact_status["key_metrics"]
-        ) or (
-            "last_reported_at" in compact_status
-            and datetime.fromisoformat(status["last_reported_at"])
-            != datetime.fromisoformat(compact_status["last_reported_at"])
-        ):
-            raise ValueError("评测完整台账与图执行时的精简状态已变化，请先固定回放数据。")
-        for field in ("alarm_count_24h", "critical_alarm_count_24h", "latest_fault_code"):
-            if field in compact_status:
-                status[field] = compact_status[field]
-        return {"status": status}
+        return {
+            "status": tools.get_device_status(
+                device_id=device_id, operator=operator, compact=False
+            ),
+            "alarms": tools.get_recent_alarms(
+                device_id=device_id, operator=operator, hours=24, compact=False
+            ),
+        }
     if tool_name == "get_recent_alarms" and device_id:
         hours = int(compact_payload.get("hours", 24))
-        alarms = tools.get_recent_alarms(
-            device_id=device_id, operator=operator, hours=hours, compact=False
-        )
-        compact_alarms = compact_payload.get("alarms", [])
-        total_count = compact_payload.get("total_alarm_count", len(compact_alarms))
-        if len(alarms) != total_count or len(alarms) < len(compact_alarms) or any(
-            any(full.get(field) != compact.get(field) for field in (
-                "alarm_id", "device_id", "fault_code", "severity", "title"
-            ))
-            or datetime.fromisoformat(full["triggered_at"])
-            != datetime.fromisoformat(compact["triggered_at"])
-            for full, compact in zip(alarms, compact_alarms, strict=False)
-        ):
-            raise ValueError("评测完整告警与图执行时的精简告警已变化，请先固定回放数据。")
-        return {"device_id": device_id, "hours": hours, "alarms": alarms}
+        return {
+            "device": tools.get_device_status(
+                device_id=device_id, operator=operator, compact=False
+            ),
+            "device_id": device_id,
+            "hours": hours,
+            "alarms": tools.get_recent_alarms(
+                device_id=device_id, operator=operator, hours=hours, compact=False
+            ),
+        }
+    if tool_name == "resolve_device":
+        devices = []
+        for candidate in compact_payload.get("candidates", []):
+            cand_id = candidate.get("device_id") if isinstance(candidate, dict) else None
+            if cand_id:
+                devices.append(
+                    tools.get_device_status(
+                        device_id=str(cand_id), operator=operator, compact=False
+                    )
+                )
+        return {"query": compact_payload.get("query"), "devices": devices}
+    if tool_name == "search_sop":
+        # 命中摘录只有 180 字；全量基线须带规程全文。评测专用地读仓库语料，
+        # 不经模型可见的精简投影。
+        repo = getattr(tools, "_repo", None)
+        load_sops = getattr(repo, "_load_sops", None)
+        docs_by_id: dict[str, Any] = {}
+        if callable(load_sops):
+            docs, _vectors = load_sops()
+            docs_by_id = {doc.doc_id: doc.model_dump(mode="json") for doc in docs}
+        full_hits = []
+        for hit in compact_payload.get("hits", []):
+            doc_id = hit.get("doc_id") if isinstance(hit, dict) else None
+            full_hits.append(docs_by_id.get(str(doc_id), hit))
+        return {**compact_payload, "hits": full_hits}
     return compact_payload
 
 

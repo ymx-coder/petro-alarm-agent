@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from petro_alarm_agent.exceptions import AuthorizationError, DeviceNotFoundError, PetroAgentError
 from petro_alarm_agent.schemas import OperatorContext
@@ -26,6 +27,30 @@ class IncidentNotFound(PetroAgentError):
     error_code = "INCIDENT_NOT_FOUND"
 
 
+class IncidentStorageError(PetroAgentError):
+    """跟踪库非锁类故障（磁盘/损坏/缺表等），不得伪装成 409 并发冲突。"""
+
+    status_code = 500
+    error_code = "INCIDENT_STORAGE_ERROR"
+
+
+logger = logging.getLogger("petro_alarm_agent.incidents")
+
+
+def _normalize_ticket_no(ticket_no: str) -> str:
+    """工单号大小写不敏感：统一大写规范化，杜绝 wo-1/WO-1 绕过唯一绑定（51）。"""
+    return ticket_no.strip().upper()
+
+
+def _map_operational_error(exc: sqlite3.OperationalError, busy_message: str) -> PetroAgentError:
+    """仅 locked/busy 是可重试的 409，其余 OperationalError 是 500 存储故障（53）。"""
+    code = getattr(exc, "sqlite_errorcode", None)
+    text = str(exc).lower()
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) or "locked" in text or "busy" in text:
+        return IncidentConflict(busy_message)
+    return IncidentStorageError("值班跟踪库存储故障，请联系管理员核查。")
+
+
 class OpenIncident(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     device_id: str = Field(min_length=1, max_length=64)
@@ -38,6 +63,11 @@ class IncidentAction(BaseModel):
     action: Literal["confirm", "false_alarm", "submit", "approve", "return"]
     note: str = Field(min_length=2, max_length=1000, description="现场核实依据、处置结果或复查意见")
     ticket_no: str | None = Field(default=None, min_length=3, max_length=64, pattern=r"^[\w.:-]+$")
+
+    @field_validator("ticket_no", mode="after")
+    @classmethod
+    def normalize_ticket_no(cls, value: str | None) -> str | None:
+        return _normalize_ticket_no(value) if value is not None else None
 
     @model_validator(mode="after")
     def ticket_required_on_confirmation(self) -> Self:
@@ -61,34 +91,65 @@ class IncidentLog:
     def __init__(self, path: Path, tools: ReadonlyToolService):
         self.path = path
         self.tools = tools
-        with closing(self._connect()) as db, db:
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS incident_events (
-                    alarm_id TEXT NOT NULL, version INTEGER NOT NULL,
-                    event_json TEXT NOT NULL, evidence_json TEXT,
-                    PRIMARY KEY(alarm_id, version)
-                )
-            """)
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS incident_tickets (
-                    ticket_no TEXT PRIMARY KEY,
-                    alarm_id TEXT NOT NULL UNIQUE
-                )
-            """)
-            # 兼容既有历史表：将已有确认事件中的工单号幂等回填至唯一索引表
-            existing_tickets = db.execute(
-                """
-                SELECT alarm_id, json_extract(event_json, '$.ticket_no')
-                FROM incident_events
-                WHERE json_extract(event_json, '$.ticket_no') IS NOT NULL
-                """
-            ).fetchall()
-            for alarm_id, tno in existing_tickets:
-                if tno:
-                    db.execute(
-                        "INSERT OR IGNORE INTO incident_tickets (ticket_no, alarm_id) VALUES (?, ?)",
-                        (str(tno), str(alarm_id)),
+        try:
+            with closing(self._connect()) as db, db:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS incident_events (
+                        alarm_id TEXT NOT NULL, version INTEGER NOT NULL,
+                        event_json TEXT NOT NULL, evidence_json TEXT,
+                        PRIMARY KEY(alarm_id, version)
                     )
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS incident_tickets (
+                        ticket_no TEXT PRIMARY KEY,
+                        alarm_id TEXT NOT NULL UNIQUE
+                    )
+                """)
+                # 兼容既有历史表：按事件时间/告警/版本确定性回填工单唯一索引（52）。
+                # 同一规范化工单号绑定多条告警时保留最早一条并告警，绝不静默吞掉。
+                existing_tickets = db.execute(
+                    """
+                    SELECT alarm_id, json_extract(event_json, '$.ticket_no')
+                    FROM incident_events
+                    WHERE json_extract(event_json, '$.ticket_no') IS NOT NULL
+                    ORDER BY json_extract(event_json, '$.created_at') ASC,
+                             alarm_id ASC, version ASC
+                    """
+                ).fetchall()
+                for alarm_id, tno in existing_tickets:
+                    if not tno:
+                        continue
+                    normalized = _normalize_ticket_no(str(tno))
+                    owner = db.execute(
+                        "SELECT alarm_id FROM incident_tickets WHERE UPPER(ticket_no) = ?",
+                        (normalized,),
+                    ).fetchone()
+                    if owner is not None:
+                        if str(owner[0]) != str(alarm_id):
+                            logger.warning(
+                                "历史工单号 %s 重复绑定告警 %s 与 %s，保留先登记者 %s，"
+                                "请人工核对重复工单。",
+                                normalized, owner[0], alarm_id, owner[0],
+                            )
+                        continue
+                    alarm_owner = db.execute(
+                        "SELECT ticket_no FROM incident_tickets WHERE alarm_id = ?",
+                        (str(alarm_id),),
+                    ).fetchone()
+                    if alarm_owner is not None:
+                        logger.warning(
+                            "告警 %s 历史上绑定多个工单号 %s 与 %s，保留先登记者 %s，"
+                            "请人工核对。",
+                            alarm_id, alarm_owner[0], normalized, alarm_owner[0],
+                        )
+                        continue
+                    db.execute(
+                        "INSERT INTO incident_tickets (ticket_no, alarm_id) VALUES (?, ?)",
+                        (normalized, str(alarm_id)),
+                    )
+        except sqlite3.OperationalError as exc:
+            raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
@@ -106,6 +167,7 @@ class IncidentLog:
         note: str,
         ticket_no: str | None = None,
     ) -> dict[str, Any]:
+        ticket_no = _normalize_ticket_no(ticket_no) if ticket_no is not None else None
         version = record.get("version", 0) + 1
         event = {
             "version": version,
@@ -124,7 +186,7 @@ class IncidentLog:
                 db.execute("BEGIN IMMEDIATE")
                 if ticket_no is not None:
                     existing_owner = db.execute(
-                        "SELECT alarm_id FROM incident_tickets WHERE ticket_no = ?",
+                        "SELECT alarm_id FROM incident_tickets WHERE UPPER(ticket_no) = ?",
                         (ticket_no,),
                     ).fetchone()
                     if existing_owner is not None and existing_owner[0] != record["alarm_id"]:
@@ -142,7 +204,9 @@ class IncidentLog:
         except sqlite3.IntegrityError as exc:
             raise IncidentConflict("该告警已登记、工单号已被占用或记录已更新，请刷新后核对。") from exc
         except sqlite3.OperationalError as exc:
-            raise IncidentConflict("值班跟踪库存在并发写入锁冲突，请稍后重试。") from exc
+            raise _map_operational_error(
+                exc, "值班跟踪库存在并发写入锁冲突，请稍后重试。"
+            ) from exc
         return {
             **record,
             "status": status,
@@ -161,7 +225,7 @@ class IncidentLog:
                     (body.alarm_id,),
                 ).fetchone()
         except sqlite3.OperationalError as exc:
-            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
+            raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
         if existing is not None:
             existing_evidence = json.loads(existing[0])
             if str(existing_evidence.get("device_id", "")).upper() == device.device_id.upper():
@@ -212,7 +276,7 @@ class IncidentLog:
                     (alarm_id,),
                 ).fetchall()
         except sqlite3.OperationalError as exc:
-            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
+            raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
         if not rows:
             raise IncidentNotFound("未找到跟踪记录。")
         record = json.loads(rows[0][1])
@@ -221,6 +285,9 @@ class IncidentLog:
         if record["alarm"]["zone"] not in operator.allowed_zones:
             raise AuthorizationError("没有原告警所属分区的权限。")
         history = [json.loads(row[0]) for row in rows]
+        for event in history:
+            if event.get("ticket_no"):
+                event["ticket_no"] = _normalize_ticket_no(str(event["ticket_no"]))
         return {
             **record,
             "history": history,
@@ -247,10 +314,10 @@ class IncidentLog:
                     ) AND json_extract(last.event_json,'$.status') IN (
                         'pending_verification','handling','pending_review'
                     )
-                    ORDER BY json_extract(last.event_json,'$.created_at'), first.alarm_id
+                    ORDER BY json_extract(first.event_json,'$.created_at') ASC, first.alarm_id ASC
                 """).fetchall()
         except sqlite3.OperationalError as exc:
-            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
+            raise _map_operational_error(exc, "值班跟踪库繁忙，请稍后重试。") from exc
 
         visible: dict[str, bool] = {}
         authorized_items: list[dict[str, Any]] = []

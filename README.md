@@ -109,6 +109,13 @@ $env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 docker compose up -d --build --wait
 ```
 
+注意事项：
+
+- **宿主机 Qwen3/vLLM**：容器内 `127.0.0.1` 指容器自身。Compose 默认 `LLM_BASE_URL=http://host.docker.internal:8000/v1` 并配置 `extra_hosts: host-gateway`；若把地址写回回环且 `LLM_MODE=openai`，启动守卫会报错退出，不会静默降级为离线模式。
+- **旧数据卷升级**：`seed` 每次 `up` 都会尝试灌数；旧卷样例与新版不一致时只告警、api 用已有卷数据继续启动（`SEED_STRICT=true` 可恢复严格失败）。`sql/` 初始化脚本只在空卷首次执行，已有卷改 `READER_PASSWORD` 不会自动改库内密码，需手动 `ALTER ROLE alarm_reader PASSWORD '...';` 或重跑幂等的 `sql/02-reader.sql`。
+- **local_bge**：默认 `EMBEDDING_MODE=offline`。启用本地 BGE 需在 `.env` 设 `INSTALL_BGE=true`、`EMBEDDING_MODE=local_bge`、`EMBEDDING_DIM=512` 并用 `BGE_MODEL_HOST_PATH` 指向宿主机权重目录；缺依赖或权重时启动守卫明确报错。
+- **`.env.example`** 复制为 `.env` 即可零密钥本地启动（离线存储 + mock LLM + 离线向量，口令为公开演示占位，对外前必须更换）。
+
 启动后即可直接演示完整闭环：
 - **一体化 Web 控制台**（SSE 排障 + 控制硬中断 + 值班交接簿 + 主管复查）：`http://127.0.0.1:8080/`
 - **OpenAPI / 健康探针 / 指标**：`http://127.0.0.1:8080/docs` · `/readyz` · `/metrics`

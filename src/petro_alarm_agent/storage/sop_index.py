@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable
 from threading import Lock
 from typing import Any
@@ -18,10 +20,23 @@ def sop_text(doc: SOPDocument) -> str:
     return " ".join((doc.title, doc.section, doc.content))
 
 
+def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
+    """逐行 L2 归一化（56）；零向量无法定义余弦方向，直接拒绝而非静默参与点积。"""
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    if not np.isfinite(matrix).all() or bool((norms <= 1e-12).any()):
+        raise StorageError("规程向量包含 NaN/Inf 或零向量，请重建索引。")
+    return (matrix / norms).astype(np.float32)
+
+
+def _normalize_vector(vector: np.ndarray) -> np.ndarray:
+    arr = np.asarray(vector, dtype=np.float32).reshape(-1)
+    return _normalize_rows(arr.reshape(1, -1))[0]
+
+
 def _validate_stored_vectors(
     docs: list[SOPDocument], raw_vectors: list[Any]
 ) -> np.ndarray:
-    """全量校验所有已存储文档向量的维度一致性与有限数值，拒绝 NaN/Inf 或残缺向量。"""
+    """校验给定文档集的存储向量并返回归一化矩阵（56/69：只验调用方过滤后的集合）。"""
     if not raw_vectors:
         raise StorageError("规程索引缺少已存储的向量数据，请重建索引。")
     # 兼容外部自定义回调仅传首篇一维向量的旧调用方式
@@ -49,74 +64,141 @@ def _validate_stored_vectors(
             raise StorageError(
                 f"规程 {doc_id} 包含 NaN/Inf 非法向量数值，拒绝执行检索。"
             )
+        if float(np.linalg.norm(arr)) <= 1e-12:
+            doc_id = docs[idx].doc_id if idx < len(docs) else f"#{idx}"
+            raise StorageError(f"规程 {doc_id} 是零向量，无法计算余弦相似度，请重建索引。")
         checked.append(arr)
-    return np.stack(checked, axis=0)
+    return _normalize_rows(np.stack(checked, axis=0))
+
+
+def _corpus_fingerprint(docs: list[SOPDocument], raw_vectors: list[Any]) -> str:
+    """语料指纹（55）：文档身份/文本/类型/故障码与存储向量任一变化都使缓存失效。"""
+    digest = hashlib.sha256()
+    for doc in docs:
+        digest.update(doc.doc_id.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(sop_text(doc).encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(doc.device_type.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(",".join(sorted(doc.fault_codes)).encode("utf-8"))
+        digest.update(b"\n")
+    digest.update(json.dumps(raw_vectors, default=str, separators=(",", ":")).encode("utf-8"))
+    return digest.hexdigest()
 
 
 class SOPIndex:
-    """知识库向量适配器：建库与检索保持同一编码器空间，并全量校验向量维度与有限性。"""
+    """知识库向量适配器：建库与检索保持同一编码器空间，语料指纹变化即重新校验（55）。"""
 
     def __init__(self, client: EmbeddingClient):
         self._client = client
-        self._ready = False
-        self._dimension: int | None = None
+        self._fingerprint: str | None = None
         self._lock = Lock()
 
     def embed_documents(self, documents: list[SOPDocument]) -> np.ndarray:
         texts = [sop_text(doc) for doc in documents]
         self._client.fit_corpus(texts)
-        vectors = np.asarray(self._client.embed_texts(texts))
-        if vectors.shape != (len(texts), self._client.dimension):
-            raise StorageError("生成的规程向量数量或维度不符合编码器约定。")
-        if not np.isfinite(vectors).all():
-            raise StorageError("生成的规程向量包含非法 NaN/Inf 数值。")
-        return vectors
+        vectors = np.asarray(self._client.embed_texts(texts), dtype=np.float32)
+        if vectors.size == 0:
+            return vectors.reshape(0, 0)
+        if vectors.ndim != 2 or vectors.shape[0] != len(documents):
+            raise StorageError("生成的规程向量形状与文档数不一致。")
+        normalized = _normalize_rows(vectors)
+        # 新建库后旧语料校验结论作废，下一次检索按新指纹重新核对（55）。
+        with self._lock:
+            self._fingerprint = None
+        return normalized
+
+    def verify_stored_embeddings(
+        self, docs: list[SOPDocument], raw_vectors: list[Any]
+    ) -> bool:
+        """核对存储 embedding 的维度、单位范数与当前编码器指纹（58）。
+
+        清单比对不能只看文本：向量被换成同维度随机数、旧模型向量或未归一化
+        向量时，文本清单仍相等但检索空间已经变了，必须判不一致。
+        """
+        if len(docs) != len(raw_vectors):
+            return False
+        if not docs:
+            return True
+        try:
+            stored = _validate_stored_vectors(docs, raw_vectors)
+            raw = np.asarray(raw_vectors, dtype=np.float64)
+            norms = np.linalg.norm(raw, axis=1)
+            if not bool(((norms > 0.99) & (norms < 1.01)).all()):
+                return False
+            expected = self.embed_documents(sorted(docs, key=lambda d: d.doc_id))
+        except (StorageError, ValueError, TypeError):
+            return False
+        # embed_documents 按 doc_id 排序重算；存储侧同样按 doc_id 对齐后逐行比对。
+        order = sorted(range(len(docs)), key=lambda i: docs[i].doc_id)
+        if expected.shape != stored.shape:
+            return False
+        return bool(np.allclose(stored[order], expected, atol=3e-3))
 
     def query(
         self,
         text: str,
         load_corpus: Callable[[], tuple[list[SOPDocument], list[Any]]],
+        *,
+        include: Callable[[SOPDocument], bool] | None = None,
     ) -> np.ndarray | None:
+        """返回归一化查询向量。
+
+        每次都重新加载语料并比对指纹（55），不再首查后永不失效；向量完整性
+        只校验 include 过滤后的集合（69），过滤外规程的坏向量不阻断本次检索。
+        离线 LSA 仍按全量语料拟合，因为存储向量就是在全量语料上生成的。
+        """
         with self._lock:
-            if not self._ready:
-                docs, stored_raw = load_corpus()
-                if not docs:
-                    return None
-                stored_matrix = _validate_stored_vectors(docs, stored_raw)
+            docs, stored_raw = load_corpus()
+            if not docs:
+                self._fingerprint = None
+                return None
+            selected = [
+                (doc, vec)
+                for doc, vec in zip(docs, stored_raw, strict=False)
+                if include is None or include(doc)
+            ]
+            if include is not None and not selected:
+                return None
+            if len(stored_raw) != len(docs):
+                raise StorageError("规程文档数与存储向量数不一致，请核对知识库完整性。")
+            # 过滤集向量每次都校验（69）：泵类通过不能替机器人类的坏向量背书；
+            # 拟合/空间核对只在语料指纹变化时重做（55），不重复 fit。
+            stored_matrix = _validate_stored_vectors(
+                [doc for doc, _ in selected], [vec for _, vec in selected]
+            )
+            fingerprint = _corpus_fingerprint(docs, stored_raw)
+            if fingerprint != self._fingerprint:
                 expected_dim = int(stored_matrix.shape[1])
-                # 旧自定义加载器可能只有首篇向量；两种内置后端始终提供全量矩阵。
-                texts = [sop_text(doc) for doc in docs]
-                check_texts = texts[:len(stored_matrix)]
+                sample = stored_matrix[0]
+                selected_docs = [doc for doc, _ in selected]
+
                 if isinstance(self._client, OfflineLSAEmbeddingClient):
-                    self._client.fit_corpus(texts)
+                    self._client.fit_corpus([sop_text(doc) for doc in docs])
 
-                def matches(client: EmbeddingClient) -> bool:
-                    check = np.asarray(client.embed_texts(check_texts))
-                    return (
-                        check.shape == stored_matrix.shape
-                        and np.isfinite(check).all()
-                        and np.allclose(check, stored_matrix, atol=3e-3)
+                # 仅以文档编码（不加 query instruction）核对向量空间一致性
+                check = _normalize_vector(
+                    self._client.embed_texts([sop_text(selected_docs[0])])[0]
+                )
+                if (
+                    check.size == expected_dim
+                    and isinstance(self._client, OfflineLSAEmbeddingClient)
+                    and not np.allclose(check, sample, atol=2e-3)
+                ):
+                    legacy = OfflineLSAEmbeddingClient(dimension=expected_dim, min_df=2)
+                    legacy.fit_corpus([sop_text(doc) for doc in docs])
+                    legacy_check = _normalize_vector(
+                        legacy.embed_texts([sop_text(selected_docs[0])])[0]
                     )
+                    if np.allclose(legacy_check, sample, atol=2e-3):
+                        self._client = legacy
+                        check = legacy_check
 
-                if not matches(self._client):
-                    if isinstance(self._client, OfflineLSAEmbeddingClient):
-                        legacy = OfflineLSAEmbeddingClient(dimension=expected_dim, min_df=2)
-                        legacy.fit_corpus(texts)
-                        if matches(legacy):
-                            self._client = legacy
-                        else:
-                            raise StorageError(
-                                "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
-                            )
-                    else:
-                        raise StorageError(
-                            "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
-                        )
-                self._dimension = expected_dim
-                self._ready = True
-        q_vec = np.asarray(self._client.embed_query(text))
-        if q_vec.shape != (self._dimension,):
-            raise StorageError("查询向量维度与已存储索引不一致。")
-        if not np.isfinite(q_vec).all():
-            raise StorageError("查询向量包含非法 NaN/Inf 数值。")
+                if check.size != expected_dim or not np.allclose(check, sample, atol=3e-3):
+                    raise StorageError(
+                        "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
+                    )
+                self._fingerprint = fingerprint
+        q_vec = _normalize_vector(self._client.embed_query(text))
         return q_vec

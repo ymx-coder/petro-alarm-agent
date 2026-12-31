@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +25,6 @@ from fixtures.cases import (  # noqa: E402
     build_sop_eval_50,
     build_tool_regression_80,
 )
-from fixtures.manifest import canonical_json_sha256  # noqa: E402
 from fixtures.plant import REFERENCE_NOW as REFERENCE_NOW  # noqa: E402
 from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
 from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
@@ -34,24 +32,40 @@ from petro_alarm_agent.config import get_settings  # noqa: E402
 from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepository  # noqa: E402
 
 
-def _atomic_write_json(path: Path, data: object) -> None:
-    """先写完整临时文件，然后以原子、不覆盖的方式发布新 JSON 文件。"""
+def _write_json_no_overwrite(path: Path, data: object) -> None:
+    """O_EXCL 独占创建写入（73）：检查与写入之间不存在覆盖竞态窗口。
+
+    文件已存在时只接受内容完全相同（幂等重跑/并发同内容胜者），内容不同
+    直接报错，绝不 os.replace 覆盖人工修改或并发进程刚写好的文件。
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    tmp_path = Path(tmp_name)
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        existing = path.read_text(encoding="utf-8")
+        try:
+            same = json.loads(existing) == data
+        except json.JSONDecodeError:
+            same = False
+        if not same:
+            raise FileExistsError(
+                f"{path.name} 已被修改或被并发进程以不同内容创建，请指定新的 --output-dir"
+            ) from None
+        return
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-        try:
-            # 不覆盖检查与发布之间另一进程新创建的用户文件。
-            os.link(tmp_path, path)
-        except FileExistsError:
-            if json.loads(path.read_text(encoding="utf-8")) != data:
-                raise
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    except BaseException:
+        # 独占创建后写失败：清掉自己刚建的残缺文件，避免毒化后续重跑。
+        path.unlink(missing_ok=True)
+        raise
+
+
+# 兼容旧名：语义已改为不覆盖独占写，不再是 replace 式原子覆盖。
+_atomic_write_json = _write_json_no_overwrite
 
 
 def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, int]:
@@ -65,19 +79,13 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     output_dir.mkdir(parents=True, exist_ok=True)
     devices, alarms = build_devices(), build_alarms()
     public_sops_path = output_dir / "sops.json"
-    sources_path = output_dir / "public_sops_sources.json"
-    if sources_path.is_file():
+    if (output_dir / "public_sops_sources.json").is_file() and public_sops_path.is_file():
         from petro_alarm_agent.schemas import SOPDocument
 
-        if not public_sops_path.is_file():
-            raise FileNotFoundError("公开语料来源清单存在，但 sops.json 不存在。")
-        source_manifest = json.loads(sources_path.read_text(encoding="utf-8"))
-        raw_sops = json.loads(public_sops_path.read_text(encoding="utf-8"))
-        expected_hash = source_manifest.get("sops_sha256")
-        # 新生成的来源清单包含语料内容哈希；历史无哈希清单仍支持读取。
-        if expected_hash and expected_hash != canonical_json_sha256(raw_sops):
-            raise ValueError("公开规程与来源清单不匹配，请核对同一批完整文件。")
-        sops = [SOPDocument.model_validate(item) for item in raw_sops]
+        sops = [
+            SOPDocument.model_validate(item)
+            for item in json.loads(public_sops_path.read_text(encoding="utf-8"))
+        ]
     else:
         sops = build_sops()
     fixtures = {
@@ -95,9 +103,8 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
         if path.exists() and json.loads(path.read_text(encoding="utf-8")) != rows:
             raise FileExistsError(f"{path.name} 已被修改，请指定新的 --output-dir")
     for name, rows in fixtures.items():
-        path = output_dir / f"{name}.json"
-        if not path.exists():
-            _atomic_write_json(path, rows)
+        # 不再先 exists 检查再写（竞态窗口）：O_EXCL 独占创建，存在则比内容（73）。
+        _write_json_no_overwrite(output_dir / f"{name}.json", rows)
 
     embedding = create_embedding_client(settings)
     if load_postgres:

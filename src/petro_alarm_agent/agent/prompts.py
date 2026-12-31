@@ -27,7 +27,11 @@ def _validate_bundle(data: Any, source_label: str) -> dict[str, Any]:
 
 
 @lru_cache(maxsize=32)
-def _load_bundle_cached(prompts_dir_str: str, version: str) -> dict[str, Any]:
+def _load_bundle_cached(
+    prompts_dir_str: str, version: str, mtime_ns: int, size: int
+) -> dict[str, Any]:
+    # mtime_ns/size 参与缓存键：提示词文件更新后旧缓存自动失效，无需重启进程。
+    _ = (mtime_ns, size)
     base_dir = Path(prompts_dir_str).resolve()
     target = (base_dir / f"{version}.json").resolve()
     if target.parent != base_dir:
@@ -48,7 +52,17 @@ def _load_bundle_cached(prompts_dir_str: str, version: str) -> dict[str, Any]:
 
 
 def load_prompt_bundle(prompts_dir: Path, version: str = "v2_final") -> dict[str, Any]:
-    """从 prompts 目录或内置包资源加载指定版本的系统提示词与工具定义，返回深拷贝防缓存污染。"""
+    """从 prompts 目录或内置包资源加载指定版本的系统提示词与工具定义，返回深拷贝防缓存污染。
+
+    每次调用先 stat 目标文件，把 mtime/size 带入缓存键，文件被更新后立即读到新内容。
+    """
     clean_version = _validate_prompt_version(version)
-    cached = _load_bundle_cached(str(Path(prompts_dir).resolve()), clean_version)
+    base_dir = Path(prompts_dir).resolve()
+    target = base_dir / f"{clean_version}.json"
+    try:
+        stat = target.stat()
+        mtime_ns, size = stat.st_mtime_ns, stat.st_size
+    except OSError:
+        mtime_ns, size = -1, -1
+    cached = _load_bundle_cached(str(base_dir), clean_version, mtime_ns, size)
     return copy.deepcopy(cached)

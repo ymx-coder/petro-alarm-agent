@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -27,6 +30,33 @@ _DEFAULT_BGE_CANDIDATE_DIRS: tuple[Path, ...] = (
 )
 _LOCAL_LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
 _RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+_MAX_EMBEDDING_RESPONSE_BYTES = 16 * 1024 * 1024
+_MAX_RETRY_AFTER_SECONDS = 30.0
+
+
+def _retry_after_seconds(headers: Any) -> float | None:
+    """解析 Retry-After（秒数或 HTTP 日期），无/非法时返回 None。"""
+    raw = None
+    try:
+        raw = headers.get("Retry-After") or headers.get("retry-after")
+    except Exception:
+        return None
+    if not raw:
+        return None
+    raw = str(raw).strip()
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(raw)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
 def is_local_base_url(base_url: str) -> bool:
@@ -193,6 +223,7 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         strict: bool = False,
         max_retries: int = 2,
         retry_backoff_seconds: float = 0.2,
+        max_response_bytes: int = _MAX_EMBEDDING_RESPONSE_BYTES,
     ) -> None:
         self._strict = strict
         self._base_url = base_url.rstrip("/")
@@ -203,6 +234,7 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         self._fallback = fallback or OfflineLSAEmbeddingClient(dimension=dimension)
         self._max_retries = max(0, max_retries)
         self._retry_backoff = max(0.0, retry_backoff_seconds)
+        self._max_response_bytes = max(1024, int(max_response_bytes))
         self.mode = "openai_compatible"
 
     def fit_corpus(self, texts: list[str]) -> None:
@@ -246,11 +278,26 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
                 f"向量接口形状 {arr.shape} 与预期 ({expected_count}, {self.dimension}) 不符或含非法数值。"
                 "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
             )
-        # 使用 float64 累加平方和，避免有限的 float32 元素在求范数时溢出。
-        wide = arr.astype(np.float64)
-        norms = np.linalg.norm(wide, axis=1, keepdims=True)
+        norms = np.linalg.norm(arr, axis=1, keepdims=True)
         norms = np.where(norms > 1e-8, norms, 1.0)
-        return (wide / norms).astype(np.float32)
+        return arr / norms
+
+    def _post_limited(
+        self, client: httpx.Client, headers: dict[str, str], payload: dict[str, Any]
+    ) -> tuple[int, Any, bytes]:
+        chunks: list[bytes] = []
+        total = 0
+        with client.stream(
+            "POST", f"{self._base_url}/embeddings", headers=headers, json=payload
+        ) as resp:
+            for chunk in resp.iter_bytes():
+                total += len(chunk)
+                if total > self._max_response_bytes:
+                    raise ValueError(
+                        f"向量接口响应体超过上限 {self._max_response_bytes} 字节，已中止读取。"
+                    )
+                chunks.append(chunk)
+            return resp.status_code, resp.headers, b"".join(chunks)
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
@@ -264,24 +311,45 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
             with httpx.Client(timeout=self._timeout) as client:
                 for attempt in range(self._max_retries + 1):
                     try:
-                        resp = client.post(
-                            f"{self._base_url}/embeddings", headers=headers, json=payload
+                        # 流式限字节读取，超大响应在读入内存前中止。
+                        status, resp_headers, raw_body = self._post_limited(
+                            client, headers, payload
                         )
-                        if (
-                            resp.status_code in _RETRYABLE_STATUS_CODES
-                            and attempt < self._max_retries
-                        ):
-                            time.sleep(self._retry_backoff * (attempt + 1))
+                        if status in _RETRYABLE_STATUS_CODES and attempt < self._max_retries:
+                            delay = self._retry_backoff * (attempt + 1)
+                            retry_after = _retry_after_seconds(resp_headers)
+                            if retry_after is not None:
+                                delay = max(
+                                    delay, min(retry_after, _MAX_RETRY_AFTER_SECONDS)
+                                )
+                            time.sleep(delay)
                             continue
-                        resp.raise_for_status()
-                        body = resp.json()
+                        if status >= 400:
+                            request = httpx.Request(
+                                "POST",
+                                f"{self._base_url}/embeddings",
+                                headers=headers,
+                            )
+                            response = httpx.Response(
+                                status, content=raw_body[:4096], request=request
+                            )
+                            raise httpx.HTTPStatusError(
+                                f"向量接口返回 HTTP {status}",
+                                request=request,
+                                response=response,
+                            )
+                        body = json.loads(raw_body.decode("utf-8", errors="replace"))
                         break
-                    except httpx.TimeoutException:
+                    except httpx.TransportError:
+                        # 超时之外的瞬时网络错误（连接重置、读错误等）同样重试。
                         if attempt < self._max_retries:
                             time.sleep(self._retry_backoff * (attempt + 1))
                             continue
                         raise
-            return self._parse_response_vectors(body, len(texts))
+            vectors = self._parse_response_vectors(body, len(texts))
+            # 远程恢复成功后 mode 必须恢复，不能永久停留在降级标注。
+            self.mode = "openai_compatible"
+            return vectors
         except StorageError:
             raise
         except Exception as exc:

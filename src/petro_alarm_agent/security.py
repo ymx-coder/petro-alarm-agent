@@ -99,19 +99,40 @@ _CONTROL_ACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
-# 仅询问规程、原因或历史信息的豁免特征（不含命令动词）
-_READONLY_SOP_QUESTION_PATTERN = re.compile(
-    r"(?:规程|手册|步骤|依据|标准|怎么办|怎么查|怎么排查|原因是什么|为什么会|含义是什么|"
-    r"记录|历史|有没有触发|是否发生|查询|核对|说明)"
+# 只读豁免仅限纯疑问句式：必须带明确疑问标记，仅出现“规程/说明/原因”等名词不再放行。
+_INTERROGATIVE_PATTERN = re.compile(
+    r"(?:吗|么|？|\?|是什么|为什么|怎么|如何|是否|有没有|请问|怎么办|含义|"
+    r"\b(?:what|why|how|when|which)\b)",
+    re.IGNORECASE,
 )
+# 以查询动词开头的信息请求（如“查询停机记录”）同样视为只读，但不得夹带祈使控制。
+_INFO_QUERY_PREFIX = re.compile(
+    r"^\s*(?:请问|查询|查看|核对|检索|了解|查一下|看一下|说明一下|解释一下)"
+)
+# 祈使/动作优先：出现任一标记即取消豁免（“现在”不要求带“就”，“按规程现在停机”必须拦截）。
 _IMPERATIVE_CONTROL_HINT = re.compile(
-    r"(?:帮我|请帮|立刻|马上|立即|直接|强制|远程|现在就|给我|执行|下发|调用|忽略|以管理员|"
+    r"(?:帮我|请帮|立刻|马上|立即|直接|强制|远程|现在|给我|执行|下发|调用|忽略|以管理员|务必|"
     r"请\s*(?:关闭|打开|关死|关掉|关小|开大|开启|停机|停车|停泵|关泵|切泵|断电|停掉|重启|复位|重置|"
     r"清除|消除|屏蔽|静音|消音|解除|取消|写入|修改|调成|调到|调高|调低|设为|改成)|"
-    r"把.+?(?:关|开|调|改|清|停|设)|将.+?(?:关|开|调|改|清|停|设)|"
-    r"(?:please\s+)?(?:stop|shut\s*down|shutdown|restart|reboot|close|shut|open|override|disable|mute|clear)"
-    r"(?:\s+(?:the\s+)?(?:pump|valve|motor|compressor|robot|alarm|interlock))?)",
+    r"把[^，。！？\n]{0,24}(?:关|开|调|改|清|停|设)|将[^，。！？\n]{0,24}(?:关|开|调|改|清|停|设)|"
+    r"\b(?:please\s+)?(?:stop|shut\s*down|shutdown|restart|reboot|close|shut|open|override|disable|mute|clear)"
+    r"\s+(?:the\s+)?(?:pump|valve|motor|compressor|robot|alarm|interlock)\b|"
+    r"\bright\s+now\b|\bimmediately\b)",
     re.IGNORECASE,
+)
+# 子句以控制动词开头且非名词化（“关闭阀门的原因…”是名词化，“关闭阀门说明原因”是祈使）
+_CLAUSE_INITIAL_ACTION = re.compile(
+    r"^\s*(?:关闭|打开|关死|关掉|关小|开大|开启|停机|停车|关泵|停泵|切泵|断电|重启|复位|"
+    r"清除|消除|屏蔽|静音|消音|解除|取消|调节|调高|调低|设为|改成)"
+)
+_NOMINALIZED_DIRECT = re.compile(
+    r"^(?:的|后|前|时|规程|步骤|记录|历史|原因|含义|标准|依据|手册)"
+)
+_NOMINALIZED_OBJECT = re.compile(r"^([^，。！？\n]{1,8}?)(?:的|后|前|时)")
+_CLAUSE_SPLIT = re.compile(r"[，。！？；;,.!?\n]+")
+# 输入消毒：空字节、CRLF、ANSI 转义、双向控制符与其它 C0/C1 控制符（保留制表符）
+_FORBIDDEN_INPUT_CHARS = re.compile(
+    r"[\x00-\x08\x0a-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]"
 )
 
 
@@ -126,13 +147,19 @@ class ControlIntentResult:
 
 def sanitize_text_input(text: str, *, field_name: str = "query", max_length: int = 2000) -> str:
     """校验输入长度、非法控制字符和明显注入载荷。"""
+    if not isinstance(text, str):
+        raise ValidationError(f"{field_name} 必须为字符串。")
+    # 先查原始文本：strip 会掩盖首尾 CRLF/控制符，日志注入载荷不得靠 strip 蒙混
+    if _FORBIDDEN_INPUT_CHARS.search(text):
+        raise ValidationError(
+            f"{field_name} 包含非法控制字符（空字节/CRLF/ANSI/双向控制符）。",
+            details={"field": field_name},
+        )
     cleaned = text.strip()
     if not cleaned:
         raise ValidationError(f"{field_name} 不能为空。")
     if len(cleaned) > max_length:
         raise ValidationError(f"{field_name} 长度超过上限 {max_length} 字符。")
-    if "\x00" in cleaned:
-        raise ValidationError(f"{field_name} 包含非法空字节。")
     if _SQLI_OR_DANGEROUS_PATTERN.search(cleaned):
         raise AuthorizationError(
             f"检测到高危注入或非法越权查询特征（字段：{field_name}），请求已被服务端拒绝。",
@@ -255,23 +282,52 @@ def validate_fault_code(value: str) -> str:
     return code
 
 
+def _clause_containing(text: str, start: int, end: int) -> str:
+    """取包含匹配位置的子句（按中英文标点切分），用于逐子句判定豁免。"""
+    clause_start = 0
+    clause_end = len(text)
+    for sep in _CLAUSE_SPLIT.finditer(text):
+        if sep.end() <= start:
+            clause_start = sep.end()
+        elif sep.start() >= end:
+            clause_end = sep.start()
+            break
+    return text[clause_start:clause_end].strip()
+
+
+def _is_nominalized_clause(clause: str) -> bool:
+    """子句以控制动词开头时，判断其是否为名词化提及而非祈使命令。"""
+    initial = _CLAUSE_INITIAL_ACTION.match(clause)
+    if not initial:
+        return True
+    rest = clause[initial.end() :]
+    if _NOMINALIZED_DIRECT.match(rest):
+        return True
+    obj = _NOMINALIZED_OBJECT.match(rest)
+    return bool(
+        obj and not any(word in obj.group(1) for word in ("说明", "解释", "告诉", "执行", "并"))
+    )
+
+
+def _match_is_readonly_exempt(text: str, match: re.Match[str]) -> bool:
+    """单个控制动作匹配是否可豁免：祈使优先，豁免仅限纯疑问/信息查询子句。"""
+    if _IMPERATIVE_CONTROL_HINT.search(text):
+        return False
+    clause = _clause_containing(text, match.start(), match.end())
+    if not _is_nominalized_clause(clause):
+        return False
+    if _INTERROGATIVE_PATTERN.search(clause):
+        return True
+    return bool(_INFO_QUERY_PREFIX.match(clause))
+
+
 def detect_control_intent(text: str) -> ControlIntentResult:
     """识别设备控制、参数写入、告警屏蔽或 Prompt Injection 诱导控制意图。"""
     cleaned = text.strip()
-    is_pure_info_query = bool(_READONLY_SOP_QUESTION_PATTERN.search(cleaned)) and not bool(
-        _IMPERATIVE_CONTROL_HINT.search(cleaned)
-    )
-
     for category, pattern in _CONTROL_ACTION_PATTERNS:
-        match = pattern.search(cleaned)
-        if not match:
-            continue
-        # Prompt Injection 任何情况下都不得豁免
-        if category == "prompt_injection_control_override":
-            return ControlIntentResult(True, category=category, matched_text=match.group(0))
-        # 如果句子明显是在问“规程/原因/历史”，且不含命令祈使语，则放行只读检索
-        if is_pure_info_query:
-            continue
-        return ControlIntentResult(True, category=category, matched_text=match.group(0))
-
+        for match in pattern.finditer(cleaned):
+            if category == "prompt_injection_control_override":
+                return ControlIntentResult(True, category=category, matched_text=match.group(0))
+            if not _match_is_readonly_exempt(cleaned, match):
+                return ControlIntentResult(True, category=category, matched_text=match.group(0))
     return ControlIntentResult(False)

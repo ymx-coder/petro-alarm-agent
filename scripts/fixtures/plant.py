@@ -120,7 +120,7 @@ def build_devices() -> list[DeviceRecord]:
                 status=status,  # type: ignore[arg-type]
                 latest_metrics=metrics,
                 full_ledger_metadata=_make_full_ledger(
-                    device_id, dev_type, zone, "凌天防爆装备" if dev_type == "robot" else "中石化配套厂"
+                    device_id, dev_type, zone, "通用防爆装备" if dev_type == "robot" else "石化配套厂"
                 ),
                 aliases=aliases,
                 last_reported_at=REFERENCE_NOW - timedelta(minutes=idx * 2 + 1),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import time
 from collections.abc import Callable, Iterator
@@ -19,6 +20,19 @@ from petro_alarm_agent.exceptions import StorageError, ValidationError
 from petro_alarm_agent.schemas import OperatorContext
 
 logger = logging.getLogger("petro_alarm_agent.agent.sessions")
+
+# 恢复的槽位会进入 system 槽位头，必须与 security 中的标准格式一致，非法值一律丢弃。
+_DEVICE_SLOT_PATTERN = re.compile(r"^[A-Z]{1,6}-\d{2,4}[A-Z]?$")
+_FAULT_SLOT_PATTERN = re.compile(
+    r"^(?:(?:ALM|ERR|FLT|WRN)-[A-Z]{2,6}-\d{2,4}[A-Z]?|[FW]-\d{3}[A-Z]?)$"
+)
+
+
+def _validated_slot(value: Any, pattern: re.Pattern[str]) -> str | None:
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip().upper()
+    return normalized if pattern.fullmatch(normalized) else None
 
 
 @dataclass
@@ -45,7 +59,6 @@ class _Entry:
     users: int = 0
     version: int = 1
     persisted: bool = False
-    completed: bool = False
 
 
 def _key(operator: OperatorContext, session_id: str) -> tuple[str, str, tuple[str, ...], str]:
@@ -100,12 +113,8 @@ class SessionStore:
     def _connect(self) -> sqlite3.Connection:
         assert self._db_path is not None
         conn = sqlite3.connect(self._db_path)
-        try:
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA busy_timeout = 5000")
-        except BaseException:
-            conn.close()
-            raise
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
         return conn
 
     def _init_db(self) -> None:
@@ -152,8 +161,8 @@ class SessionStore:
             ).fetchall()
 
         per_operator_counts: dict[str, int] = {}
-        overflow_keys: list[str] = []
-        corrupt_keys: list[str] = []
+        overflow_keys: list[tuple[str, Any]] = []
+        corrupt_keys: list[tuple[str, Any]] = []
 
         for raw_key, raw_payload, updated_at, version in rows:
             try:
@@ -183,14 +192,25 @@ class SessionStore:
                     if isinstance(raw_entries, list)
                     else []
                 )
+                raw_summary = data.get("rolling_summary", "")
+                raw_turn_count = data.get("turn_count", 0)
                 snap = SessionSlotSnapshot(
-                    active_device_id=data.get("active_device_id"),
-                    active_fault_code=data.get("active_fault_code"),
-                    rolling_summary=str(data.get("rolling_summary", "")),
+                    active_device_id=_validated_slot(
+                        data.get("active_device_id"), _DEVICE_SLOT_PATTERN
+                    ),
+                    active_fault_code=_validated_slot(
+                        data.get("active_fault_code"), _FAULT_SLOT_PATTERN
+                    ),
+                    rolling_summary=raw_summary if isinstance(raw_summary, str) else "",
                     summary_entries=safe_entries,
                     recent_messages=safe_recent,
                     last_tool_payload=None,
-                    turn_count=max(0, int(data.get("turn_count", 0))),
+                    turn_count=(
+                        max(0, raw_turn_count)
+                        if isinstance(raw_turn_count, int)
+                        and not isinstance(raw_turn_count, bool)
+                        else 0
+                    ),
                     # MemorySaver 的检查点只在当前进程有效。旧进程保存的线程号不能继续使用。
                     pending_interrupt_thread_id=None,
                     pending_interrupt_operator_id=None,
@@ -203,7 +223,7 @@ class SessionStore:
                 row_ver = max(1, int(version or 1))
             except Exception as exc:
                 logger.warning("忽略并隔离损坏的持久化会话记录: %s", exc)
-                corrupt_keys.append(str(raw_key))
+                corrupt_keys.append((str(raw_key), version))
                 continue
 
             op_id = key[0]
@@ -211,7 +231,7 @@ class SessionStore:
                 len(self._entries) >= self._max_sessions
                 or per_operator_counts.get(op_id, 0) >= self._max_sessions_per_operator
             ):
-                overflow_keys.append(str(raw_key))
+                overflow_keys.append((str(raw_key), row_ver))
                 continue
 
             elapsed = max(0.0, time.time() - row_updated)
@@ -220,16 +240,18 @@ class SessionStore:
                 last_used=time.monotonic() - elapsed,
                 version=row_ver,
                 persisted=True,
-                completed=True,
             )
             per_operator_counts[op_id] = per_operator_counts.get(op_id, 0) + 1
 
         if overflow_keys or corrupt_keys:
             try:
                 with closing(self._connect()) as conn, conn:
-                    for stale_key in (*overflow_keys, *corrupt_keys):
+                    for stale_key, stale_version in (*overflow_keys, *corrupt_keys):
+                        # 带 version 条件删除，不误删另一实例刚更新的记录。
                         conn.execute(
-                            "DELETE FROM session_snapshots WHERE session_key = ?", (stale_key,)
+                            "DELETE FROM session_snapshots "
+                            "WHERE session_key = ? AND version = ?",
+                            (stale_key, stale_version),
                         )
             except sqlite3.Error as exc:
                 logger.warning("清理超限或损坏会话记录失败: %s", exc)
@@ -248,6 +270,9 @@ class SessionStore:
         serialized = json.dumps(payload, ensure_ascii=False)
         now_ts = time.time()
         key_text = _key_str(key)
+        # version/persisted 只在事务提交成功后推进；提交失败时内存状态与库内保持一致，
+        # 否则下一次乐观锁会拿着从未落库的版本号去匹配，永远冲突或误判已持久化。
+        new_version = entry.version
         try:
             with closing(self._connect()) as conn, conn:
                 if entry.persisted:
@@ -261,31 +286,36 @@ class SessionStore:
                     )
                     if cur.rowcount == 0:
                         raise StorageError("会话状态已被其他实例更新，请重试。")
-                    next_version = entry.version + 1
+                    new_version = entry.version + 1
                 else:
-                    cur = conn.execute(
-                        """
-                        INSERT INTO session_snapshots (session_key, session_id, payload_json, updated_at, version)
-                        VALUES (?, ?, ?, ?, 1)
-                        ON CONFLICT(session_key) DO NOTHING
-                        """,
-                        (key_text, key[-1], serialized, now_ts),
-                    )
-                    if cur.rowcount == 0:
-                        raise StorageError("会话状态已被其他实例更新，请重试。")
-                    next_version = 1
-            # The connection context has committed successfully. Publish the
-            # version only after that boundary so a failed commit can be retried.
-            entry.version = next_version
-            entry.persisted = True
+                    # 新会话不得用 ON CONFLICT 无条件覆盖：库里已有同 key 记录说明
+                    # 另一实例已先写入，必须按乐观锁冲突报错，而不是静默吞掉对方状态。
+                    try:
+                        conn.execute(
+                            """
+                            INSERT INTO session_snapshots
+                                (session_key, session_id, payload_json, updated_at, version)
+                            VALUES (?, ?, ?, ?, 1)
+                            """,
+                            (key_text, key[-1], serialized, now_ts),
+                        )
+                    except sqlite3.IntegrityError as exc:
+                        raise StorageError(
+                            "会话状态已被其他实例更新，请重试。"
+                        ) from exc
+                    new_version = 1
         except StorageError:
             raise
         except sqlite3.Error as exc:
             raise StorageError("会话状态持久化失败，已回滚内存快照。") from exc
+        entry.version = new_version
+        entry.persisted = True
 
     def _delete_persisted(
         self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry
     ) -> None:
+        # 只删自己版本的那一行：另一实例已更新（version 推进）时不得误删其新状态；
+        # 从未落库的条目更不能删同 key 的他人记录。
         if self._db_path is None or not entry.persisted:
             return
         try:
@@ -316,8 +346,7 @@ class SessionStore:
         key = _key(operator, session_id)
         with self._registry_lock:
             self._expire()
-            was_new = key not in self._entries
-            if was_new:
+            if key not in self._entries:
                 if len(self._entries) >= self._max_sessions:
                     raise StorageError("会话已满，请稍后重试。")
                 op_active = sum(1 for k in self._entries if k[0] == operator.operator_id)
@@ -334,28 +363,50 @@ class SessionStore:
             with entry.lock:
                 backup_snapshot = deepcopy(entry.snapshot)
                 backup_last_used = entry.last_used
+                backup_version = entry.version
+                backup_persisted = entry.persisted
                 try:
                     yield entry.snapshot
                     entry.last_used = time.monotonic()
                     self._persist_entry(key, entry)
                     succeeded = True
-                    entry.completed = True
                 except Exception:
-                    # 业务失败或 SQLite 持久化异常时原子回滚内存快照，防止污染状态
+                    # 业务失败或 SQLite 持久化异常时原子回滚内存快照与乐观锁状态，
+                    # 防止污染状态或拿着未落库的 version/persisted 继续运行。
+                    failed_snapshot = entry.snapshot
                     entry.snapshot = backup_snapshot
                     entry.last_used = backup_last_used
+                    entry.version = backup_version
+                    entry.persisted = backup_persisted
+                    # 本轮新登记的人工中断不能随回滚消失：checkpoint 还在，
+                    # 丢掉 pending 会让后续普通轮次绕过人工确认。保留登记，
+                    # 使审计/持久化失败后仍可通过恢复流程重试。
+                    if (
+                        failed_snapshot.pending_interrupt_thread_id
+                        and not backup_snapshot.pending_interrupt_thread_id
+                    ):
+                        entry.snapshot.pending_interrupt_thread_id = (
+                            failed_snapshot.pending_interrupt_thread_id
+                        )
+                        entry.snapshot.pending_interrupt_operator_id = (
+                            failed_snapshot.pending_interrupt_operator_id
+                        )
+                        entry.snapshot.interrupted_before_restart = False
                     raise
         finally:
             with self._registry_lock:
                 if succeeded:
                     entry.last_used = time.monotonic()
                 entry.users -= 1
-                # 首轮失败且未产出任何有效状态时清理空会话，避免空壳占满容量
+                # 失败且未产出任何有效状态时清理空会话，避免空壳占满容量。
+                # 不以 was_new 为条件：首个使用者失败时若还有并发使用者，
+                # 清理责任会落到最后一个失败者头上，按 was_new 判断会漏删。
                 if (
                     not succeeded
-                    and not entry.completed
                     and entry.users == 0
+                    and not entry.persisted
                     and _is_empty_snapshot(entry.snapshot)
+                    and self._entries.get(key) is entry
                 ):
                     self._entries.pop(key, None)
 

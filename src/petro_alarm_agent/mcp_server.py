@@ -42,6 +42,31 @@ SUPPORTED_MCP_PROTOCOL_VERSIONS: tuple[str, ...] = (
     "2025-11-25",
 )
 MAX_STDIO_LINE_CHARS = 256 * 1024
+# 超长行丢弃上限：超过后无法再同步到行边界，直接终止流而非无限拖住
+MAX_DISCARD_CHARS = 4 * 1024 * 1024
+
+
+def sanitize_mcp_text(text: str) -> str:
+    """替换孤代理字符，避免输出 encode 阶段崩溃（合法代理对已由 JSON 解析合并）。"""
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
+def sanitize_mcp_payload(value: Any) -> Any:
+    """递归消毒响应中的字符串（含键与请求 id 回显）。"""
+    if isinstance(value, str):
+        return sanitize_mcp_text(value)
+    if isinstance(value, dict):
+        return {
+            sanitize_mcp_text(k) if isinstance(k, str) else k: sanitize_mcp_payload(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [sanitize_mcp_payload(v) for v in value]
+    return value
+
+
+def _dumps_mcp(payload: Any) -> str:
+    return json.dumps(sanitize_mcp_payload(payload), ensure_ascii=False)
 
 _TOOL_DESCRIPTIONS: dict[str, str] = {
     "resolve_device": "根据设备简称或别名，在值班员授权分区内通过 pg_trgm 相似度筛选候选设备列表。",
@@ -85,6 +110,8 @@ class PetroReadonlyMCPServer:
         self._tools = tool_service
         self._operator = default_operator
         self._schemas = _load_json_schemas()
+        # 握手状态机：new -> awaiting_initialized -> ready
+        self._state = "new"
 
     def list_tools(self) -> list[dict[str, Any]]:
         return [
@@ -137,7 +164,7 @@ class PetroReadonlyMCPServer:
                 ]
             return {
                 "isError": False,
-                "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+                "content": [{"type": "text", "text": _dumps_mcp(data)}],
             }
         except PetroAgentError as exc:
             return {
@@ -146,15 +173,34 @@ class PetroReadonlyMCPServer:
             }
 
     def handle_jsonrpc(self, request: Any) -> dict[str, Any] | None:
+        """JSON-RPC 分发 + MCP 握手状态机。
+
+        - 通知（无 id）永不回复；notifications/initialized 推进状态机；
+        - 带 id 的 notifications/* 是请求，必须回复错误；
+        - initialize 只能成功一次，重复 initialize 回复错误；
+        - initialize 前 tools/list、tools/call 拒绝（ping 除外，规范允许）；
+        - initialize 成功后即可调用工具，initialized 通知到达后进入 ready。
+        """
         if not isinstance(request, dict):
             return {
                 "jsonrpc": "2.0",
                 "id": None,
                 "error": {"code": -32600, "message": "Invalid Request: expected JSON object"},
             }
-        req_id = request.get("id")
+        is_request = "id" in request
+        req_id = sanitize_mcp_payload(request.get("id"))
         method = request.get("method")
+        if request.get("jsonrpc") != "2.0":
+            if not is_request:
+                return None
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32600, "message": "Invalid Request: jsonrpc must be 2.0"},
+            }
         if not isinstance(method, str) or not method:
+            if not is_request:
+                return None
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -166,19 +212,39 @@ class PetroReadonlyMCPServer:
         elif isinstance(raw_params, dict):
             params = raw_params
         else:
+            if not is_request:
+                return None
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "error": {"code": -32602, "message": "Invalid params: expected JSON object"},
             }
 
-        if method == "notifications/initialized" or (
-            method.startswith("notifications/") and "id" not in request
-        ):
+        if method.startswith("notifications/"):
+            if is_request:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {
+                        "code": -32601,
+                        "message": f"Method not found: {method} is a notification",
+                    },
+                }
+            if method == "notifications/initialized" and self._state == "awaiting_initialized":
+                self._state = "ready"
+            return None
+        if not is_request:
+            # initialize/tools 等方法以通知形式发送不产生回复、也不推进状态机
             return None
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "initialize":
+            if self._state != "new":
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32600, "message": "Server already initialized"},
+                }
             requested_ver = params.get("protocolVersion")
             negotiated = (
                 requested_ver
@@ -186,6 +252,7 @@ class PetroReadonlyMCPServer:
                 and requested_ver in SUPPORTED_MCP_PROTOCOL_VERSIONS
                 else MCP_PROTOCOL_VERSION
             )
+            self._state = "awaiting_initialized"
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -195,8 +262,21 @@ class PetroReadonlyMCPServer:
                     "serverInfo": {"name": "petro-alarm-readonly-mcp", "version": "0.2.0"},
                 },
             }
+        if method in ("tools/list", "tools/call") and self._state == "new":
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {
+                    "code": -32002,
+                    "message": "Server not initialized: send initialize first",
+                },
+            }
         if method == "tools/list":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": self.list_tools()}}
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": sanitize_mcp_payload({"tools": self.list_tools()}),
+            }
         if method == "tools/call":
             raw_args = params.get("arguments")
             if raw_args is None:
@@ -210,8 +290,12 @@ class PetroReadonlyMCPServer:
                     "error": {"code": -32602, "message": "Invalid params: arguments must be object"},
                 }
             try:
-                result = self.call_tool(str(params.get("name", "")), args)
-                return {"jsonrpc": "2.0", "id": req_id, "result": result}
+                result = self.call_tool(sanitize_mcp_text(str(params.get("name", ""))), args)
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": sanitize_mcp_payload(result),
+                }
             except Exception as exc:
                 logger.exception("MCP tools/call 内部异常: %s", exc)
                 return {
@@ -222,7 +306,10 @@ class PetroReadonlyMCPServer:
         return {
             "jsonrpc": "2.0",
             "id": req_id,
-            "error": {"code": -32601, "message": f"Method not found: {method}"},
+            "error": {
+                "code": -32601,
+                "message": sanitize_mcp_text(f"Method not found: {method}"),
+            },
         }
 
 
@@ -232,28 +319,54 @@ def process_stdio_stream(
     stdout: TextIO,
     *,
     max_line_chars: int = MAX_STDIO_LINE_CHARS,
+    max_discard_chars: int = MAX_DISCARD_CHARS,
 ) -> None:
-    """容错读取 stdio JSON-RPC 行流：限制单行长度、捕获畸形 JSON 与异常而不崩溃退出。"""
+    """容错读取 stdio JSON-RPC 行流。
+
+    单行内容上限为 max_line_chars（不含换行符，恰好等于上限合法）；
+    超限立即回复错误再丢弃至换行，丢弃总量超过 max_discard_chars 则终止流，
+    避免无换行洪泛无限拖住进程。输出统一消毒孤代理字符。
+    """
+
+    def write_payload(payload: dict[str, Any]) -> bool:
+        try:
+            stdout.write(_dumps_mcp(payload) + "\n")
+            stdout.flush()
+        except (BrokenPipeError, OSError):
+            return False
+        return True
+
     while True:
-        chunk = stdin.readline(max_line_chars + 1)
+        # 多读 1 字符以区分“恰好上限+换行”（合法）与“超过上限”（超限）
+        chunk = stdin.readline(max_line_chars + 2)
         if not chunk:
             break
-        if len(chunk) > max_line_chars and not chunk.endswith("\n"):
-            # 丢弃该超长行剩余部分，防止内存耗尽
+        content_len = len(chunk) - 1 if chunk.endswith("\n") else len(chunk)
+        if content_len > max_line_chars:
+            if not write_payload(
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {
+                        "code": -32600,
+                        "message": f"Request line exceeds maximum length ({max_line_chars} chars)",
+                    },
+                }
+            ):
+                return
+            if chunk.endswith("\n"):
+                continue
+            discarded = len(chunk)
             while True:
-                rest = stdin.readline(max_line_chars)
-                if not rest or rest.endswith("\n"):
+                if discarded > max_discard_chars:
+                    # 丢弃超限仍未见换行：无法再同步，终止流
+                    return
+                rest = stdin.readline(max_line_chars + 2)
+                if not rest:
+                    return
+                discarded += len(rest)
+                if rest.endswith("\n"):
                     break
-            err_resp = {
-                "jsonrpc": "2.0",
-                "id": None,
-                "error": {
-                    "code": -32600,
-                    "message": f"Request line exceeds maximum length ({max_line_chars} chars)",
-                },
-            }
-            stdout.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
-            stdout.flush()
             continue
 
         line = chunk.strip()
@@ -262,13 +375,14 @@ def process_stdio_stream(
         try:
             payload = json.loads(line)
         except json.JSONDecodeError as exc:
-            err_resp = {
-                "jsonrpc": "2.0",
-                "id": None,
-                "error": {"code": -32700, "message": f"Parse error: {exc.msg}"},
-            }
-            stdout.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
-            stdout.flush()
+            if not write_payload(
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": f"Parse error: {exc.msg}"},
+                }
+            ):
+                return
             continue
 
         try:
@@ -281,9 +395,8 @@ def process_stdio_stream(
                 "id": req_id,
                 "error": {"code": -32603, "message": "Internal server error"},
             }
-        if response is not None:
-            stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-            stdout.flush()
+        if response is not None and not write_payload(response):
+            return
 
 
 def serve_stdio() -> None:
