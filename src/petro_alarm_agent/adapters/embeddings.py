@@ -246,9 +246,11 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
                 f"向量接口形状 {arr.shape} 与预期 ({expected_count}, {self.dimension}) 不符或含非法数值。"
                 "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
             )
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        # 使用 float64 累加平方和，避免有限的 float32 元素在求范数时溢出。
+        wide = arr.astype(np.float64)
+        norms = np.linalg.norm(wide, axis=1, keepdims=True)
         norms = np.where(norms > 1e-8, norms, 1.0)
-        return arr / norms
+        return (wide / norms).astype(np.float32)
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:

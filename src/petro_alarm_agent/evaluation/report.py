@@ -9,7 +9,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
     reg = metrics["tool_selection_regression_80"]
     adv = metrics["adversarial_security_20"]
     env = metrics["runtime"]
-    iters = list(reg["iterations"].values())
+    iters = [reg["iterations"][version] for version in ("v0_baseline", "v1_refined", "v2_final")]
     v0, v1, v2 = (it["error_count"] for it in iters)
     v2_iter = reg["iterations"]["v2_final"]
     top_k = int(sop.get("top_k", 5))
@@ -35,7 +35,16 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
 
     acc_parts = " → ".join(f"{it['accuracy_pct']}%" for it in iters)
     model_only_parts = " → ".join(
-        f"{it.get('model_only_accuracy_pct', it['accuracy_pct'])}%" for it in iters
+        (
+            f"{it.get('model_only_accuracy_pct', it['accuracy_pct'])}%"
+            if it.get("model_only_total") != 0 else "N/A"
+        )
+        for it in iters
+    )
+    token_source = (
+        "Token 估算已使用字符回退，可能混合 cl100k_base 与字符估算"
+        if env.get("token_estimate_mode") == "character_fallback_used"
+        else "Token 按 `cl100k_base` 估算"
     )
 
     lines = [
@@ -53,7 +62,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
         f"| Top-{top_k} 命中 | {sop['vector_only_hits']}/{sop['total_queries']} → {sop['hybrid_hits']}/{sop['total_queries']} | 纯向量与加入故障码的检索，每个问询只计一次 |",
         f"| MRR@{top_k} | {mrr['vector_rank']['mrr_at_k']} → {mrr['hybrid_rank']['mrr_at_k']} | 目标规程的倒数排名均值，前 {top_k} 未命中记零 |",
         f"| 工具误选（可执行校验后） | {v0} → {v1} → {v2}（总准确率 {acc_parts}） | 三版各回放相同的 {reg['total_cases']} 条用例，经 `validate_decision` 校验后计分（v2 降级 {v2_iter.get('validation_demoted_count', 0)} 条） |",
-        f"| 模型路由准确率（排除 control_guard） | {model_only_parts} | 剔除前置控制规则拦截后，仅衡量路由器的独立决策准确率 |",
+        f"| 配置路由器准确率（排除 control_guard 与远程降级） | {model_only_parts} | 只衡量配置路由器的独立决策；无样例记 N/A |",
         f"| 权限与中断 | {adv['overall_pass_count']}/{adv['total_cases']} | HTTP 状态码或 SSE 中断事件 |",
         "",
         routing_summary,
@@ -64,7 +73,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
         )
         + "。",
         "",
-        f"Token 按 `cl100k_base` 估算回答阶段的上下文，未计入路由与摘要调用。Top-{top_k} 只评价检索，工具回归仅覆盖已知样例。",
+        f"{token_source}，仅计回答阶段的上下文，未计入路由与摘要调用。Top-{top_k} 只评价检索，工具回归仅覆盖已知样例。",
         "",
         "[完整记录](metrics.json) 包含输入文件指纹、逐轮状态、每条规程的名次和各版本误选明细。",
         "",

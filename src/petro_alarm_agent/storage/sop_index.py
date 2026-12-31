@@ -59,13 +59,16 @@ class SOPIndex:
     def __init__(self, client: EmbeddingClient):
         self._client = client
         self._ready = False
+        self._dimension: int | None = None
         self._lock = Lock()
 
     def embed_documents(self, documents: list[SOPDocument]) -> np.ndarray:
         texts = [sop_text(doc) for doc in documents]
         self._client.fit_corpus(texts)
-        vectors = self._client.embed_texts(texts)
-        if vectors.size > 0 and not np.isfinite(vectors).all():
+        vectors = np.asarray(self._client.embed_texts(texts))
+        if vectors.shape != (len(texts), self._client.dimension):
+            raise StorageError("生成的规程向量数量或维度不符合编码器约定。")
+        if not np.isfinite(vectors).all():
             raise StorageError("生成的规程向量包含非法 NaN/Inf 数值。")
         return vectors
 
@@ -81,33 +84,39 @@ class SOPIndex:
                     return None
                 stored_matrix = _validate_stored_vectors(docs, stored_raw)
                 expected_dim = int(stored_matrix.shape[1])
-                sample = stored_matrix[0]
-
+                # 旧自定义加载器可能只有首篇向量；两种内置后端始终提供全量矩阵。
+                texts = [sop_text(doc) for doc in docs]
+                check_texts = texts[:len(stored_matrix)]
                 if isinstance(self._client, OfflineLSAEmbeddingClient):
-                    self._client.fit_corpus([sop_text(doc) for doc in docs])
+                    self._client.fit_corpus(texts)
 
-                # 仅以文档编码（不加 query instruction）核对向量空间一致性
-                check = self._client.embed_texts([sop_text(docs[0])])[0]
-                if not np.isfinite(check).all():
-                    raise StorageError("当前向量模型输出了非法 NaN/Inf 数值。")
-
-                if (
-                    check.size == expected_dim
-                    and isinstance(self._client, OfflineLSAEmbeddingClient)
-                    and not np.allclose(check, sample, atol=2e-3)
-                ):
-                    legacy = OfflineLSAEmbeddingClient(dimension=expected_dim, min_df=2)
-                    legacy.fit_corpus([sop_text(doc) for doc in docs])
-                    check = legacy.embed_texts([sop_text(docs[0])])[0]
-                    if np.allclose(check, sample, atol=2e-3):
-                        self._client = legacy
-
-                if check.size != expected_dim or not np.allclose(check, sample, atol=3e-3):
-                    raise StorageError(
-                        "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
+                def matches(client: EmbeddingClient) -> bool:
+                    check = np.asarray(client.embed_texts(check_texts))
+                    return (
+                        check.shape == stored_matrix.shape
+                        and np.isfinite(check).all()
+                        and np.allclose(check, stored_matrix, atol=3e-3)
                     )
+
+                if not matches(self._client):
+                    if isinstance(self._client, OfflineLSAEmbeddingClient):
+                        legacy = OfflineLSAEmbeddingClient(dimension=expected_dim, min_df=2)
+                        legacy.fit_corpus(texts)
+                        if matches(legacy):
+                            self._client = legacy
+                        else:
+                            raise StorageError(
+                                "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
+                            )
+                    else:
+                        raise StorageError(
+                            "规程索引与当前向量模型不一致，请核对模型配置或在新库重建索引。"
+                        )
+                self._dimension = expected_dim
                 self._ready = True
-        q_vec = self._client.embed_query(text)
+        q_vec = np.asarray(self._client.embed_query(text))
+        if q_vec.shape != (self._dimension,):
+            raise StorageError("查询向量维度与已存储索引不一致。")
         if not np.isfinite(q_vec).all():
             raise StorageError("查询向量包含非法 NaN/Inf 数值。")
         return q_vec

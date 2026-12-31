@@ -638,22 +638,7 @@ class AlarmTroubleshootingAgent:
         completed = False
         cancelled = False
         worker_task: asyncio.Task[ChatTurnResponse] | None = None
-        worker_started = False
-        worker_thread_done = asyncio.Event()
-        loop = asyncio.get_running_loop()
-
-        def _invoke_in_thread() -> ChatTurnResponse:
-            try:
-                return self.invoke_turn(
-                    session_id=session_id,
-                    user_message=user_message,
-                    operator=operator,
-                    device_id_hint=device_id_hint,
-                    fault_code_hint=fault_code_hint,
-                    request_id=request_id,
-                )
-            finally:
-                loop.call_soon_threadsafe(worker_thread_done.set)
+        request_id = request_id or f"req-{uuid.uuid4().hex[:8]}"
 
         try:
             yield (
@@ -666,15 +651,27 @@ class AlarmTroubleshootingAgent:
             )
             try:
                 # LangGraph 以及同步数据库/模型客户端在线程池运行，保持 SSE 事件循环可响应。
-                worker_started = True
-                worker_task = asyncio.create_task(asyncio.to_thread(_invoke_in_thread))
-                turn = await worker_task
+                worker_task = asyncio.create_task(
+                    asyncio.to_thread(
+                        self.invoke_turn,
+                        session_id=session_id,
+                        user_message=user_message,
+                        operator=operator,
+                        device_id_hint=device_id_hint,
+                        fault_code_hint=fault_code_hint,
+                        request_id=request_id,
+                    )
+                )
+                # Preserve the worker's lifecycle even when the executor is busy and
+                # the client disconnects before the queued callable starts.
+                turn = await asyncio.shield(worker_task)
             except asyncio.CancelledError:
                 cancelled = True
                 raise
             except PetroAgentError as exc:
                 # 流已建立，不能再修改 HTTP 状态码。
                 yield "error", {"error_code": exc.error_code, "message": exc.message}
+                completed = True
                 yield (
                     "done",
                     {
@@ -683,7 +680,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
-                completed = True
                 return
             except Exception as exc:
                 logger.exception("SSE 流式排查发生未预期内部异常: %s", exc)
@@ -694,6 +690,7 @@ class AlarmTroubleshootingAgent:
                         "message": "流式排查发生内部异常，请联系运维人员并附带 request_id。",
                     },
                 )
+                completed = True
                 yield (
                     "done",
                     {
@@ -702,7 +699,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": self._llm.mode,
                     },
                 )
-                completed = True
                 return
 
             if turn.interrupted:
@@ -715,6 +711,7 @@ class AlarmTroubleshootingAgent:
                         "manual_action_guidance": turn.manual_action_guidance,
                     },
                 )
+                completed = True
                 yield (
                     "done",
                     {
@@ -724,7 +721,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": turn.model_mode,
                     },
                 )
-                completed = True
                 return
 
             if turn.selected_tool:
@@ -747,6 +743,7 @@ class AlarmTroubleshootingAgent:
             if turn.citations:
                 yield ("citations", {"citations": turn.citations})
 
+            completed = True
             yield (
                 "done",
                 {
@@ -758,7 +755,6 @@ class AlarmTroubleshootingAgent:
                     "model_mode": turn.model_mode,
                 },
             )
-            completed = True
         except asyncio.CancelledError:
             cancelled = True
             raise
@@ -766,24 +762,32 @@ class AlarmTroubleshootingAgent:
             if not completed:
 
                 async def _finalize_incomplete_stream() -> None:
-                    # 即使外层 Task 被取消，仍等待底层线程池中的 invoke_turn 真正退出再落审计与置 cleanup_done
-                    if worker_started:
-                        await worker_thread_done.wait()
-                    if worker_task is not None and worker_task.done() and not worker_task.cancelled():
-                        # 消耗可能已产生的异常，避免 "Task exception was never retrieved"
-                        _ = worker_task.exception()
-                    if self._audit is not None:
-                        await asyncio.to_thread(
-                            self._audit.record,
-                            event_type="SSE_STREAM_CANCELLED",
-                            operator_id=operator.operator_id,
-                            resource_id=session_id,
-                            session_id=session_id,
-                            request_id=request_id,
-                            details={"cancelled": cancelled},
-                        )
-                    if cleanup_done is not None:
-                        cleanup_done.set()
+                    try:
+                        if worker_task is not None:
+                            try:
+                                await asyncio.shield(worker_task)
+                            except Exception:
+                                # The disconnected client cannot receive another
+                                # response; consume the worker's failure.
+                                logger.warning("SSE 后台查询在清理时未能完成。")
+                        if self._audit is not None:
+                            try:
+                                await asyncio.to_thread(
+                                    self._audit.record,
+                                    event_type="SSE_STREAM_CANCELLED",
+                                    operator_id=operator.operator_id,
+                                    resource_id=session_id,
+                                    session_id=session_id,
+                                    request_id=request_id,
+                                    details={"cancelled": cancelled},
+                                )
+                            except Exception:
+                                # Audit failures must not replace the client's
+                                # cancellation or prevent cleanup notification.
+                                logger.exception("SSE 清理审计记录失败。")
+                    finally:
+                        if cleanup_done is not None:
+                            cleanup_done.set()
 
                 await asyncio.shield(_finalize_incomplete_stream())
 

@@ -21,6 +21,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from fixtures.manifest import canonical_json_sha256
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -35,9 +37,8 @@ def _atomic_write_json(path: Path, data: Any) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
-    except Exception:
+    finally:
         tmp_path.unlink(missing_ok=True)
-        raise
 
 # 64 篇规程与真实公开维基百科工程词条映射：
 # (doc_id, title, section, device_type, fault_code, wiki_title, focus_keywords, operational_check)
@@ -422,6 +423,7 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
         "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
         "license": "CC-BY-SA-4.0",
         "documents_count": len(sops_out),
+        "sops_sha256": canonical_json_sha256(sops_out),
         "unique_articles_count": len({m["url"] for m in sources_meta}),
         "sources": sources_meta,
     }

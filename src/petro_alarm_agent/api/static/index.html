@@ -176,6 +176,7 @@ const pendingLimit = 10;
 let pendingOffset = 0;
 let pendingTotal = 0;
 let pendingHasMore = false;
+let pendingLoadSeq = 0;
 
 fetch("/readyz")
   .then(r => r.json())
@@ -445,16 +446,26 @@ function changePendingPage(delta) {
 
 async function loadPending(offsetOverride = null) {
   if (!jwtToken) return;
-  if (offsetOverride !== null) {
-    pendingOffset = Math.max(0, offsetOverride);
-  }
-  const url = `/api/v1/incidents?limit=${pendingLimit}&offset=${pendingOffset}`;
-  const res = await fetch(url, {headers: authHeaders()});
+  const mySeq = ++pendingLoadSeq;
+  const requestedOffset = offsetOverride === null
+    ? pendingOffset : Math.max(0, offsetOverride);
+  const url = `/api/v1/incidents?limit=${pendingLimit}&offset=${requestedOffset}`;
   const list = document.getElementById("queueList");
   const summary = document.getElementById("queueSummary");
   const prevBtn = document.getElementById("prevPageBtn");
   const nextBtn = document.getElementById("nextPageBtn");
-  const data = await res.json();
+  let res, data;
+  try {
+    res = await fetch(url, {headers: authHeaders()});
+    data = await res.json();
+  } catch (err) {
+    if (mySeq === pendingLoadSeq) {
+      summary.textContent = `[查询异常] ${err.message || err}`;
+    }
+    return;
+  }
+  // 请求顺序不等于响应顺序；只使用最后一次分页查询的状态。
+  if (mySeq !== pendingLoadSeq) return;
   if (!res.ok) {
     summary.textContent = `[HTTP ${res.status}] ${data.message || "查询失败"}`;
     list.textContent = "";
@@ -462,6 +473,7 @@ async function loadPending(offsetOverride = null) {
     nextBtn.disabled = true;
     return;
   }
+  pendingOffset = requestedOffset;
   const totalHeader = parseInt(res.headers.get("X-Total-Count") || String(data.length), 10);
   pendingTotal = Number.isFinite(totalHeader) ? totalHeader : data.length;
   const hasMoreHeader = res.headers.get("X-Has-More");
@@ -470,8 +482,8 @@ async function loadPending(offsetOverride = null) {
     : (pendingOffset + data.length) < pendingTotal;
 
   if (!data.length && pendingOffset > 0 && pendingTotal > 0) {
-    loadPending(Math.max(0, pendingOffset - pendingLimit));
-    return;
+    const lastOffset = Math.floor((pendingTotal - 1) / pendingLimit) * pendingLimit;
+    if (lastOffset < requestedOffset) return loadPending(lastOffset);
   }
 
   prevBtn.disabled = pendingOffset <= 0;

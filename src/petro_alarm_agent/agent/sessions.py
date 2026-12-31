@@ -45,6 +45,7 @@ class _Entry:
     users: int = 0
     version: int = 1
     persisted: bool = False
+    completed: bool = False
 
 
 def _key(operator: OperatorContext, session_id: str) -> tuple[str, str, tuple[str, ...], str]:
@@ -99,8 +100,12 @@ class SessionStore:
     def _connect(self) -> sqlite3.Connection:
         assert self._db_path is not None
         conn = sqlite3.connect(self._db_path)
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+        except BaseException:
+            conn.close()
+            raise
         return conn
 
     def _init_db(self) -> None:
@@ -215,6 +220,7 @@ class SessionStore:
                 last_used=time.monotonic() - elapsed,
                 version=row_ver,
                 persisted=True,
+                completed=True,
             )
             per_operator_counts[op_id] = per_operator_counts.get(op_id, 0) + 1
 
@@ -255,37 +261,38 @@ class SessionStore:
                     )
                     if cur.rowcount == 0:
                         raise StorageError("会话状态已被其他实例更新，请重试。")
-                    entry.version += 1
+                    next_version = entry.version + 1
                 else:
-                    conn.execute(
+                    cur = conn.execute(
                         """
                         INSERT INTO session_snapshots (session_key, session_id, payload_json, updated_at, version)
                         VALUES (?, ?, ?, ?, 1)
-                        ON CONFLICT(session_key) DO UPDATE SET
-                            payload_json = excluded.payload_json,
-                            updated_at = excluded.updated_at,
-                            version = session_snapshots.version + 1
+                        ON CONFLICT(session_key) DO NOTHING
                         """,
                         (key_text, key[-1], serialized, now_ts),
                     )
-                    row = conn.execute(
-                        "SELECT version FROM session_snapshots WHERE session_key = ?",
-                        (key_text,),
-                    ).fetchone()
-                    entry.version = int(row[0]) if row else 1
-                    entry.persisted = True
+                    if cur.rowcount == 0:
+                        raise StorageError("会话状态已被其他实例更新，请重试。")
+                    next_version = 1
+            # The connection context has committed successfully. Publish the
+            # version only after that boundary so a failed commit can be retried.
+            entry.version = next_version
+            entry.persisted = True
         except StorageError:
             raise
         except sqlite3.Error as exc:
             raise StorageError("会话状态持久化失败，已回滚内存快照。") from exc
 
-    def _delete_persisted(self, key: tuple[str, str, tuple[str, ...], str]) -> None:
-        if self._db_path is None:
+    def _delete_persisted(
+        self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry
+    ) -> None:
+        if self._db_path is None or not entry.persisted:
             return
         try:
             with closing(self._connect()) as conn, conn:
                 conn.execute(
-                    "DELETE FROM session_snapshots WHERE session_key = ?", (_key_str(key),)
+                    "DELETE FROM session_snapshots WHERE session_key = ? AND version = ?",
+                    (_key_str(key), entry.version),
                 )
         except sqlite3.Error as exc:
             logger.warning("删除过期持久化会话失败: %s", exc)
@@ -298,8 +305,9 @@ class SessionStore:
             if not entry.users and entry.last_used < cutoff
         ]
         for key in expired:
-            thread = self._entries.pop(key).snapshot.pending_interrupt_thread_id
-            self._delete_persisted(key)
+            entry = self._entries.pop(key)
+            thread = entry.snapshot.pending_interrupt_thread_id
+            self._delete_persisted(key, entry)
             if thread:
                 self._discard(thread)
 
@@ -331,6 +339,7 @@ class SessionStore:
                     entry.last_used = time.monotonic()
                     self._persist_entry(key, entry)
                     succeeded = True
+                    entry.completed = True
                 except Exception:
                     # 业务失败或 SQLite 持久化异常时原子回滚内存快照，防止污染状态
                     entry.snapshot = backup_snapshot
@@ -344,7 +353,7 @@ class SessionStore:
                 # 首轮失败且未产出任何有效状态时清理空会话，避免空壳占满容量
                 if (
                     not succeeded
-                    and was_new
+                    and not entry.completed
                     and entry.users == 0
                     and _is_empty_snapshot(entry.snapshot)
                 ):

@@ -19,9 +19,13 @@ _TOKEN_ESTIMATE_FALLBACK_USED = False
 
 
 @lru_cache(maxsize=1)
-def _encoding() -> tiktoken.Encoding:
-    """首次计量才加载词表，导入 API 工厂时不下载依赖。"""
-    return tiktoken.get_encoding("cl100k_base")
+def _encoding() -> tiktoken.Encoding | None:
+    """首次计量才加载词表；失败也缓存，避免每条消息重新等待词表。"""
+    try:
+        return tiktoken.get_encoding("cl100k_base")
+    except Exception:
+        logger.warning("tiktoken 词表不可用，当前进程改用字符 Token 估算。")
+        return None
 
 
 def is_token_estimate_fallback() -> bool:
@@ -44,7 +48,11 @@ def count_tokens(text: str) -> int:
     if not text:
         return 0
     try:
-        return len(_encoding().encode_ordinary(text))
+        encoding = _encoding()
+        if encoding is None:
+            _TOKEN_ESTIMATE_FALLBACK_USED = True
+            return _fallback_count_tokens(text)
+        return len(encoding.encode_ordinary(text))
     except Exception as exc:
         if not _TOKEN_ESTIMATE_FALLBACK_USED:
             logger.warning("tiktoken 词表加载或编码不可用（%s），自动回退字符 Token 估算。", exc)
@@ -67,17 +75,35 @@ def count_messages_tokens(messages: list[dict[str, Any]]) -> int:
 
 def compact_answer_preserving_citations(answer: str, max_chars: int = 240) -> str:
     """保留较完整回答与关键规程出处，避免摘要或窗口截断丢失引用。"""
+    if max_chars <= 0:
+        return ""
     cleaned = " ".join(line.strip() for line in answer.splitlines() if line.strip())
     if len(cleaned) <= max_chars:
         return cleaned
-    citation_match = _CITATION_LINE_PATTERN.search(answer)
-    if citation_match:
-        cite = citation_match.group(0).strip()
-        if cite in cleaned[:max_chars]:
-            return cleaned[:max_chars] + "…"
-        head_budget = max(40, max_chars - len(cite) - 4)
-        return f"{cleaned[:head_budget]}… {cite}"
-    return cleaned[:max_chars] + "…"
+    if max_chars == 1:
+        return "…"
+
+    # Preserve as many distinct, complete citation strings as fit. A single
+    # arbitrarily long citation cannot override the caller's size budget.
+    citation_budget = max_chars - 2
+    selected: list[str] = []
+    for match in _CITATION_LINE_PATTERN.finditer(answer):
+        cite = match.group(0).strip()
+        if not cite or cite in selected:
+            continue
+        joined = " | ".join([*selected, cite])
+        if len(joined) <= citation_budget:
+            selected.append(cite)
+
+    suffix = " | ".join(selected)
+    if suffix:
+        head_budget = max_chars - len(suffix) - 2
+        head = cleaned[:head_budget]
+        if all(cite in head for cite in selected):
+            return cleaned[:max_chars - 1] + "…"
+        return f"{head}… {suffix}"
+    return cleaned[:max_chars - 1] + "…"
+
 
 
 def make_summary_entry(
@@ -124,7 +150,8 @@ def render_rolling_summary(
         user_txt = str(item.get("user") or "")
         ans_txt = str(item.get("answer") or "")
         cites = item.get("citations") or []
-        cite_suffix = f" [出处: {', '.join(str(c) for c in cites)}]" if cites and all(str(c) not in ans_txt for c in cites) else ""
+        missing_cites = [str(c) for c in cites if str(c) not in ans_txt]
+        cite_suffix = f" [出处: {', '.join(missing_cites)}]" if missing_cites else ""
         lines.append(f"- ({tool}) 问[{user_txt}] -> 答[{ans_txt}]{cite_suffix}")
     return "\n".join(lines)
 

@@ -313,9 +313,19 @@ class PostgresRepository(PetroRepository):
         sops: list[SOPDocument],
     ) -> bool:
         """全量核对 PostgreSQL 中的 devices / alarms / sops 清单与评测快照一致。"""
-        if not self.matches_sop_manifest(sops):
-            return False
         with self._connect() as conn, conn.cursor() as cur:
+            # 四张表必须来自同一个快照，避免并发更新时分别核对不同版本。
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            cur.execute(
+                """
+                SELECT doc_id, title, section, device_type, fault_codes, keywords, content, citation
+                  FROM sop_documents ORDER BY doc_id
+                """
+            )
+            if [SOPDocument.model_validate(row) for row in cur.fetchall()] != sorted(
+                sops, key=lambda doc: doc.doc_id
+            ):
+                return False
             cur.execute("SELECT * FROM devices ORDER BY device_id")
             dev_rows = cur.fetchall()
             cur.execute("SELECT device_id, alias FROM device_aliases ORDER BY device_id, alias")

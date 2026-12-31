@@ -14,6 +14,15 @@ from pydantic import AwareDatetime, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _default_data_dir() -> Path:
+    # 源码运行保留项目 data/；安装到 site-packages 的 wheel 使用可写用户目录。
+    if (PROJECT_ROOT / "src" / "petro_alarm_agent").is_dir():
+        return PROJECT_ROOT / "data"
+    return Path.home() / ".petro-alarm-agent"
+
+
 logger = logging.getLogger("petro_alarm_agent.config")
 
 MIN_SECRET_LENGTH = 32
@@ -79,9 +88,9 @@ class Settings(BaseSettings):
 
     storage_backend: Literal["auto", "postgres", "offline"] = Field(default="auto")
     database_url: str = Field(default="")
-    offline_db_path: Path = Field(default=PROJECT_ROOT / "data" / "petro_alarm.sqlite3")
+    offline_db_path: Path = Field(default_factory=lambda: _default_data_dir() / "petro_alarm.sqlite3")
     session_db_path: Path | None = Field(default=None)
-    data_dir: Path = Field(default=PROJECT_ROOT / "data")
+    data_dir: Path = Field(default_factory=_default_data_dir)
     prompts_dir: Path = Field(default=PROJECT_ROOT / "prompts")
 
     # 只有开发回放使用固定时钟。实时服务按服务器 UTC 时钟截取告警窗口。
@@ -100,6 +109,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_clock(self) -> Settings:
+        if "offline_db_path" not in self.model_fields_set:
+            self.offline_db_path = self.data_dir / "petro_alarm.sqlite3"
         if self.app_env == "production" and self.replay_reference_time is not None:
             raise ValueError("生产环境不能设置 REPLAY_REFERENCE_TIME。")
         return self

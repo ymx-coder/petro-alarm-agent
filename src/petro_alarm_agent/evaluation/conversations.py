@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from statistics import fmean
 from typing import Any
 
@@ -34,19 +35,42 @@ def _full_tool_payload(
         status = tools.get_device_status(device_id=device_id, operator=operator, compact=False)
         # 完整台账没有跨表汇总字段。复用本轮查到的统计，保证两组输入包含同样的业务事实。
         compact_status = compact_payload["status"]
+        # Detect a changing data source instead of comparing token counts from
+        # two different logical observations. Timestamp spelling can differ
+        # between JSON ("Z") and isoformat ("+00:00").
+        if any(
+            key in compact_status and status.get(key) != compact_status[key]
+            for key in ("device_id", "name", "zone", "status")
+        ) or (
+            "key_metrics" in compact_status
+            and status.get("latest_metrics") != compact_status["key_metrics"]
+        ) or (
+            "last_reported_at" in compact_status
+            and datetime.fromisoformat(status["last_reported_at"])
+            != datetime.fromisoformat(compact_status["last_reported_at"])
+        ):
+            raise ValueError("评测完整台账与图执行时的精简状态已变化，请先固定回放数据。")
         for field in ("alarm_count_24h", "critical_alarm_count_24h", "latest_fault_code"):
             if field in compact_status:
                 status[field] = compact_status[field]
         return {"status": status}
     if tool_name == "get_recent_alarms" and device_id:
         hours = int(compact_payload.get("hours", 24))
-        return {
-            "device_id": device_id,
-            "hours": hours,
-            "alarms": tools.get_recent_alarms(
-                device_id=device_id, operator=operator, hours=hours, compact=False
-            ),
-        }
+        alarms = tools.get_recent_alarms(
+            device_id=device_id, operator=operator, hours=hours, compact=False
+        )
+        compact_alarms = compact_payload.get("alarms", [])
+        total_count = compact_payload.get("total_alarm_count", len(compact_alarms))
+        if len(alarms) != total_count or len(alarms) < len(compact_alarms) or any(
+            any(full.get(field) != compact.get(field) for field in (
+                "alarm_id", "device_id", "fault_code", "severity", "title"
+            ))
+            or datetime.fromisoformat(full["triggered_at"])
+            != datetime.fromisoformat(compact["triggered_at"])
+            for full, compact in zip(alarms, compact_alarms, strict=False)
+        ):
+            raise ValueError("评测完整告警与图执行时的精简告警已变化，请先固定回放数据。")
+        return {"device_id": device_id, "hours": hours, "alarms": alarms}
     return compact_payload
 
 

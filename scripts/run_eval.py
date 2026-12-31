@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.resources as importlib_resources
 import json
 import os
+import re
 import sys
 import tempfile
 from datetime import UTC, datetime
@@ -18,12 +20,17 @@ for directory in (PROJECT_ROOT / "src", PROJECT_ROOT / "scripts"):
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
 
+from fixtures.manifest import canonical_json_sha256  # noqa: E402
 from fixtures.plant import REFERENCE_NOW  # noqa: E402
 from petro_alarm_agent.adapters import create_embedding_client, create_llm_client  # noqa: E402
+from petro_alarm_agent.agent.memory import is_token_estimate_fallback  # noqa: E402
 from petro_alarm_agent.config import get_settings  # noqa: E402
 from petro_alarm_agent.evaluation.boundaries import eval_adversarial_20  # noqa: E402
 from petro_alarm_agent.evaluation.conversations import eval_multiturn_20  # noqa: E402
-from petro_alarm_agent.evaluation.ranking import eval_sop_retrieval_50, eval_tool_selection_80  # noqa: E402
+from petro_alarm_agent.evaluation.ranking import (  # noqa: E402
+    eval_sop_retrieval_50,
+    eval_tool_selection_80,
+)
 from petro_alarm_agent.evaluation.report import render_markdown_report  # noqa: E402
 from petro_alarm_agent.schemas import AlarmRecord, DeviceRecord, SOPDocument  # noqa: E402
 from petro_alarm_agent.storage import OfflineSQLiteRepository, create_repository  # noqa: E402
@@ -70,6 +77,33 @@ def load_cases(data_dir: Path, name: str, key: str, size: int) -> list[dict[str,
     return _validate_cases(rows, name, key, size)
 
 
+
+def _snapshot_prompts(source: Path, target: Path, versions: set[str]) -> dict[str, str]:
+    """Hash and copy the exact prompt bytes that the evaluation will read."""
+    manifest = {}
+    target.mkdir(parents=True, exist_ok=True)
+    base = source.resolve()
+    for version in sorted(versions):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", version):
+            raise ValueError("非法提示词版本。")
+        name = f"{version}.json"
+        original = (base / name).resolve()
+        if original.parent != base:
+            raise ValueError("提示词资源路径无效。")
+        if original.is_file():
+            raw = original.read_bytes()
+        else:
+            bundled = importlib_resources.files("petro_alarm_agent").joinpath(
+                "resources", "prompts", name
+            )
+            raw = bundled.read_bytes()
+        # UTF-8 JSON parse now so fingerprints cannot describe unusable resources.
+        json.loads(raw.decode("utf-8"))
+        (target / name).write_bytes(raw)
+        manifest[name] = hashlib.sha256(raw).hexdigest()
+    return manifest
+
+
 def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
     cfg = get_settings()
     if cfg.app_env != "development":
@@ -106,23 +140,32 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
     )
     boundaries = _validate_cases(boundaries_raw, "adversarial_20", "case_id", 20)
 
-    for prompt_file in sorted(cfg.prompts_dir.glob("*.json")):
-        _, manifest[prompt_file.name] = _read_json_and_sha256(prompt_file)
     sources_path = data / "public_sops_sources.json"
     if sources_path.is_file():
-        _, manifest[sources_path.name] = _read_json_and_sha256(sources_path)
+        source_manifest, manifest[sources_path.name] = _read_json_and_sha256(sources_path)
+        expected_hash = source_manifest.get("sops_sha256")
+        if expected_hash and expected_hash != canonical_json_sha256(sops_raw):
+            raise ValueError("公开规程与来源清单不匹配，请核对同一批完整文件。")
 
     device_records = [DeviceRecord.model_validate(r) for r in devices_raw]
     alarm_records = [AlarmRecord.model_validate(r) for r in alarms_raw]
     sop_records = [SOPDocument.model_validate(r) for r in sops_raw]
 
     with TemporaryDirectory(prefix="alarm-eval-") as scratch:
+        prompt_snapshot = Path(scratch) / "prompts"
+        manifest.update(
+            _snapshot_prompts(
+                cfg.prompts_dir, prompt_snapshot,
+                {"v0_baseline", "v1_refined", "v2_final", cfg.prompt_version},
+            )
+        )
         # SQLite 在临时目录用同一份样例重建；PostgreSQL 只读取单独初始化过的演示库。
         # 在线会话与评测必须隔离。相同 session_id 重跑也应从空上下文开始。
         cfg = cfg.model_copy(
             update={
                 "offline_db_path": Path(scratch) / "replay.sqlite3",
                 "session_db_path": None,
+                "prompts_dir": prompt_snapshot,
             }
         )
         embedding = create_embedding_client(cfg)
@@ -167,6 +210,9 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
             "embedding_mode": embedding.mode,
             "prompt_version": cfg.prompt_version,
             "history_window": cfg.max_recent_messages,
+            "token_estimate_mode": (
+                "character_fallback_used" if is_token_estimate_fallback() else "cl100k_base"
+            ),
         },
         "multiturn_state_and_tokens": mt,
         "sop_retrieval_50": sop,

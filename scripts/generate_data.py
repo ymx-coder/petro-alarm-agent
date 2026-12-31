@@ -26,6 +26,7 @@ from fixtures.cases import (  # noqa: E402
     build_sop_eval_50,
     build_tool_regression_80,
 )
+from fixtures.manifest import canonical_json_sha256  # noqa: E402
 from fixtures.plant import REFERENCE_NOW as REFERENCE_NOW  # noqa: E402
 from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
 from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
@@ -34,7 +35,7 @@ from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepositor
 
 
 def _atomic_write_json(path: Path, data: object) -> None:
-    """使用同目录临时文件 + fsync + os.replace 原子写入 JSON，避免中断留下残缺文件。"""
+    """先写完整临时文件，然后以原子、不覆盖的方式发布新 JSON 文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
@@ -43,10 +44,14 @@ def _atomic_write_json(path: Path, data: object) -> None:
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-    except Exception:
+        try:
+            # 不覆盖检查与发布之间另一进程新创建的用户文件。
+            os.link(tmp_path, path)
+        except FileExistsError:
+            if json.loads(path.read_text(encoding="utf-8")) != data:
+                raise
+    finally:
         tmp_path.unlink(missing_ok=True)
-        raise
 
 
 def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, int]:
@@ -60,13 +65,19 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     output_dir.mkdir(parents=True, exist_ok=True)
     devices, alarms = build_devices(), build_alarms()
     public_sops_path = output_dir / "sops.json"
-    if (output_dir / "public_sops_sources.json").is_file() and public_sops_path.is_file():
+    sources_path = output_dir / "public_sops_sources.json"
+    if sources_path.is_file():
         from petro_alarm_agent.schemas import SOPDocument
 
-        sops = [
-            SOPDocument.model_validate(item)
-            for item in json.loads(public_sops_path.read_text(encoding="utf-8"))
-        ]
+        if not public_sops_path.is_file():
+            raise FileNotFoundError("公开语料来源清单存在，但 sops.json 不存在。")
+        source_manifest = json.loads(sources_path.read_text(encoding="utf-8"))
+        raw_sops = json.loads(public_sops_path.read_text(encoding="utf-8"))
+        expected_hash = source_manifest.get("sops_sha256")
+        # 新生成的来源清单包含语料内容哈希；历史无哈希清单仍支持读取。
+        if expected_hash and expected_hash != canonical_json_sha256(raw_sops):
+            raise ValueError("公开规程与来源清单不匹配，请核对同一批完整文件。")
+        sops = [SOPDocument.model_validate(item) for item in raw_sops]
     else:
         sops = build_sops()
     fixtures = {
