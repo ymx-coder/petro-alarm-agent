@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +31,22 @@ from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
 from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
 from petro_alarm_agent.config import get_settings  # noqa: E402
 from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepository  # noqa: E402
+
+
+def _atomic_write_json(path: Path, data: object) -> None:
+    """使用同目录临时文件 + fsync + os.replace 原子写入 JSON，避免中断留下残缺文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, int]:
@@ -68,8 +86,7 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     for name, rows in fixtures.items():
         path = output_dir / f"{name}.json"
         if not path.exists():
-            with path.open("x", encoding="utf-8") as target:
-                json.dump(rows, target, ensure_ascii=False, indent=2)
+            _atomic_write_json(path, rows)
 
     embedding = create_embedding_client(settings)
     if load_postgres:

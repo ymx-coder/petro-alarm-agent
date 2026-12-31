@@ -42,6 +42,7 @@
     button {
       background: #0ea5e9; color: #041320; font-weight: 700; cursor: pointer; border: none;
     }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: #1e334f; color: var(--text); border: 1px solid #35567d; }
     button.warn { background: var(--amber); color: #1f1303; }
     button.ok { background: var(--green); color: #042016; }
@@ -61,14 +62,21 @@
       padding: 9px 11px; margin-bottom: 8px; cursor: pointer; display: flex;
       justify-content: space-between; align-items: center; gap: 8px;
     }
-    .queue-item:hover { border-color: var(--cyan); }
+    .queue-item:hover, .queue-item.active { border-color: var(--cyan); }
     .pill {
       padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
       background: #172a45; color: #7dd3fc; border: 1px solid #2b4e78;
     }
     .pill.fresh { color: #6ee7b7; border-color: #1c6b53; }
     .pill.delayed { color: #fcd34d; border-color: #92600e; }
-    .pill.stale { color: #fca5a5; border-color: #991b1b; }
+    .pill.stale, .pill.clock_skew_future { color: #fca5a5; border-color: #991b1b; }
+    .pager {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 8px 0 10px 0; font-size: 12px; color: var(--muted);
+    }
+    .notice {
+      font-size: 12px; color: #fcd34d; margin-bottom: 8px; min-height: 16px;
+    }
   </style>
 </head>
 <body>
@@ -88,9 +96,9 @@
           <option value="sup_ab">sup_ab (A/B区独立复查主管)</option>
           <option value="op_zone_b">op_zone_b (B区值班员)</option>
           <option value="op_zone_c">op_zone_c (C区值班员)</option>
-          <option value="admin_chief">admin_chief (全厂管理员)</option>
+          <option value="admin_chief">admin_chief (全厂管理员 · 独立口令)</option>
         </select>
-        <input id="passcode" type="password" placeholder="开发口令 DEMO_OPERATOR_PASSCODE" />
+        <input id="passcode" type="password" placeholder="操作员口令（管理员需独立 ADMIN_DEMO_PASSCODE）" />
         <button onclick="login()">签发 JWT</button>
         <span class="meta" id="authStatus">未认证</span>
       </div>
@@ -103,7 +111,8 @@
         <div class="row" style="margin-bottom:10px">
           <input id="sessionId" type="text" value="web-duty-01" style="max-width:140px" />
           <input id="message" type="text" placeholder="例如：进料泵又报警了 / 确认 P-101A / 远程停泵 P-101A" />
-          <button onclick="sendStream()">SSE 提问</button>
+          <button id="sendBtn" onclick="sendStream()">SSE 提问</button>
+          <button id="stopBtn" class="secondary" onclick="abortActiveStream()" disabled>中止流</button>
         </div>
         <div class="log" id="streamLog">等待提问…</div>
         <div class="interrupt-box" id="interruptBox">
@@ -123,9 +132,17 @@
           <input id="incDevice" type="text" value="P-101A" placeholder="设备位号" style="max-width:110px" />
           <input id="incAlarm" type="text" value="ALM-001" placeholder="告警号" style="max-width:120px" />
           <button onclick="openIncident()">登记跟踪单</button>
-          <button class="secondary" onclick="loadPending()">刷新交接队列</button>
+          <button class="secondary" onclick="loadPending(0)">刷新交接队列</button>
         </div>
-        <div id="queueList" class="sub">点击“刷新交接队列”查看授权分区内未结单。</div>
+        <div class="pager">
+          <span id="queueSummary">点击“刷新交接队列”查看授权分区内未结单。</span>
+          <div class="row">
+            <button id="prevPageBtn" class="secondary" onclick="changePendingPage(-1)" disabled>上一页</button>
+            <button id="nextPageBtn" class="secondary" onclick="changePendingPage(1)" disabled>下一页</button>
+          </div>
+        </div>
+        <div id="queueList" class="sub"></div>
+        <div class="notice" id="incNotice"></div>
         <div class="log" id="incDetail" style="min-height:130px;max-height:210px;margin-bottom:10px">未选中跟踪记录…</div>
         <div class="row" style="margin-bottom:8px">
           <input id="actNote" type="text" placeholder="现场核实依据、复测记录或主管复查意见" />
@@ -145,89 +162,250 @@
 let jwtToken = "";
 let currentIncident = null;
 
-fetch("/readyz").then(r => r.json()).then(d => {
-  document.getElementById("sysMeta").textContent =
-    `storage=${d.storage_backend} | llm=${d.llm_mode} | embedding=${d.embedding_mode} | clock=${d.replay_reference_time || "live"} | auth=${d.auth_scheme}`;
-});
+// SSE 流式并发控制状态
+let streamAbortController = null;
+let streamSeq = 0;
+
+// 跟踪单加载并发控制与按 alarm_id 隔离的草稿缓存
+let incidentLoadController = null;
+let incidentLoadSeq = 0;
+const incidentDrafts = Object.create(null);
+
+// 待办队列分页状态
+const pendingLimit = 10;
+let pendingOffset = 0;
+let pendingTotal = 0;
+let pendingHasMore = false;
+
+fetch("/readyz")
+  .then(r => r.json())
+  .then(d => {
+    document.getElementById("sysMeta").textContent =
+      `storage=${d.storage_backend} | llm=${d.llm_mode} | embedding=${d.embedding_mode} | clock=${d.replay_reference_time || "live"} | auth=${d.auth_scheme}`;
+  })
+  .catch(() => {
+    document.getElementById("sysMeta").textContent = "无法读取 /readyz，请检查服务状态。";
+  });
 
 function authHeaders(extra = {}) {
   return {"Authorization": "Bearer " + jwtToken, ...extra};
 }
 
+function saveCurrentDraft() {
+  if (!currentIncident || !currentIncident.alarm_id) return;
+  const noteEl = document.getElementById("actNote");
+  const ticketEl = document.getElementById("actTicket");
+  incidentDrafts[currentIncident.alarm_id] = {
+    note: noteEl.value,
+    ticket: ticketEl.value
+  };
+}
+
+function restoreDraftFor(alarmId) {
+  const noteEl = document.getElementById("actNote");
+  const ticketEl = document.getElementById("actTicket");
+  const draft = alarmId ? incidentDrafts[alarmId] : null;
+  noteEl.value = draft ? draft.note : "";
+  ticketEl.value = draft ? draft.ticket : "";
+}
+
+function clearDraftFor(alarmId) {
+  if (alarmId && Object.prototype.hasOwnProperty.call(incidentDrafts, alarmId)) {
+    delete incidentDrafts[alarmId];
+  }
+  document.getElementById("actNote").value = "";
+  document.getElementById("actTicket").value = "";
+}
+
+document.getElementById("actNote").addEventListener("input", saveCurrentDraft);
+document.getElementById("actTicket").addEventListener("input", saveCurrentDraft);
+
+function abortActiveStream() {
+  if (streamAbortController) {
+    streamAbortController.abort();
+    streamAbortController = null;
+  }
+}
+
 async function login() {
   const opId = document.getElementById("operatorId").value;
-  const res = await fetch("/api/v1/auth/token", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({operator_id: opId, passcode: document.getElementById("passcode").value})
-  });
-  const data = await res.json();
-  if (!res.ok) { document.getElementById("authStatus").textContent = data.message || "认证失败"; return; }
-  jwtToken = data.access_token;
-  document.getElementById("authStatus").textContent = `已认证：${opId} (Bearer JWT)`;
-  loadPending();
+  try {
+    const res = await fetch("/api/v1/auth/token", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({operator_id: opId, passcode: document.getElementById("passcode").value})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("authStatus").textContent = data.message || `认证失败 (${res.status})`;
+      return;
+    }
+    jwtToken = data.access_token;
+    document.getElementById("authStatus").textContent = `已认证：${opId} (Bearer JWT)`;
+    loadPending(0);
+  } catch (err) {
+    document.getElementById("authStatus").textContent = `网络错误：${err.message || err}`;
+  }
+}
+
+function parseSseBlock(block) {
+  let ev = "message";
+  const dataLines = [];
+  for (const ln of block.split(/\r?\n/)) {
+    if (ln.startsWith("event:")) ev = ln.slice(6).trim();
+    else if (ln.startsWith("data:")) dataLines.push(ln.slice(5).trimStart());
+  }
+  if (!dataLines.length) return null;
+  return {ev, dataText: dataLines.join("\n")};
 }
 
 async function sendStream() {
+  // 新提问自动中止旧流并递增序号，杜绝并发 SSE 输出交错
+  abortActiveStream();
+  const mySeq = ++streamSeq;
+  const controller = new AbortController();
+  streamAbortController = controller;
+
   const log = document.getElementById("streamLog");
   const box = document.getElementById("interruptBox");
+  const stopBtn = document.getElementById("stopBtn");
   box.style.display = "none";
   log.textContent = "";
-  const res = await fetch("/api/v1/chat/stream", {
-    method: "POST",
-    headers: authHeaders({"Content-Type": "application/json"}),
-    body: JSON.stringify({
-      session_id: document.getElementById("sessionId").value,
-      message: document.getElementById("message").value
-    })
-  });
-  if (!res.ok) { log.textContent = await res.text(); return; }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  while (true) {
-    const {value, done} = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, {stream: true});
-    const parts = buf.split("\n\n");
-    buf = parts.pop();
-    for (const block of parts) {
-      let ev = "message", dataLine = "";
-      for (const ln of block.split("\n")) {
-        if (ln.startsWith("event:")) ev = ln.slice(6).trim();
-        if (ln.startsWith("data:")) dataLine += ln.slice(5).trim();
+  stopBtn.disabled = false;
+
+  let reader = null;
+  let receivedDone = false;
+  let streamFailed = false;
+
+  const handleParsed = (parsed) => {
+    if (!parsed || mySeq !== streamSeq) return;
+    let obj;
+    try {
+      obj = JSON.parse(parsed.dataText);
+    } catch {
+      log.textContent += `\n[解析异常] 无法解析 SSE 数据块\n`;
+      return;
+    }
+    const ev = parsed.ev;
+    if (ev === "answer_chunk") {
+      log.textContent += obj.text || "";
+    } else if (ev === "tool_result") {
+      log.textContent += `[只读工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} 故障码=${obj.active_fault_code || "-"}\n`;
+    } else if (ev === "citations") {
+      log.textContent += "\n引用出处:\n" + (obj.citations || []).join("\n") + "\n";
+    } else if (ev === "interrupt_required") {
+      box.style.display = "block";
+      document.getElementById("interruptReason").textContent = obj.reason || "检测到控制意图已中断";
+      document.getElementById("interruptGuidance").textContent = obj.manual_action_guidance || "";
+      log.textContent += `[SSE interrupt_required] ${obj.reason || ""}\n`;
+    } else if (ev === "error") {
+      streamFailed = true;
+      log.textContent += `\n[错误 ${obj.error_code || "ERROR"}] ${obj.message || "流式处理失败"}\n`;
+    } else if (ev === "done") {
+      receivedDone = true;
+      if (obj.failed) {
+        streamFailed = true;
+        log.textContent += "\n[流式结束：处理未完成，请核对上述错误信息后重试]\n";
       }
-      if (!dataLine) continue;
-      const obj = JSON.parse(dataLine);
-      if (ev === "answer_chunk") log.textContent += obj.text;
-      else if (ev === "tool_result") log.textContent += `[只读工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} 故障码=${obj.active_fault_code || "-"}\n`;
-      else if (ev === "citations") log.textContent += "\n引用出处:\n" + obj.citations.join("\n") + "\n";
-      else if (ev === "interrupt_required") {
-        box.style.display = "block";
-        document.getElementById("interruptReason").textContent = obj.reason;
-        document.getElementById("interruptGuidance").textContent = obj.manual_action_guidance;
-        log.textContent += `[SSE interrupt_required] ${obj.reason}\n`;
+    }
+  };
+
+  try {
+    const res = await fetch("/api/v1/chat/stream", {
+      method: "POST",
+      headers: authHeaders({"Content-Type": "application/json"}),
+      signal: controller.signal,
+      body: JSON.stringify({
+        session_id: document.getElementById("sessionId").value,
+        message: document.getElementById("message").value
+      })
+    });
+    if (mySeq !== streamSeq) return;
+    if (!res.ok) {
+      log.textContent = `[HTTP ${res.status}] ` + (await res.text());
+      return;
+    }
+    if (!res.body) {
+      log.textContent = "[连接中断/未完成] 浏览器响应流不可读。";
+      return;
+    }
+    reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (mySeq !== streamSeq) return;
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      const parts = buf.split(/\r?\n\r?\n/);
+      buf = parts.pop() || "";
+      for (const block of parts) {
+        handleParsed(parseSseBlock(block));
       }
+    }
+    buf += dec.decode();
+    if (buf.trim()) {
+      handleParsed(parseSseBlock(buf));
+    }
+    if (mySeq === streamSeq && !receivedDone && !streamFailed) {
+      log.textContent += "\n[连接中断/未完成] 流式连接提前断开，未收到完成确认事件。\n";
+    }
+  } catch (err) {
+    if (mySeq !== streamSeq) return;
+    if (err && err.name === "AbortError") {
+      log.textContent += "\n[已中止当前流式请求]\n";
+    } else {
+      log.textContent += `\n[连接中断/未完成] ${err && err.message ? err.message : String(err)}\n`;
+    }
+  } finally {
+    if (reader) {
+      try {
+        await reader.cancel();
+      } catch {
+        // 忽略已关闭流的取消错误
+      }
+      try {
+        reader.releaseLock();
+      } catch {
+        // 忽略重复释放
+      }
+    }
+    if (streamAbortController === controller) {
+      streamAbortController = null;
+    }
+    if (mySeq === streamSeq) {
+      stopBtn.disabled = true;
     }
   }
 }
 
 async function resumeInterrupt() {
-  const res = await fetch("/api/v1/chat/resume", {
-    method: "POST",
-    headers: authHeaders({"Content-Type": "application/json"}),
-    body: JSON.stringify({
-      session_id: document.getElementById("sessionId").value,
-      ticket_no: document.getElementById("ticketNo").value
-    })
-  });
-  const data = await res.json();
-  document.getElementById("streamLog").textContent += "\n[人工接管回执] " + (data.answer || data.message);
-  if (res.ok) document.getElementById("interruptBox").style.display = "none";
+  try {
+    const res = await fetch("/api/v1/chat/resume", {
+      method: "POST",
+      headers: authHeaders({"Content-Type": "application/json"}),
+      body: JSON.stringify({
+        session_id: document.getElementById("sessionId").value,
+        ticket_no: document.getElementById("ticketNo").value
+      })
+    });
+    const data = await res.json();
+    document.getElementById("streamLog").textContent += "\n[人工接管回执] " + (data.answer || data.message || `HTTP ${res.status}`);
+    if (res.ok) document.getElementById("interruptBox").style.display = "none";
+  } catch (err) {
+    document.getElementById("streamLog").textContent += `\n[回执提交异常] ${err.message || err}`;
+  }
 }
 
-function renderIncident(rec) {
+function renderIncident(rec, {preserveDraft = false} = {}) {
+  const prevAlarmId = currentIncident ? currentIncident.alarm_id : null;
+  if (prevAlarmId && prevAlarmId !== rec.alarm_id) {
+    saveCurrentDraft();
+  }
   currentIncident = rec;
+  if (!preserveDraft && prevAlarmId !== rec.alarm_id) {
+    restoreDraftFor(rec.alarm_id);
+  }
   const box = document.getElementById("incDetail");
   const lines = [
     `告警号: ${rec.alarm_id} | 位号: ${rec.device_id} | 防爆等级: ${rec.explosion_proof_grade || "-"}`,
@@ -241,6 +419,7 @@ function renderIncident(rec) {
 }
 
 async function openIncident() {
+  document.getElementById("incNotice").textContent = "";
   const res = await fetch("/api/v1/incidents", {
     method: "POST",
     headers: authHeaders({"Content-Type": "application/json"}),
@@ -250,49 +429,155 @@ async function openIncident() {
     })
   });
   const data = await res.json();
-  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`; return; }
+  if (!res.ok) {
+    document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`;
+    return;
+  }
   renderIncident(data);
-  loadPending();
+  loadPending(0);
 }
 
-async function loadPending() {
+function changePendingPage(delta) {
+  const nextOffset = Math.max(0, pendingOffset + delta * pendingLimit);
+  if (delta > 0 && !pendingHasMore) return;
+  loadPending(nextOffset);
+}
+
+async function loadPending(offsetOverride = null) {
   if (!jwtToken) return;
-  const res = await fetch("/api/v1/incidents", {headers: authHeaders()});
+  if (offsetOverride !== null) {
+    pendingOffset = Math.max(0, offsetOverride);
+  }
+  const url = `/api/v1/incidents?limit=${pendingLimit}&offset=${pendingOffset}`;
+  const res = await fetch(url, {headers: authHeaders()});
   const list = document.getElementById("queueList");
+  const summary = document.getElementById("queueSummary");
+  const prevBtn = document.getElementById("prevPageBtn");
+  const nextBtn = document.getElementById("nextPageBtn");
   const data = await res.json();
-  if (!res.ok) { list.textContent = `[HTTP ${res.status}] ${data.message || "查询失败"}`; return; }
-  if (!data.length) { list.textContent = "授权分区内暂无未结交接班记录。"; return; }
-  list.innerHTML = data.map(item =>
-    `<div class="queue-item" onclick="loadIncident('${item.alarm_id}')">
-       <span><strong>${item.alarm_id}</strong> · ${item.device_id} (${item.fault_code})</span>
-       <span class="pill">${item.status} · v${item.version}</span>
-     </div>`
-  ).join("");
+  if (!res.ok) {
+    summary.textContent = `[HTTP ${res.status}] ${data.message || "查询失败"}`;
+    list.textContent = "";
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    return;
+  }
+  const totalHeader = parseInt(res.headers.get("X-Total-Count") || String(data.length), 10);
+  pendingTotal = Number.isFinite(totalHeader) ? totalHeader : data.length;
+  const hasMoreHeader = res.headers.get("X-Has-More");
+  pendingHasMore = hasMoreHeader !== null
+    ? hasMoreHeader.toLowerCase() === "true"
+    : (pendingOffset + data.length) < pendingTotal;
+
+  if (!data.length && pendingOffset > 0 && pendingTotal > 0) {
+    loadPending(Math.max(0, pendingOffset - pendingLimit));
+    return;
+  }
+
+  prevBtn.disabled = pendingOffset <= 0;
+  nextBtn.disabled = !pendingHasMore;
+  list.textContent = "";
+  if (!data.length) {
+    summary.textContent = `授权分区内暂无未结交接班记录（共 ${pendingTotal} 条）。`;
+    return;
+  }
+  const startNo = pendingOffset + 1;
+  const endNo = pendingOffset + data.length;
+  summary.textContent = `共 ${pendingTotal} 条未结待办 · 当前显示第 ${startNo}-${endNo} 条`;
+
+  for (const item of data) {
+    const row = document.createElement("div");
+    row.className = "queue-item" + (currentIncident && currentIncident.alarm_id === item.alarm_id ? " active" : "");
+    row.addEventListener("click", () => loadIncident(item.alarm_id));
+
+    const left = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = item.alarm_id;
+    left.appendChild(strong);
+    left.appendChild(document.createTextNode(` · ${item.device_id} (${item.fault_code})`));
+
+    const right = document.createElement("span");
+    right.className = "pill";
+    right.textContent = `${item.status} · v${item.version}`;
+
+    row.appendChild(left);
+    row.appendChild(right);
+    list.appendChild(row);
+  }
 }
 
-async function loadIncident(alarmId) {
-  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(alarmId)}`, {headers: authHeaders()});
-  const data = await res.json();
-  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || "读取失败"}`; return; }
-  renderIncident(data);
+async function loadIncident(alarmId, {preserveDraft = false} = {}) {
+  if (!preserveDraft) {
+    saveCurrentDraft();
+    document.getElementById("incNotice").textContent = "";
+  }
+  if (incidentLoadController) {
+    incidentLoadController.abort();
+  }
+  const mySeq = ++incidentLoadSeq;
+  const controller = new AbortController();
+  incidentLoadController = controller;
+
+  try {
+    const res = await fetch(`/api/v1/incidents/${encodeURIComponent(alarmId)}`, {
+      headers: authHeaders(),
+      signal: controller.signal
+    });
+    if (mySeq !== incidentLoadSeq) return;
+    const data = await res.json();
+    if (mySeq !== incidentLoadSeq) return;
+    if (!res.ok) {
+      document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || "读取失败"}`;
+      return;
+    }
+    renderIncident(data, {preserveDraft});
+  } catch (err) {
+    if (mySeq !== incidentLoadSeq) return;
+    if (err && err.name === "AbortError") return;
+    document.getElementById("incDetail").textContent = `[读取异常] ${err.message || err}`;
+  } finally {
+    if (incidentLoadController === controller) {
+      incidentLoadController = null;
+    }
+  }
 }
 
 async function actIncident(action) {
-  if (!currentIncident) { document.getElementById("incDetail").textContent = "请先登记或点选一条告警跟踪记录。"; return; }
+  const notice = document.getElementById("incNotice");
+  notice.textContent = "";
+  if (!currentIncident) {
+    document.getElementById("incDetail").textContent = "请先登记或点选一条告警跟踪记录。";
+    return;
+  }
+  const targetAlarmId = currentIncident.alarm_id;
+  saveCurrentDraft();
   const payload = {
     version: currentIncident.version,
     action,
     note: document.getElementById("actNote").value.trim() || `${action} 演示记录`
   };
-  if (action === "confirm") payload.ticket_no = document.getElementById("actTicket").value.trim();
-  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(currentIncident.alarm_id)}/actions`, {
+  if (action === "confirm") {
+    payload.ticket_no = document.getElementById("actTicket").value.trim();
+  }
+  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(targetAlarmId)}/actions`, {
     method: "POST",
     headers: authHeaders({"Content-Type": "application/json"}),
     body: JSON.stringify(payload)
   });
   const data = await res.json();
-  if (!res.ok) { document.getElementById("incDetail").textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`; return; }
-  renderIncident(data);
+  if (res.status === 409) {
+    // 发生版本或状态冲突时自动拉取最新记录并保留当前输入草稿，避免值班员重写
+    notice.textContent = `[冲突已自动刷新 v?] ${data.message || "记录已被更新"}，已保留您的当前草稿，请核对最新版本后重新提交。`;
+    await loadIncident(targetAlarmId, {preserveDraft: true});
+    loadPending();
+    return;
+  }
+  if (!res.ok) {
+    notice.textContent = `[HTTP ${res.status}] ${data.message || JSON.stringify(data)}`;
+    return;
+  }
+  clearDraftFor(targetAlarmId);
+  renderIncident(data, {preserveDraft: true});
   loadPending();
 }
 </script>

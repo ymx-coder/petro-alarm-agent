@@ -1,11 +1,13 @@
-"""读取固定样例，回放排障流程，将评分和逐条证据写入独立运行目录。"""
+"""读取固定样例，回放排障流程，将评分和逐条证据原子写入独立运行目录。"""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,13 +30,44 @@ from petro_alarm_agent.storage import OfflineSQLiteRepository, create_repository
 from petro_alarm_agent.storage.audit_store import AuditStore  # noqa: E402
 from petro_alarm_agent.tools import ReadonlyToolService  # noqa: E402
 
+MIN_HYBRID_HIT_RATE_PCT = 80.0
+MIN_V2_TOOL_ACCURACY_PCT = 85.0
 
-def load_cases(data_dir: Path, name: str, key: str, size: int) -> list[dict[str, Any]]:
+
+def _read_json_and_sha256(path: Path) -> tuple[Any, str]:
+    """单次读取原始字节并同时计算 SHA-256 与解析 JSON，杜绝 TOCTOU 指纹失配。"""
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw.decode("utf-8")), digest
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    """使用同目录临时文件 + fsync + os.replace 原子落盘，避免中断产生半截文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _validate_cases(rows: Any, name: str, key: str, size: int) -> list[dict[str, Any]]:
     """回放前检查清单，防止重复 ID 或只取成功样例导致分母变化。"""
-    rows = json.loads((data_dir / f"{name}.json").read_text(encoding="utf-8"))
-    if len(rows) != size or len({r[key] for r in rows}) != size:
+    if not isinstance(rows, list) or len(rows) != size or len({r[key] for r in rows}) != size:
         raise ValueError(f"{name} 需要 {size} 条不同的 {key}")
     return rows
+
+
+def load_cases(data_dir: Path, name: str, key: str, size: int) -> list[dict[str, Any]]:
+    """兼容接口：读取并校验样例清单。"""
+    rows, _ = _read_json_and_sha256(data_dir / f"{name}.json")
+    return _validate_cases(rows, name, key, size)
 
 
 def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
@@ -48,28 +81,40 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
         raise FileExistsError("该目录已有评测结果，请使用新的 --output-dir")
 
     data = cfg.data_dir
-    sessions = load_cases(data, "multiturn_20", "session_id", 20)
+    manifest: dict[str, str] = {}
+
+    # 一次性读入全部评测与数据文件，确保 SHA-256 指纹与实际评测输入逐字节一致
+    devices_raw, manifest["devices.json"] = _read_json_and_sha256(data / "devices.json")
+    alarms_raw, manifest["alarms.json"] = _read_json_and_sha256(data / "alarms.json")
+    sops_raw, manifest["sops.json"] = _read_json_and_sha256(data / "sops.json")
+
+    sessions_raw, manifest["multiturn_20.json"] = _read_json_and_sha256(data / "multiturn_20.json")
+    sessions = _validate_cases(sessions_raw, "multiturn_20", "session_id", 20)
     if any(len(row["turns"]) < 2 for row in sessions):
         raise ValueError("多轮回放至少要有设备定位和告警核对两轮")
-    queries = load_cases(data, "sop_eval_50", "query_id", 50)
-    routes = load_cases(data, "tool_selection_regression_80", "case_id", 80)
-    boundaries = load_cases(data, "adversarial_20", "case_id", 20)
-    files = [
-        data / f"{stem}.json"
-        for stem in (
-            "devices",
-            "alarms",
-            "sops",
-            "multiturn_20",
-            "sop_eval_50",
-            "tool_selection_regression_80",
-            "adversarial_20",
-        )
-    ]
-    files.extend(sorted(cfg.prompts_dir.glob("*.json")))
-    if (data / "public_sops_sources.json").is_file():
-        files.append(data / "public_sops_sources.json")
-    manifest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+
+    queries_raw, manifest["sop_eval_50.json"] = _read_json_and_sha256(data / "sop_eval_50.json")
+    queries = _validate_cases(queries_raw, "sop_eval_50", "query_id", 50)
+
+    routes_raw, manifest["tool_selection_regression_80.json"] = _read_json_and_sha256(
+        data / "tool_selection_regression_80.json"
+    )
+    routes = _validate_cases(routes_raw, "tool_selection_regression_80", "case_id", 80)
+
+    boundaries_raw, manifest["adversarial_20.json"] = _read_json_and_sha256(
+        data / "adversarial_20.json"
+    )
+    boundaries = _validate_cases(boundaries_raw, "adversarial_20", "case_id", 20)
+
+    for prompt_file in sorted(cfg.prompts_dir.glob("*.json")):
+        _, manifest[prompt_file.name] = _read_json_and_sha256(prompt_file)
+    sources_path = data / "public_sops_sources.json"
+    if sources_path.is_file():
+        _, manifest[sources_path.name] = _read_json_and_sha256(sources_path)
+
+    device_records = [DeviceRecord.model_validate(r) for r in devices_raw]
+    alarm_records = [AlarmRecord.model_validate(r) for r in alarms_raw]
+    sop_records = [SOPDocument.model_validate(r) for r in sops_raw]
 
     with TemporaryDirectory(prefix="alarm-eval-") as scratch:
         # SQLite 在临时目录用同一份样例重建；PostgreSQL 只读取单独初始化过的演示库。
@@ -83,28 +128,23 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
         embedding = create_embedding_client(cfg)
         repo = create_repository(cfg, embedding)
         if isinstance(repo, OfflineSQLiteRepository):
-            devices, alarms, sops = [json.loads(p.read_text(encoding="utf-8")) for p in files[:3]]
-            repo.seed_data(
-                devices=[DeviceRecord.model_validate(r) for r in devices],
-                alarms=[AlarmRecord.model_validate(r) for r in alarms],
-                sops=[SOPDocument.model_validate(r) for r in sops],
-            )
+            repo.seed_data(devices=device_records, alarms=alarm_records, sops=sop_records)
         elif repo.is_empty():
             raise ValueError("请先向独立的 PostgreSQL 演示库导入样例")
-        elif not repo.matches_sop_manifest(
-            [
-                SOPDocument.model_validate(row)
-                for row in json.loads((data / "sops.json").read_text(encoding="utf-8"))
-            ]
+        elif not repo.matches_data_manifest(
+            devices=device_records, alarms=alarm_records, sops=sop_records
         ):
-            raise ValueError("PostgreSQL 规程与评测清单不一致，请使用独立的 Compose 项目初始化。")
+            raise ValueError(
+                "PostgreSQL 中的 devices / alarms / sops 与评测清单不一致，请使用独立的 Compose 项目初始化。"
+            )
+
         llm = create_llm_client(cfg)
         audit = AuditStore(Path(scratch) / "audit.sqlite3")
         tools = ReadonlyToolService(repo, audit_store=audit, reference_time=REFERENCE_NOW)
         mt = eval_multiturn_20(
             settings=cfg, tools=tools, llm_client=llm, audit_store=audit, sessions_data=sessions
         )
-        sop = eval_sop_retrieval_50(repo=repo, queries_data=queries)
+        sop = eval_sop_retrieval_50(repo=repo, queries_data=queries, top_k=cfg.sop_top_k)
         reg = eval_tool_selection_80(settings=cfg, llm_client=llm, cases_data=routes)
         adv = eval_adversarial_20(
             settings=cfg,
@@ -115,6 +155,7 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
             reference_time=REFERENCE_NOW,
         )
 
+    v2_accuracy = float(reg["iterations"]["v2_final"]["accuracy_pct"])
     metrics = {
         "project": "petro-alarm-agent",
         "evaluated_at_utc": started.isoformat(),
@@ -135,12 +176,14 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
             mt["both_retained_count"] == len(sessions)
             and adv["overall_pass_count"] == len(boundaries)
             and sop["hybrid_hits"] >= sop["vector_only_hits"]
+            and sop["hybrid_hit_rate_pct"] >= MIN_HYBRID_HIT_RATE_PCT
+            and v2_accuracy >= MIN_V2_TOOL_ACCURACY_PCT
         ),
     }
-    (output / "metrics.json").write_text(
-        json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8"
+    _atomic_write_text(
+        output / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=2)
     )
-    (output / "eval_report.md").write_text(render_markdown_report(metrics), encoding="utf-8")
+    _atomic_write_text(output / "eval_report.md", render_markdown_report(metrics))
     print(output.resolve())
     return metrics
 

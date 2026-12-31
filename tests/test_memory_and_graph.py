@@ -99,7 +99,7 @@ def test_multiturn_slot_retention_and_token_savings(
             full_history.append({"role": "tool", "content": str(full_payload)})
         full_history.append({"role": "assistant", "content": resp.answer})
 
-    snap = agent.get_session_snapshot("sess-mt-1")
+    snap = agent.get_session_snapshot("sess-mt-1", operator=op)
     assert snap.active_device_id == "P-101A"
     assert snap.active_fault_code == "ALM-PMP-101"
     assert "锁定设备=P-101A" in snap.rolling_summary

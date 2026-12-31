@@ -3,12 +3,15 @@
 设计原则：
 - 彻底禁止客户端通过 X-Operator-Role / X-Allowed-Zones 明文头声明自身权限；
 - 所有业务接口仅信任经服务端秘钥签名的 Bearer Token，并在验签后与服务端操作员目录交叉核验账号启用状态；
-- 口令校验采用每操作员独立盐值的 PBKDF2-HMAC-SHA256（120,000 次迭代），不在源码中硬编码登录口令。
+- 口令校验采用每操作员独立盐值的 PBKDF2-HMAC-SHA256（120,000 次迭代），不在源码中硬编码登录口令；
+- 管理员账号绝不与普通操作员共用默认演示口令，支持按账号独立口令映射；
+- 认证失败前统一执行恒定开销 PBKDF2 计算并返回统一失败提示，避免账号枚举与时序侧信道。
 """
 
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -16,10 +19,14 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
+from petro_alarm_agent.config import validate_secret_key_strength
 from petro_alarm_agent.exceptions import AuthenticationError
 from petro_alarm_agent.schemas import OperatorContext
 
 _PBKDF2_ITERATIONS = 120_000
+_DUMMY_SALT = "petro-iam-v2:__timing_equalizer__"
+_DUMMY_HASH = "0" * 64
+_UNIFIED_AUTH_FAIL_MSG = "认证失败：操作员账号不可用或凭证无效。"
 
 
 @dataclass(frozen=True)
@@ -44,9 +51,16 @@ def _pbkdf2_hash(text: str, salt: str) -> str:
     return dk.hex()
 
 
-def default_operator_registry(demo_passcode: str = "") -> dict[str, RegisteredOperator]:
+def default_operator_registry(
+    demo_passcode: str = "",
+    *,
+    admin_demo_passcode: str = "",
+    operator_passcodes: dict[str, str] | None = None,
+) -> dict[str, RegisteredOperator]:
     """默认演示用服务端操作员目录（生产环境应替换为企业 SSO / OIDC / 数据库 IAM）。"""
-    specs: list[tuple[str, Literal["duty_operator", "zone_supervisor", "plant_admin"], tuple[str, ...], bool]] = [
+    specs: list[
+        tuple[str, Literal["duty_operator", "zone_supervisor", "plant_admin"], tuple[str, ...], bool]
+    ] = [
         ("op_zone_a", "duty_operator", ("ZONE_A",), True),
         ("op_zone_b", "duty_operator", ("ZONE_B",), True),
         ("op_zone_c", "duty_operator", ("ZONE_C",), True),
@@ -55,10 +69,18 @@ def default_operator_registry(demo_passcode: str = "") -> dict[str, RegisteredOp
         ("admin_chief", "plant_admin", ("ZONE_A", "ZONE_B", "ZONE_C", "ZONE_D"), True),
         ("op_disabled", "duty_operator", ("ZONE_A",), False),
     ]
+    explicit_map = operator_passcodes or {}
     entries: dict[str, RegisteredOperator] = {}
     for op_id, role, zones, active in specs:
         salt = f"petro-iam-v2:{op_id}"
-        digest = _pbkdf2_hash(demo_passcode, salt) if demo_passcode else ""
+        if op_id in explicit_map and explicit_map[op_id]:
+            assigned = explicit_map[op_id]
+        elif role == "plant_admin":
+            # 管理员禁止共用普通演示口令，必须单独配置 ADMIN_DEMO_PASSCODE 或 OPERATOR_PASSCODES_JSON
+            assigned = admin_demo_passcode
+        else:
+            assigned = demo_passcode
+        digest = _pbkdf2_hash(assigned, salt) if assigned else ""
         entries[op_id] = RegisteredOperator(
             operator_id=op_id,
             role=role,
@@ -89,27 +111,34 @@ class AuthService:
         ttl_seconds: int = 3600,
         registry: dict[str, RegisteredOperator] | None = None,
         demo_passcode: str = "",
+        admin_demo_passcode: str = "",
+        operator_passcodes: dict[str, str] | None = None,
     ) -> None:
-        if not secret_key or len(secret_key) < 32:
-            raise ValueError("AUTH_SECRET_KEY 长度必须不少于 32 个字符。")
-        self._secret = secret_key.encode("utf-8")
+        validated = validate_secret_key_strength(secret_key)
+        self._secret = validated.encode("utf-8")
         self._ttl = ttl_seconds
         self._registry = (
-            registry if registry is not None else default_operator_registry(demo_passcode)
+            registry
+            if registry is not None
+            else default_operator_registry(
+                demo_passcode,
+                admin_demo_passcode=admin_demo_passcode,
+                operator_passcodes=operator_passcodes,
+            )
         )
 
     def authenticate_and_issue_token(self, operator_id: str, passcode: str) -> str:
-        """校验操作员加盐 PBKDF2 口令后签发带角色与分区声明的 HS256 JWT。"""
+        """校验操作员加盐 PBKDF2 口令后签发带角色与分区声明的 HS256 JWT（恒定计算防枚举）。"""
         entry = self._registry.get(operator_id)
-        if entry is None or not entry.active:
-            raise AuthenticationError("操作员不存在或已被禁用。")
-        if not entry.passcode_hash:
-            raise AuthenticationError(
-                "当前环境未启用本地口令换证（请配置 DEMO_OPERATOR_PASSCODE 或接入企业 SSO）。"
-            )
+        if entry is None or not entry.active or not entry.passcode_hash:
+            # 无论账号不存在、禁用还是未配置口令，统一执行一次 dummy PBKDF2 抹平时序差异
+            dummy_candidate = _pbkdf2_hash(passcode, _DUMMY_SALT)
+            hmac.compare_digest(_DUMMY_HASH, dummy_candidate)
+            raise AuthenticationError(_UNIFIED_AUTH_FAIL_MSG)
+
         candidate = _pbkdf2_hash(passcode, entry.passcode_salt)
         if not hmac.compare_digest(entry.passcode_hash, candidate):
-            raise AuthenticationError("操作员凭证校验失败。")
+            raise AuthenticationError(_UNIFIED_AUTH_FAIL_MSG)
         return self.issue_token_for_operator(entry.operator_id)
 
     def issue_token_for_operator(self, operator_id: str, *, ttl_seconds: int | None = None) -> str:
@@ -134,7 +163,7 @@ class AuthService:
 
     def verify_bearer_token(self, authorization_header: str | None) -> OperatorContext:
         """校验 Authorization: Bearer <token> 签名、有效期与服务端目录一致性。"""
-        if not authorization_header:
+        if not authorization_header or not isinstance(authorization_header, str):
             raise AuthenticationError("缺少 Authorization Bearer 认证令牌。")
         parts = authorization_header.strip().split()
         if len(parts) != 2 or parts[0].lower() != "bearer":
@@ -146,32 +175,51 @@ class AuthService:
             raise AuthenticationError("JWT 结构不完整。")
 
         h_b64, p_b64, sig_b64 = segments
-        signing_input = f"{h_b64}.{p_b64}".encode("ascii")
-        expected_sig = hmac.new(self._secret, signing_input, hashlib.sha256).digest()
         try:
+            signing_input = f"{h_b64}.{p_b64}".encode("ascii")
+            expected_sig = hmac.new(self._secret, signing_input, hashlib.sha256).digest()
             actual_sig = _b64url_decode(sig_b64)
             header = json.loads(_b64url_decode(h_b64).decode("utf-8"))
             payload = json.loads(_b64url_decode(p_b64).decode("utf-8"))
-        except Exception as exc:
+        except (
+            UnicodeEncodeError,
+            UnicodeDecodeError,
+            AttributeError,
+            TypeError,
+            ValueError,
+            binascii.Error,
+            json.JSONDecodeError,
+        ) as exc:
             raise AuthenticationError("JWT 解码失败。") from exc
 
+        if not isinstance(header, dict) or not isinstance(payload, dict):
+            raise AuthenticationError("JWT 载荷结构非法。")
         if header.get("alg") != "HS256":
             raise AuthenticationError("不支持的 JWT 签名算法。")
         if not hmac.compare_digest(expected_sig, actual_sig):
             raise AuthenticationError("JWT 签名无效，疑似伪造或已被篡改。")
 
-        exp = int(payload.get("exp", 0))
+        exp_raw = payload.get("exp")
+        if isinstance(exp_raw, bool) or not isinstance(exp_raw, (int, float)):
+            raise AuthenticationError("认证令牌缺少合法过期时间。")
+        try:
+            exp = int(exp_raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise AuthenticationError("认证令牌过期时间非法。") from exc
         if exp <= int(time.time()):
             raise AuthenticationError("认证令牌已过期，请重新登录。")
 
-        sub = str(payload.get("sub", ""))
+        sub = payload.get("sub")
+        if not isinstance(sub, str) or not sub:
+            raise AuthenticationError("令牌主体标识非法。")
         entry = self._registry.get(sub)
         if entry is None or not entry.active:
             raise AuthenticationError("令牌对应账号不存在或已停用。")
 
-        if payload.get("role") != entry.role or list(payload.get("zones", [])) != list(
-            entry.allowed_zones
-        ):
+        zones_raw = payload.get("zones")
+        if not isinstance(zones_raw, list) or not all(isinstance(z, str) for z in zones_raw):
+            raise AuthenticationError("令牌权限声明格式非法。")
+        if payload.get("role") != entry.role or zones_raw != list(entry.allowed_zones):
             raise AuthenticationError("令牌权限声明与服务端目录不一致，拒绝访问。")
 
         return OperatorContext(

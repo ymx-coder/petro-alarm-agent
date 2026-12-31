@@ -1,4 +1,4 @@
-"""LangGraph 会话状态定义：显式持久化 active_device_id、active_fault_code 与滚动摘要。"""
+"""LangGraph 会话状态定义：显式持久化 active_device_id、active_fault_code 与结构化滚动摘要。"""
 
 from __future__ import annotations
 
@@ -20,8 +20,9 @@ class TroubleshootingState(TypedDict, total=False):
     active_device_id: str | None
     active_fault_code: str | None
 
-    # 滚动摘要与滑动窗口最近消息（只汇总移出窗口的轮次）
+    # 结构化滚动摘要与滑动窗口最近消息（只汇总移出窗口的轮次）
     rolling_summary: str
+    summary_entries: list[dict[str, Any]]
     recent_messages: list[dict[str, str]]
     turn_count: int
 

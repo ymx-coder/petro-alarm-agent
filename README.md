@@ -121,7 +121,32 @@ docker compose exec -T api python scripts/run_eval.py --output-dir /app/reports/
 docker compose cp api:/app/reports/replay ./reports/replay
 ```
 
-### 2. 本机开发、静态检查与全量回归测试
+### 2. 生产/私有化 Qwen3-14B vLLM 推理接入
+
+默认 OpenAI-compatible 推理配置为 `Qwen3-14B`（防爆应急场景默认 `LLM_ENABLE_THINKING=false`、`LLM_MAX_TOKENS=1024`、`LLM_TEMPERATURE=0.1`、`LLM_TOP_P=0.8`，自动透传 `chat_template_kwargs` 并在网关拒收时剥离重试，同时自动清除响应中可能残留的 `<think>...</think>` 推理块）：
+
+```bash
+vllm serve Qwen/Qwen3-14B \
+  --served-model-name Qwen3-14B \
+  --enable-auto-tool-choice \
+  --tool-call-parser hermes \
+  --reasoning-parser qwen3 \
+  --host 127.0.0.1 --port 8000
+```
+
+服务侧通过环境变量接入（本地回环端点可不填 `LLM_API_KEY`）：
+
+```powershell
+$env:LLM_MODE = "openai"
+$env:LLM_BASE_URL = "http://127.0.0.1:8000/v1"
+$env:LLM_MODEL = "Qwen3-14B"
+$env:LLM_ENABLE_THINKING = "false"
+$env:LLM_MAX_TOKENS = "1024"
+$env:LLM_TEMPERATURE = "0.1"
+$env:LLM_TOP_P = "0.8"
+```
+
+### 3. 本机开发、静态检查与全量回归测试
 
 ```powershell
 python -m pip install -r requirements.txt -r requirements-dev.txt

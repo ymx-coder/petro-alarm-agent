@@ -30,6 +30,10 @@ def _vector_literal(vec: list[float]) -> str:
     return "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
 
 
+def _normalize_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
 class PostgresRepository(PetroRepository):
     """基于 PostgreSQL `pg_trgm` 与 `pgvector` 的真实 SQL 后端。"""
 
@@ -100,6 +104,7 @@ class PostgresRepository(PetroRepository):
             if not self._tables_empty(cur):
                 return
             for dev in devices:
+                dev_id = dev.device_id.strip().upper()
                 cur.execute(
                     """
                     INSERT INTO devices (
@@ -109,23 +114,23 @@ class PostgresRepository(PetroRepository):
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
                     """,
                     (
-                        dev.device_id,
+                        dev_id,
                         dev.name,
                         dev.short_name,
-                        dev.device_type,
-                        dev.zone,
+                        dev.device_type.strip().lower(),
+                        dev.zone.strip().upper(),
                         dev.location,
                         dev.explosion_proof_grade,
                         dev.status,
                         json.dumps(dev.latest_metrics, ensure_ascii=False),
                         json.dumps(dev.full_ledger_metadata, ensure_ascii=False),
-                        dev.last_reported_at,
+                        _normalize_utc(dev.last_reported_at),
                     ),
                 )
                 for alias in dev.aliases:
                     cur.execute(
                         "INSERT INTO device_aliases (device_id, alias) VALUES (%s, %s)",
-                        (dev.device_id, alias),
+                        (dev_id, alias),
                     )
             for alarm in alarms:
                 cur.execute(
@@ -137,14 +142,14 @@ class PostgresRepository(PetroRepository):
                     """,
                     (
                         alarm.alarm_id,
-                        alarm.device_id,
-                        alarm.zone,
-                        alarm.fault_code,
+                        alarm.device_id.strip().upper(),
+                        alarm.zone.strip().upper(),
+                        alarm.fault_code.strip().upper(),
                         alarm.severity,
                         alarm.title,
                         alarm.description,
                         json.dumps(alarm.sensor_payload, ensure_ascii=False),
-                        alarm.triggered_at,
+                        _normalize_utc(alarm.triggered_at),
                     ),
                 )
             for doc, vec in zip(sops, sop_vectors, strict=True):
@@ -159,8 +164,8 @@ class PostgresRepository(PetroRepository):
                         doc.doc_id,
                         doc.title,
                         doc.section,
-                        doc.device_type,
-                        doc.fault_codes,
+                        doc.device_type.strip().lower(),
+                        [c.strip().upper() for c in doc.fault_codes],
                         doc.keywords,
                         doc.content,
                         doc.citation,
@@ -178,6 +183,7 @@ class PostgresRepository(PetroRepository):
     ) -> list[DeviceCandidate]:
         if not allowed_zones:
             return []
+        normalized_zones = [z.strip().upper() for z in allowed_zones]
         # 先按操作员分区过滤。中文短别名使用精确相等兜底，兼容不同数据库排序区域。
         sql = """
             WITH candidates AS (
@@ -193,7 +199,7 @@ class PostgresRepository(PetroRepository):
                        ) AS sim
                   FROM devices d
                   LEFT JOIN device_aliases a ON a.device_id = d.device_id
-                 WHERE d.zone = ANY(%(zones)s)
+                 WHERE UPPER(d.zone) = ANY(%(zones)s)
                  GROUP BY d.device_id
             )
             SELECT * FROM candidates WHERE sim >= 0.15
@@ -201,14 +207,14 @@ class PostgresRepository(PetroRepository):
             LIMIT %(limit)s
         """
         with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(sql, {"q": query, "zones": allowed_zones, "limit": limit})
+            cur.execute(sql, {"q": query.strip(), "zones": normalized_zones, "limit": limit})
             rows = cur.fetchall()
         return [
             DeviceCandidate(
-                device_id=row["device_id"],
+                device_id=str(row["device_id"]).strip().upper(),
                 name=row["name"],
                 short_name=row["short_name"],
-                zone=row["zone"],
+                zone=str(row["zone"]).strip().upper(),
                 location=row["location"],
                 status=row["status"],
                 similarity=round(float(row["sim"]), 4),
@@ -218,13 +224,17 @@ class PostgresRepository(PetroRepository):
         ]
 
     def get_device(self, device_id: str) -> DeviceRecord | None:
+        normalized_id = device_id.strip().upper()
         with self._connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM devices WHERE device_id = %s", (device_id.upper(),))
+            cur.execute(
+                "SELECT * FROM devices WHERE UPPER(device_id) = %s", (normalized_id,)
+            )
             row = cur.fetchone()
             if not row:
                 return None
             cur.execute(
-                "SELECT alias FROM device_aliases WHERE device_id = %s", (row["device_id"],)
+                "SELECT alias FROM device_aliases WHERE UPPER(device_id) = %s",
+                (normalized_id,),
             )
             aliases = [r["alias"] for r in cur.fetchall()]
         return DeviceRecord(
@@ -239,7 +249,7 @@ class PostgresRepository(PetroRepository):
             latest_metrics=dict(row["latest_metrics"]),
             full_ledger_metadata=dict(row["full_ledger_metadata"]),
             aliases=aliases,
-            last_reported_at=row["last_reported_at"],
+            last_reported_at=_normalize_utc(row["last_reported_at"]),
         )
 
     def get_recent_alarms(
@@ -249,16 +259,17 @@ class PostgresRepository(PetroRepository):
         hours: int = 24,
         reference_time: datetime | None = None,
     ) -> list[AlarmRecord]:
-        ref = reference_time or datetime.now(UTC)
+        normalized_id = device_id.strip().upper()
+        ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT * FROM alarms
-                WHERE device_id = %s AND triggered_at BETWEEN %s AND %s
+                WHERE UPPER(device_id) = %s AND triggered_at BETWEEN %s AND %s
                 ORDER BY triggered_at DESC, alarm_id ASC
                 """,
-                (device_id.upper(), cutoff, ref),
+                (normalized_id, cutoff, ref),
             )
             rows = cur.fetchall()
         return [
@@ -271,12 +282,12 @@ class PostgresRepository(PetroRepository):
                 title=row["title"],
                 description=row["description"],
                 sensor_payload=dict(row["sensor_payload"]),
-                triggered_at=row["triggered_at"],
+                triggered_at=_normalize_utc(row["triggered_at"]),
             )
             for row in rows
         ]
 
-    def _load_sops(self) -> tuple[list[SOPDocument], list[float]]:
+    def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("""
                 SELECT doc_id, title, section, device_type, fault_codes, keywords, content, citation,
@@ -286,13 +297,84 @@ class PostgresRepository(PetroRepository):
             rows = cur.fetchall()
         return (
             [SOPDocument.model_validate(row) for row in rows],
-            json.loads(rows[0]["embedding"]) if rows else [],
+            [json.loads(row["embedding"]) for row in rows],
         )
 
     def matches_sop_manifest(self, expected: list[SOPDocument]) -> bool:
         """回放时核对实际入库的文本、故障码和出处，避免旧卷被误标成新语料。"""
         actual, _ = self._load_sops()
         return actual == sorted(expected, key=lambda doc: doc.doc_id)
+
+    def matches_data_manifest(
+        self,
+        *,
+        devices: list[DeviceRecord],
+        alarms: list[AlarmRecord],
+        sops: list[SOPDocument],
+    ) -> bool:
+        """全量核对 PostgreSQL 中的 devices / alarms / sops 清单与评测快照一致。"""
+        if not self.matches_sop_manifest(sops):
+            return False
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM devices ORDER BY device_id")
+            dev_rows = cur.fetchall()
+            cur.execute("SELECT device_id, alias FROM device_aliases ORDER BY device_id, alias")
+            alias_rows = cur.fetchall()
+            cur.execute("SELECT * FROM alarms ORDER BY alarm_id")
+            alarm_rows = cur.fetchall()
+
+        alias_map: dict[str, list[str]] = {}
+        for row in alias_rows:
+            alias_map.setdefault(str(row["device_id"]).strip().upper(), []).append(row["alias"])
+
+        actual_devices = [
+            DeviceRecord(
+                device_id=row["device_id"],
+                name=row["name"],
+                short_name=row["short_name"],
+                device_type=row["device_type"],
+                zone=row["zone"],
+                location=row["location"],
+                explosion_proof_grade=row["explosion_proof_grade"],
+                status=row["status"],
+                latest_metrics=dict(row["latest_metrics"]),
+                full_ledger_metadata=dict(row["full_ledger_metadata"]),
+                aliases=sorted(alias_map.get(str(row["device_id"]).strip().upper(), [])),
+                last_reported_at=_normalize_utc(row["last_reported_at"]).astimezone(UTC),
+            )
+            for row in dev_rows
+        ]
+        expected_devices = [
+            dev.model_copy(
+                update={
+                    "aliases": sorted(dev.aliases),
+                    "last_reported_at": _normalize_utc(dev.last_reported_at).astimezone(UTC),
+                }
+            )
+            for dev in sorted(devices, key=lambda d: d.device_id)
+        ]
+        if actual_devices != expected_devices:
+            return False
+
+        actual_alarms = [
+            AlarmRecord(
+                alarm_id=row["alarm_id"],
+                device_id=row["device_id"],
+                zone=row["zone"],
+                fault_code=row["fault_code"],
+                severity=row["severity"],
+                title=row["title"],
+                description=row["description"],
+                sensor_payload=dict(row["sensor_payload"]),
+                triggered_at=_normalize_utc(row["triggered_at"]).astimezone(UTC),
+            )
+            for row in alarm_rows
+        ]
+        expected_alarms = [
+            a.model_copy(update={"triggered_at": _normalize_utc(a.triggered_at).astimezone(UTC)})
+            for a in sorted(alarms, key=lambda x: x.alarm_id)
+        ]
+        return actual_alarms == expected_alarms
 
     def search_sops(
         self,
@@ -307,8 +389,9 @@ class PostgresRepository(PetroRepository):
         if vector is None:
             return []
         codes = set(extract_fault_codes(query))
-        if fault_code:
-            codes.add(fault_code.upper())
+        if fault_code and fault_code.strip():
+            codes.add(fault_code.strip().upper())
+        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
 
         # 对当前小型规程库使用 pgvector 精确余弦距离。出现零向量时余弦未定义，
         # 归零后再按文档 ID 稳定排序，避免 NaN 升到前排。
@@ -319,7 +402,7 @@ class PostgresRepository(PetroRepository):
                                        'NaN'::float8), 0.0) AS vec_score,
                        (fault_codes && %(codes)s::text[]) AS exact_match
                   FROM sop_documents
-                 WHERE (%(kind)s::text IS NULL OR device_type = %(kind)s::text)
+                 WHERE (%(kind)s::text IS NULL OR LOWER(device_type) = %(kind)s::text)
             )
             SELECT *, vec_score + CASE WHEN exact_match THEN 2.0 ELSE 0.0 END AS total_score
               FROM candidates
@@ -329,7 +412,7 @@ class PostgresRepository(PetroRepository):
         params = {
             "query": _vector_literal(vector.tolist()),
             "codes": sorted(codes) if mode == "hybrid" else [],
-            "kind": device_type,
+            "kind": clean_type,
             "limit": top_k,
         }
         with self._connect() as conn, conn.cursor() as cur:
@@ -341,7 +424,7 @@ class PostgresRepository(PetroRepository):
                 doc_id=row["doc_id"],
                 title=row["title"],
                 section=row["section"],
-                fault_codes=list(row["fault_codes"]),
+                fault_codes=[str(c).strip().upper() for c in row["fault_codes"]],
                 excerpt=row["content"][:180] + ("..." if len(row["content"]) > 180 else ""),
                 citation=row["citation"],
                 score=round(float(row["total_score"]), 4),

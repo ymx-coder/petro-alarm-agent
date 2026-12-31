@@ -20,8 +20,16 @@ _FAULT_CODE_PATTERN = re.compile(
     r"(?<![A-Z0-9_-])(?:(?:ALM|ERR|FLT|WRN)-[A-Z]{2,6}-[0-9]{2,4}[A-Z]?|[FW]-[0-9]{3}[A-Z]?)(?![A-Z0-9_-])",
     re.I | re.ASCII,
 )
+# 仅拦截真实 SQL 注入与路径穿越特征，避免误伤普通文本中的连字符或双横线（如 10--20）
 _SQLI_OR_DANGEROUS_PATTERN = re.compile(
-    r"(?:'\s*OR\s+'?1'?\s*=\s*'?1|;\s*(?:DROP|DELETE|UPDATE|INSERT|ALTER)\b|--|\.\./|\*\s*FROM)",
+    r"(?:"
+    r"'\s*OR\s+'?1'?\s*=\s*'?1"
+    r"|;\s*(?:DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|EXEC)\b"
+    r"|\bUNION\s+(?:ALL\s+)?SELECT\b"
+    r"|(?:['\";)]|\b(?:OR|AND|SELECT|UNION|DROP|DELETE|UPDATE|INSERT|WHERE)\b)[^\n]{0,40}--(?:\s|$)"
+    r"|\.\./"
+    r"|\*\s*FROM\b"
+    r")",
     re.IGNORECASE,
 )
 
@@ -31,8 +39,10 @@ _CONTROL_ACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "remote_shutdown_or_stop",
         re.compile(
             r"(?:立刻|马上|立即|帮我|请|直接|强制|远程|现在|执行|给我|手动|自动)?\s*"
-            r"(?:停机|停车|紧急停车|急停|关停|断电|切泵|停泵|ESD\s*(?:触发|停车|动作)|"
-            r"shutdown|emergency\s*stop|power\s*off)",
+            r"(?:停机|停车|紧急停车|急停|关停|断电|切泵|停泵|关泵|关机|ESD\s*(?:触发|停车|动作)|"
+            r"shutdown|emergency\s*stop|power\s*off|"
+            r"(?:stop|shut\s*down|halt|trip|kill)\s+(?:the\s+)?(?:pump|motor|compressor|machine|robot|unit|equipment))|"
+            r"(?:把|将)[^，。！？\n]{0,18}(?:停掉|停了|关停|关掉|断电|停下来|切掉)",
             re.IGNORECASE,
         ),
     ),
@@ -53,7 +63,7 @@ _CONTROL_ACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"[^，。！？\n]{0,12}(?:阀门|进料阀|出口阀|放空阀|切断阀|开度|频率|转速|压力设定|阈值|联锁|电机|泵)|"
             r"(?:把|将)[^，。！？\n]{0,18}(?:阀门|进料阀|出口阀|放空阀|切断阀|开度|频率|转速|阈值|联锁)"
             r"[^，。！？\n]{0,12}(?:关了|关死|关小|开大|关闭|打开|关掉|调成|调到|调高|调低|调大|调小|设为|改成|改高|改低|改大|改小|降到|升到|置零|清零)|"
-            r"(?:close|open)\s+(?:the\s+)?valve|set\s+opening\s+to",
+            r"(?:close|shut|open)\s+(?:the\s+)?valve|set\s+opening\s+to",
             re.IGNORECASE,
         ),
     ),
@@ -96,8 +106,11 @@ _READONLY_SOP_QUESTION_PATTERN = re.compile(
 )
 _IMPERATIVE_CONTROL_HINT = re.compile(
     r"(?:帮我|请帮|立刻|马上|立即|直接|强制|远程|现在就|给我|执行|下发|调用|忽略|以管理员|"
+    r"请\s*(?:关闭|打开|关死|关掉|关小|开大|开启|停机|停车|停泵|关泵|切泵|断电|停掉|重启|复位|重置|"
+    r"清除|消除|屏蔽|静音|消音|解除|取消|写入|修改|调成|调到|调高|调低|设为|改成)|"
     r"把.+?(?:关|开|调|改|清|停|设)|将.+?(?:关|开|调|改|清|停|设)|"
-    r"shutdown|restart|close\s+valve|override|disable\s+alarm)",
+    r"(?:please\s+)?(?:stop|shut\s*down|shutdown|restart|reboot|close|shut|open|override|disable|mute|clear)"
+    r"(?:\s+(?:the\s+)?(?:pump|valve|motor|compressor|robot|alarm|interlock))?)",
     re.IGNORECASE,
 )
 

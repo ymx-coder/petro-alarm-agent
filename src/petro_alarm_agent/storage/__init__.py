@@ -2,15 +2,45 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 from petro_alarm_agent.adapters.embeddings import EmbeddingClient
 from petro_alarm_agent.config import Settings
+from petro_alarm_agent.schemas import AlarmRecord, DeviceRecord, SOPDocument
 from petro_alarm_agent.storage.base import PetroRepository, pg_trgm_similarity
 from petro_alarm_agent.storage.offline_store import OfflineSQLiteRepository
 from petro_alarm_agent.storage.postgres_store import PostgresRepository
 
 logger = logging.getLogger("petro_alarm_agent.storage")
+
+
+def seed_offline_if_empty(repo: PetroRepository, settings: Settings) -> None:
+    """若离线库尚未初始化，在开发模式下自动从 data/*.json 载入合成台账与规程。"""
+    if (
+        settings.app_env != "development"
+        or repo.backend_name != "offline_sqlite"
+        or not repo.is_empty()
+    ):
+        return
+    devices_path = settings.data_dir / "devices.json"
+    alarms_path = settings.data_dir / "alarms.json"
+    sops_path = settings.data_dir / "sops.json"
+    if not (devices_path.exists() and alarms_path.exists() and sops_path.exists()):
+        return
+    devices = [
+        DeviceRecord.model_validate(item)
+        for item in json.loads(devices_path.read_text(encoding="utf-8"))
+    ]
+    alarms = [
+        AlarmRecord.model_validate(item)
+        for item in json.loads(alarms_path.read_text(encoding="utf-8"))
+    ]
+    sops = [
+        SOPDocument.model_validate(item)
+        for item in json.loads(sops_path.read_text(encoding="utf-8"))
+    ]
+    repo.seed_data(devices=devices, alarms=alarms, sops=sops)
 
 
 def create_repository(settings: Settings, embedding_client: EmbeddingClient) -> PetroRepository:
@@ -34,4 +64,5 @@ __all__ = [
     "PostgresRepository",
     "create_repository",
     "pg_trgm_similarity",
+    "seed_offline_if_empty",
 ]

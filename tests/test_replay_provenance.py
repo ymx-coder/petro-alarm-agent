@@ -58,7 +58,7 @@ def test_mixed_routes_count_correct_fallbacks_without_poisoning_other_cases(
     def fake_completion(*, messages, tools):
         if messages[-1]["content"] == "P-101A":
             raise TimeoutError("模拟远程超时")
-        call = {"function": {"name": "get_device_status", "arguments": "{}"}}
+        call = {"function": {"name": "get_device_status", "arguments": '{"device_id": "P-101B"}'}}
         return {"choices": [{"message": {"tool_calls": [call]}}]}
 
     monkeypatch.setattr(llm, "_chat_completion", fake_completion)

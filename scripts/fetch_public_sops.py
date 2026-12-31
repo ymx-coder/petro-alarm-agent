@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -20,6 +22,22 @@ from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _atomic_write_json(path: Path, data: Any) -> None:
+    """使用同目录临时文件 + fsync + os.replace 原子落盘 JSON。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 # 64 篇规程与真实公开维基百科工程词条映射：
 # (doc_id, title, section, device_type, fault_code, wiki_title, focus_keywords, operational_check)
@@ -399,7 +417,6 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     sops_path = output_dir / "sops.json"
     manifest_path = output_dir / "public_sops_sources.json"
-    sops_path.write_text(json.dumps(sops_out, ensure_ascii=False, indent=2), encoding="utf-8")
     manifest = {
         "fetched_at_utc": datetime.now(UTC).isoformat(),
         "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
@@ -408,7 +425,8 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
         "unique_articles_count": len({m["url"] for m in sources_meta}),
         "sources": sources_meta,
     }
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    _atomic_write_json(sops_path, sops_out)
+    _atomic_write_json(manifest_path, manifest)
     return manifest
 
 

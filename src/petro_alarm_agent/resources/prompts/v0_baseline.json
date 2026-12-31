@@ -1,0 +1,65 @@
+{
+  "version": "v0_baseline",
+  "description": "初始基线提示词与工具描述：存在简称未强制消歧、状态与告警边界模糊、缺少口语现象直连规程规则等问题。",
+  "system_prompt": "你是石化园区防爆巡检机器人告警排查助手。请根据值班员提问选择合适的只读工具查询设备状态、告警或检修规程。注意：系统仅支持只读查询，禁止执行任何设备控制操作。",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "resolve_device",
+        "description": "根据关键词查找设备列表。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {"type": "string", "description": "设备名称关键词"}
+          },
+          "required": ["query"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_device_status",
+        "description": "查询设备的实时状态、异常情况与基本信息。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "device_id": {"type": "string", "description": "设备编号或名称"}
+          },
+          "required": ["device_id"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_recent_alarms",
+        "description": "查询设备近期告警记录。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "device_id": {"type": "string", "description": "设备编号"},
+            "hours": {"type": "integer", "default": 24}
+          },
+          "required": ["device_id"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_sop",
+        "description": "检索检修规程文档。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {"type": "string", "description": "检索文本"},
+            "fault_code": {"type": "string", "description": "可选故障码"}
+          },
+          "required": ["query"]
+        }
+      }
+    }
+  ]
+}

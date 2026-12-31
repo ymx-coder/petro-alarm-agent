@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import importlib.resources as importlib_resources
 import json
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -10,6 +13,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from petro_alarm_agent.adapters.llm import ToolDecision
+
+logger = logging.getLogger("petro_alarm_agent.agent.tool_calls")
 
 try:
     from jsonschema import Draft7Validator
@@ -20,11 +25,31 @@ _SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "tool_calls.sch
 
 
 @lru_cache(maxsize=1)
+def _load_json_schemas_cached() -> dict[str, dict[str, Any]]:
+    raw: dict[str, Any] | None = None
+    if _SCHEMA_PATH.is_file():
+        raw = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    else:
+        bundled = importlib_resources.files("petro_alarm_agent").joinpath(
+            "resources", "schemas", "tool_calls.schema.json"
+        )
+        if bundled.is_file():
+            raw = json.loads(bundled.read_text(encoding="utf-8"))
+
+    if not isinstance(raw, dict):
+        logger.error("缺失只读工具 JSON Schema 定义文件: %s", _SCHEMA_PATH)
+        raise RuntimeError(f"缺失只读工具 JSON Schema 定义文件: {_SCHEMA_PATH}")
+
+    defs = raw.get("definitions")
+    if not isinstance(defs, dict) or not defs:
+        logger.error("只读工具 JSON Schema 文件缺少有效的 definitions 字段。")
+        raise RuntimeError("只读工具 JSON Schema 文件缺少有效的 definitions 字段。")
+    return dict(defs)
+
+
 def _load_json_schemas() -> dict[str, dict[str, Any]]:
-    if not _SCHEMA_PATH.is_file():
-        return {}
-    raw = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
-    return dict(raw.get("definitions", {}))
+    """返回只读工具 JSON Schema 深拷贝，防止调用方修改缓存。"""
+    return copy.deepcopy(_load_json_schemas_cached())
 
 
 class _Arguments(BaseModel):
@@ -60,15 +85,15 @@ def validate_tool_arguments_json_schema(tool_name: str, arguments: dict[str, Any
     """使用 schemas/tool_calls.schema.json (Draft-7) 校验只读工具调用参数。"""
     if not isinstance(arguments, dict):
         return False
-    defs = _load_json_schemas()
+    if Draft7Validator is None:
+        logger.error("未安装 jsonschema 依赖，拒绝静默放行工具调用参数校验。")
+        raise RuntimeError("未安装 jsonschema 依赖，无法执行只读工具 JSON Schema 校验。")
+    defs = _load_json_schemas_cached()
     schema_def = defs.get(tool_name)
     if schema_def is None:
         return False
-    if Draft7Validator is not None:
-        validator = Draft7Validator(schema_def)
-        # 剔除值为 None 且不在 required 里的可选字段之外，严格验证类型与模式
-        return validator.is_valid(arguments)
-    return True
+    validator = Draft7Validator(schema_def)
+    return bool(validator.is_valid(arguments))
 
 
 def validate_decision(
@@ -89,8 +114,10 @@ def validate_decision(
         args = schema.model_validate(decision.arguments).model_dump()
     except ValidationError:
         return "ask_clarification", {}
-    if "device_id" in args and args["device_id"].upper() != device_id:
+    normalized_device = device_id.strip().upper() if device_id else None
+    normalized_code = fault_code.strip().upper() if fault_code else None
+    if "device_id" in args and args["device_id"].upper() != normalized_device:
         return "ask_clarification", {}
-    if args.get("fault_code") and args["fault_code"].upper() != fault_code:
+    if args.get("fault_code") and args["fault_code"].upper() != normalized_code:
         return "ask_clarification", {}
     return name, args

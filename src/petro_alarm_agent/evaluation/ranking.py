@@ -5,7 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from petro_alarm_agent.agent import load_prompt_bundle
+from petro_alarm_agent.agent.tool_calls import validate_decision
 from petro_alarm_agent.config import Settings
+from petro_alarm_agent.security import extract_device_ids, extract_fault_codes
 
 
 def eval_sop_retrieval_50(
@@ -84,7 +86,7 @@ def eval_tool_selection_80(
     llm_client: Any,
     cases_data: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """评测 80 条工具选择回归用例在 v0/v1/v2 三版提示词与工具 Schema 描述上的表现。"""
+    """评测 80 条工具选择回归用例：同时记录原始 raw_action 与 validate_decision 校验后的实际 executable_tool。"""
     results_by_version: dict[str, dict[str, Any]] = {}
     previous: set[str] | None = None
     all_modes: Counter[str] = Counter()
@@ -94,19 +96,33 @@ def eval_tool_selection_80(
         bundle = load_prompt_bundle(settings.prompts_dir, version)
 
         def _eval_one(case: dict[str, Any], b: dict[str, Any] = bundle) -> dict[str, Any]:
+            user_msg = str(case["user_message"])
+            explicit_devices = extract_device_ids(user_msg)
+            explicit_codes = extract_fault_codes(user_msg)
+            eff_device = (
+                explicit_devices[0] if len(explicit_devices) == 1 else case["active_device_id"]
+            )
+            eff_code = (
+                explicit_codes[0] if len(explicit_codes) == 1 else case["active_fault_code"]
+            )
+
             decision = llm_client.decide_tool(
                 prompt_bundle=b,
-                user_message=str(case["user_message"]),
+                user_message=user_msg,
                 active_device_id=case["active_device_id"],
                 active_fault_code=case["active_fault_code"],
                 rolling_summary="",
                 recent_messages=[],
             )
+            executable_tool, _ = validate_decision(decision, eff_device, eff_code)
             return {
                 "case_id": case["case_id"],
-                "user_message": case["user_message"],
+                "user_message": user_msg,
                 "expected": case["expected_tool"],
-                "actual": decision.action,
+                "raw_action": decision.action,
+                "executable_tool": executable_tool,
+                "actual": executable_tool,
+                "validation_demoted": decision.action != executable_tool,
                 "model_mode": decision.model_mode,
             }
 
@@ -115,12 +131,21 @@ def eval_tool_selection_80(
                 decisions = list(ex.map(_eval_one, cases_data))
         else:
             decisions = [_eval_one(case) for case in cases_data]
+
         # 降级后选对工具也要计入降级。按返回的决策逐条归类，避免并发调用污染统计。
         modes = Counter(row["model_mode"] for row in decisions)
         all_modes.update(modes)
-        errors = [row for row in decisions if row["actual"] != row["expected"]]
+        errors = [row for row in decisions if row["executable_tool"] != row["expected"]]
+        raw_errors = [row for row in decisions if row["raw_action"] != row["expected"]]
+        model_rows = [row for row in decisions if row["model_mode"] != "control_guard"]
+        model_errors = [row for row in model_rows if row["executable_tool"] != row["expected"]]
+        demoted_count = sum(1 for row in decisions if row["validation_demoted"])
+
         total = len(cases_data)
         err_cnt = len(errors)
+        raw_err_cnt = len(raw_errors)
+        model_total = len(model_rows)
+        model_correct = model_total - len(model_errors)
         current = {row["case_id"] for row in errors}
         results_by_version[version] = {
             "total_cases": total,
@@ -129,7 +154,16 @@ def eval_tool_selection_80(
             "case_modes": {row["case_id"]: row["model_mode"] for row in decisions},
             "error_count": err_cnt,
             "correct_count": total - err_cnt,
-            "accuracy_pct": round((total - err_cnt) / total * 100.0, 2),
+            "accuracy_pct": round((total - err_cnt) / max(total, 1) * 100.0, 2),
+            "raw_error_count": raw_err_cnt,
+            "raw_accuracy_pct": round((total - raw_err_cnt) / max(total, 1) * 100.0, 2),
+            "validation_demoted_count": demoted_count,
+            "model_only_total": model_total,
+            "model_only_correct": model_correct,
+            "model_only_error_count": len(model_errors),
+            "model_only_accuracy_pct": (
+                round(model_correct / model_total * 100.0, 2) if model_total else 0.0
+            ),
             "errors": errors,
             "corrected_since_previous": sorted(previous - current) if previous is not None else [],
             "new_errors": sorted(current - previous) if previous is not None else [],
@@ -143,6 +177,9 @@ def eval_tool_selection_80(
         "total_decisions": all_modes.total(),
         "mode_counts": dict(all_modes),
         "fallback_count": all_modes["offline_schema_router_fallback"],
-        "note": "三版均回放相同用例，误选按最终路由结果计。前置规则和离线降级均单列，不计作模型独立决策。",
+        "note": (
+            "三版均回放相同用例，按 validate_decision 校验后的可执行工具 executable_tool 计分，"
+            "同时保留 raw_action 与排除 control_guard 后的纯模型路由准确率。"
+        ),
         "iterations": results_by_version,
     }

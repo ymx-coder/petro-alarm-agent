@@ -27,7 +27,7 @@ def test_openai_compatible_adapters_fallback_cleanly_when_unreachable() -> None:
     llm = OpenAICompatibleLLMClient(
         base_url="http://127.0.0.1:19999/v1",
         api_key="sk-test-unreachable-key",
-        model="Qwen2.5-14B-Instruct",
+        model="Qwen3-14B",
         timeout_seconds=0.5,
     )
     bundle = load_prompt_bundle(PROJECT_ROOT / "prompts", "v2_final")

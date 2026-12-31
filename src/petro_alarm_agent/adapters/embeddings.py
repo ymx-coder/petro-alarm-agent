@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 import numpy as np
@@ -23,6 +25,18 @@ _DEFAULT_BGE_CANDIDATE_DIRS: tuple[Path, ...] = (
     Path("D:/workspace/models/bge-small-zh-v1.5"),
     Path("/models/bge-small-zh-v1.5"),
 )
+_LOCAL_LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
+_RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+
+
+def is_local_base_url(base_url: str) -> bool:
+    """判断 OpenAI-compatible 端点是否指向显式配置的本地回环推理服务（无需 API Key）。"""
+    cleaned = base_url.strip()
+    if not cleaned:
+        return False
+    parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme in {"http", "https"} and host in _LOCAL_LOOPBACK_HOSTS
 
 
 class EmbeddingClient(ABC):
@@ -48,10 +62,18 @@ class LocalBGEEmbeddingClient(EmbeddingClient):
     """本地真实中文语义向量模型（默认 BAAI/bge-small-zh-v1.5，原生 512 维 L2 归一化）。"""
 
     def __init__(self, model_path: str | Path, *, device: str = "cpu") -> None:
-        from sentence_transformers import SentenceTransformer
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise StorageError(
+                "未安装可选依赖 sentence-transformers，无法启用 local_bge 向量模型。"
+                "请先执行: pip install 'petro-alarm-agent[embedding-bge]'"
+            ) from exc
 
         self._model_path = str(model_path)
-        self._model: Any = SentenceTransformer(self._model_path, device=device, local_files_only=True)
+        self._model: Any = SentenceTransformer(
+            self._model_path, device=device, local_files_only=True
+        )
         getter = getattr(self._model, "get_embedding_dimension", None)
         if getter is None:
             getter = self._model.get_sentence_embedding_dimension
@@ -87,36 +109,56 @@ class OfflineLSAEmbeddingClient(EmbeddingClient):
         self._svd: TruncatedSVD | None = None
 
     def fit_corpus(self, texts: list[str]) -> None:
-        """在原始文档语料上拟合无监督 TF-IDF + 低秩 SVD 语义子空间。"""
-        if len(texts) < 4:
-            return
-        vec = TfidfVectorizer(
-            analyzer="char_wb",
-            ngram_range=(2, 3),
-            sublinear_tf=True,
-            min_df=self._min_df,
-            max_features=8000,
-        )
-        tfidf = vec.fit_transform(texts)
-        n_comp = min(self._svd_rank, tfidf.shape[0] - 1, tfidf.shape[1] - 1)
-        if n_comp < 2:
-            return
-        svd = TruncatedSVD(n_components=n_comp, random_state=42)
-        svd.fit(tfidf)
-        self._vectorizer = vec
-        self._svd = svd
+        """在原始文档语料上原子拟合无监督 TF-IDF + 低秩 SVD；语料不足或词表为空时重置并回退哈希。"""
+        next_vec: TfidfVectorizer | None = None
+        next_svd: TruncatedSVD | None = None
+        if len(texts) >= 4:
+            vec = TfidfVectorizer(
+                analyzer="char_wb",
+                ngram_range=(2, 3),
+                sublinear_tf=True,
+                min_df=self._min_df,
+                max_features=8000,
+            )
+            try:
+                tfidf = vec.fit_transform(texts)
+            except ValueError:
+                tfidf = None
+            if tfidf is not None:
+                n_comp = min(self._svd_rank, tfidf.shape[0] - 1, tfidf.shape[1] - 1)
+                if n_comp >= 2:
+                    svd = TruncatedSVD(n_components=n_comp, random_state=42)
+                    svd.fit(tfidf)
+                    next_vec = vec
+                    next_svd = svd
+        # 原子切换状态，避免小语料或空词表残留上一次拟合的旧模型
+        self._vectorizer = next_vec
+        self._svd = next_svd
 
     def _hash_fallback(self, text: str) -> np.ndarray:
         vec = np.zeros(self.dimension, dtype=np.float32)
         cleaned = text.strip().lower()
-        for i in range(max(len(cleaned) - 1, 0)):
-            gram = cleaned[i : i + 2]
+        if not cleaned:
+            return vec
+        grams = (
+            [cleaned]
+            if len(cleaned) == 1
+            else [cleaned[i : i + 2] for i in range(len(cleaned) - 1)]
+        )
+        for gram in grams:
             digest = hashlib.blake2b(gram.encode("utf-8"), digest_size=4).digest()
             slot = int.from_bytes(digest[:2], "little") % self.dimension
             sign = 1.0 if (digest[2] & 1) == 0 else -1.0
             vec[slot] += sign
         norm = float(np.linalg.norm(vec))
-        return vec / norm if norm > 1e-8 else np.eye(1, self.dimension, dtype=np.float32)[0]
+        if norm <= 1e-8:
+            # 偶发正负哈希完全抵消时回退整串确定性哈希，保证非空文本区分度
+            digest = hashlib.blake2b(cleaned.encode("utf-8"), digest_size=4).digest()
+            slot = int.from_bytes(digest[:2], "little") % self.dimension
+            sign = 1.0 if (digest[2] & 1) == 0 else -1.0
+            vec[slot] = sign
+            norm = 1.0
+        return vec / norm
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
@@ -137,7 +179,7 @@ class OfflineLSAEmbeddingClient(EmbeddingClient):
 
 
 class OpenAICompatibleEmbeddingClient(EmbeddingClient):
-    """对接 OpenAI-compatible / vLLM Embeddings 接口，失败时按策略抛错或降级离线 LSA 编码器。"""
+    """对接 OpenAI-compatible / vLLM Embeddings 接口，支持瞬时 429/5xx 重试与严格索引校验。"""
 
     def __init__(
         self,
@@ -149,6 +191,8 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         timeout_seconds: float = 20.0,
         fallback: OfflineLSAEmbeddingClient | None = None,
         strict: bool = False,
+        max_retries: int = 2,
+        retry_backoff_seconds: float = 0.2,
     ) -> None:
         self._strict = strict
         self._base_url = base_url.rstrip("/")
@@ -157,11 +201,54 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         self.dimension = dimension
         self._timeout = timeout_seconds
         self._fallback = fallback or OfflineLSAEmbeddingClient(dimension=dimension)
+        self._max_retries = max(0, max_retries)
+        self._retry_backoff = max(0.0, retry_backoff_seconds)
         self.mode = "openai_compatible"
 
     def fit_corpus(self, texts: list[str]) -> None:
         if not self._strict:
             self._fallback.fit_corpus(texts)
+
+    def _parse_response_vectors(self, body: Any, expected_count: int) -> np.ndarray:
+        if not isinstance(body, dict) or not isinstance(body.get("data"), list):
+            raise StorageError("向量接口响应缺少合法 data 数组。")
+        data = body["data"]
+        if len(data) != expected_count:
+            raise StorageError(
+                f"向量接口返回条目数 {len(data)} 与请求数量 {expected_count} 不一致。"
+            )
+
+        ordered: list[Any] = [None] * expected_count
+        seen: set[int] = set()
+        for item in data:
+            if not isinstance(item, dict) or "index" not in item or "embedding" not in item:
+                raise StorageError("向量接口返回条目缺少 index 或 embedding 字段。")
+            idx = item["index"]
+            if isinstance(idx, bool) or not isinstance(idx, int):
+                raise StorageError(f"向量接口返回非法 index 类型: {idx!r}")
+            if idx < 0 or idx >= expected_count or idx in seen:
+                raise StorageError(
+                    f"向量接口返回重复或越界 index={idx}（预期 0..{expected_count - 1} 唯一覆盖）。"
+                )
+            seen.add(idx)
+            ordered[idx] = item["embedding"]
+
+        if len(seen) != expected_count:
+            raise StorageError("向量接口返回 index 未完整覆盖 0..N-1。")
+
+        try:
+            arr = np.asarray(ordered, dtype=np.float32)
+        except (TypeError, ValueError) as exc:
+            raise StorageError("向量接口返回数据无法转换为浮点矩阵。") from exc
+
+        if arr.shape != (expected_count, self.dimension) or not np.isfinite(arr).all():
+            raise StorageError(
+                f"向量接口形状 {arr.shape} 与预期 ({expected_count}, {self.dimension}) 不符或含非法数值。"
+                "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
+            )
+        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        norms = np.where(norms > 1e-8, norms, 1.0)
+        return arr / norms
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
@@ -171,20 +258,28 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
             headers["Authorization"] = f"Bearer {self._api_key}"
         payload = {"model": self._model, "input": texts}
         try:
+            body: Any = None
             with httpx.Client(timeout=self._timeout) as client:
-                resp = client.post(f"{self._base_url}/embeddings", headers=headers, json=payload)
-                resp.raise_for_status()
-                body = resp.json()
-            vectors = [item["embedding"] for item in sorted(body["data"], key=lambda x: x["index"])]
-            arr = np.asarray(vectors, dtype=np.float32)
-            if arr.shape != (len(texts), self.dimension) or not np.isfinite(arr).all():
-                raise StorageError(
-                    f"向量接口形状 {arr.shape} 与预期 ({len(texts)}, {self.dimension}) 不符或含非法数值。"
-                    "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
-                )
-            norms = np.linalg.norm(arr, axis=1, keepdims=True)
-            norms = np.where(norms > 1e-8, norms, 1.0)
-            return arr / norms
+                for attempt in range(self._max_retries + 1):
+                    try:
+                        resp = client.post(
+                            f"{self._base_url}/embeddings", headers=headers, json=payload
+                        )
+                        if (
+                            resp.status_code in _RETRYABLE_STATUS_CODES
+                            and attempt < self._max_retries
+                        ):
+                            time.sleep(self._retry_backoff * (attempt + 1))
+                            continue
+                        resp.raise_for_status()
+                        body = resp.json()
+                        break
+                    except httpx.TimeoutException:
+                        if attempt < self._max_retries:
+                            time.sleep(self._retry_backoff * (attempt + 1))
+                            continue
+                        raise
+            return self._parse_response_vectors(body, len(texts))
         except StorageError:
             raise
         except Exception as exc:
@@ -208,17 +303,29 @@ def _find_local_bge_dir(settings: Settings) -> Path | None:
 
 
 def create_embedding_client(settings: Settings) -> EmbeddingClient:
-    """根据环境变量构建 Embedding 客户端：优先外部 OpenAI-compatible 或本地真实 BGE 语义向量，缺失时回退离线 LSA。"""
-    offline_dim = settings.embedding_dim if settings.embedding_mode == "offline" else min(settings.embedding_dim, 128)
+    """根据环境变量构建 Embedding 客户端：支持远程、显式本地无密钥 OpenAI-compatible 端点、本地 BGE 与离线 LSA 回退。"""
+    offline_dim = (
+        settings.embedding_dim
+        if settings.embedding_mode == "offline"
+        else min(settings.embedding_dim, 128)
+    )
     offline = OfflineLSAEmbeddingClient(dimension=offline_dim)
     if settings.embedding_mode == "offline":
         return offline
 
-    has_remote = bool(settings.embedding_base_url.strip() and settings.embedding_api_key.strip())
-    if settings.embedding_mode == "openai" or (settings.embedding_mode == "auto" and has_remote):
+    base_url = settings.embedding_base_url.strip()
+    api_key = settings.embedding_api_key.strip()
+    has_endpoint = bool(base_url and (api_key or is_local_base_url(base_url)))
+    if settings.embedding_mode == "openai" or (settings.embedding_mode == "auto" and has_endpoint):
+        resolved_url = base_url or "http://127.0.0.1:8000/v1"
+        if not api_key and not is_local_base_url(resolved_url):
+            logger.warning(
+                "EMBEDDING_BASE_URL=%s 为远程地址但未配置 EMBEDDING_API_KEY，请求可能被远端鉴权拒绝。",
+                resolved_url,
+            )
         return OpenAICompatibleEmbeddingClient(
-            base_url=settings.embedding_base_url or "http://localhost:8000/v1",
-            api_key=settings.embedding_api_key,
+            base_url=resolved_url,
+            api_key=api_key,
             model=settings.embedding_model,
             dimension=settings.embedding_dim,
             timeout_seconds=settings.llm_timeout_seconds,
@@ -237,7 +344,11 @@ def create_embedding_client(settings: Settings) -> EmbeddingClient:
     if settings.embedding_mode == "auto" and bge_dir is not None:
         try:
             client = LocalBGEEmbeddingClient(bge_dir)
-            logger.info("已自动加载本地真实中文语义向量模型 %s (dim=%d)。", client.mode, client.dimension)
+            logger.info(
+                "已自动加载本地真实中文语义向量模型 %s (dim=%d)。",
+                client.mode,
+                client.dimension,
+            )
             return client
         except Exception as exc:
             logger.warning("本地 BGE 向量模型不可用（%s），自动回退离线 LSA 向量器。", exc)

@@ -13,22 +13,35 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from petro_alarm_agent.adapters import create_embedding_client
 from petro_alarm_agent.agent.tool_calls import (
     _load_json_schemas,
     validate_tool_arguments_json_schema,
 )
-from petro_alarm_agent.config import get_settings
-from petro_alarm_agent.exceptions import PetroAgentError
+from petro_alarm_agent.auth import default_operator_registry
+from petro_alarm_agent.config import Settings, get_settings
+from petro_alarm_agent.exceptions import AuthenticationError, PetroAgentError
+from petro_alarm_agent.logging_utils import setup_logging
 from petro_alarm_agent.schemas import OperatorContext
-from petro_alarm_agent.storage import create_repository
+from petro_alarm_agent.storage import create_repository, seed_offline_if_empty
+from petro_alarm_agent.storage.audit_store import AuditStore
 from petro_alarm_agent.tools import ReadonlyToolService
 
+logger = logging.getLogger("petro_alarm_agent.mcp")
+
 MCP_PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_MCP_PROTOCOL_VERSIONS: tuple[str, ...] = (
+    "2024-11-05",
+    "2025-03-26",
+    "2025-11-25",
+)
+MAX_STDIO_LINE_CHARS = 256 * 1024
 
 _TOOL_DESCRIPTIONS: dict[str, str] = {
     "resolve_device": "根据设备简称或别名，在值班员授权分区内通过 pg_trgm 相似度筛选候选设备列表。",
@@ -36,6 +49,33 @@ _TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_recent_alarms": "按已确认的标准设备号查询近 N 小时历史告警记录明细（只读）。",
     "search_sop": "结合故障码精确匹配与 pgvector 语义检索石化检修规程段落及公开出处（只读）。",
 }
+
+
+def resolve_mcp_operator(
+    settings: Settings,
+    env_operator_id: str | None = None,
+) -> OperatorContext:
+    """按环境变量 MCP_OPERATOR_ID 绑定服务端操作员身份；生产环境禁止静默默认 ZONE_A。"""
+    op_id = (
+        env_operator_id if env_operator_id is not None else os.getenv("MCP_OPERATOR_ID", "")
+    ).strip()
+    registry = default_operator_registry()
+    if not op_id:
+        if settings.app_env == "production":
+            raise ValueError(
+                "APP_ENV=production 模式下启动 MCP 服务必须显式配置环境变量 MCP_OPERATOR_ID。"
+            )
+        logger.warning("开发环境未设置 MCP_OPERATOR_ID，回退使用默认只读值班账号 op_zone_a。")
+        op_id = "op_zone_a"
+
+    entry = registry.get(op_id)
+    if entry is None or not entry.active:
+        raise AuthenticationError(f"MCP_OPERATOR_ID 指向不存在或已停用的操作员账号: {op_id}")
+    return OperatorContext(
+        operator_id=entry.operator_id,
+        role=entry.role,
+        allowed_zones=list(entry.allowed_zones),
+    )
 
 
 class PetroReadonlyMCPServer:
@@ -105,19 +145,52 @@ class PetroReadonlyMCPServer:
                 "content": [{"type": "text", "text": f"[{exc.error_code}] {exc.message}"}],
             }
 
-    def handle_jsonrpc(self, request: dict[str, Any]) -> dict[str, Any] | None:
+    def handle_jsonrpc(self, request: Any) -> dict[str, Any] | None:
+        if not isinstance(request, dict):
+            return {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request: expected JSON object"},
+            }
         req_id = request.get("id")
-        method = request.get("method", "")
-        params = request.get("params") or {}
+        method = request.get("method")
+        if not isinstance(method, str) or not method:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32600, "message": "Invalid Request: missing method"},
+            }
+        raw_params = request.get("params")
+        if raw_params is None:
+            params: dict[str, Any] = {}
+        elif isinstance(raw_params, dict):
+            params = raw_params
+        else:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: expected JSON object"},
+            }
 
-        if method == "notifications/initialized":
+        if method == "notifications/initialized" or (
+            method.startswith("notifications/") and "id" not in request
+        ):
             return None
+        if method == "ping":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "initialize":
+            requested_ver = params.get("protocolVersion")
+            negotiated = (
+                requested_ver
+                if isinstance(requested_ver, str)
+                and requested_ver in SUPPORTED_MCP_PROTOCOL_VERSIONS
+                else MCP_PROTOCOL_VERSION
+            )
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
-                    "protocolVersion": MCP_PROTOCOL_VERSION,
+                    "protocolVersion": negotiated,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "petro-alarm-readonly-mcp", "version": "0.2.0"},
                 },
@@ -125,8 +198,27 @@ class PetroReadonlyMCPServer:
         if method == "tools/list":
             return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": self.list_tools()}}
         if method == "tools/call":
-            result = self.call_tool(str(params.get("name", "")), dict(params.get("arguments") or {}))
-            return {"jsonrpc": "2.0", "id": req_id, "result": result}
+            raw_args = params.get("arguments")
+            if raw_args is None:
+                args: dict[str, Any] = {}
+            elif isinstance(raw_args, dict):
+                args = raw_args
+            else:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: arguments must be object"},
+                }
+            try:
+                result = self.call_tool(str(params.get("name", "")), args)
+                return {"jsonrpc": "2.0", "id": req_id, "result": result}
+            except Exception as exc:
+                logger.exception("MCP tools/call 内部异常: %s", exc)
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32603, "message": "Internal server error"},
+                }
         return {
             "jsonrpc": "2.0",
             "id": req_id,
@@ -134,21 +226,79 @@ class PetroReadonlyMCPServer:
         }
 
 
-def serve_stdio() -> None:
-    settings = get_settings()
-    embedding = create_embedding_client(settings)
-    repo = create_repository(settings, embedding)
-    tool_service = ReadonlyToolService(repo, reference_time=settings.replay_reference_time)
-    operator = OperatorContext(operator_id="mcp_duty_a", role="duty_operator", allowed_zones=["ZONE_A"])
-    server = PetroReadonlyMCPServer(tool_service, operator)
-    for line in sys.stdin:
-        line = line.strip()
+def process_stdio_stream(
+    server: PetroReadonlyMCPServer,
+    stdin: TextIO,
+    stdout: TextIO,
+    *,
+    max_line_chars: int = MAX_STDIO_LINE_CHARS,
+) -> None:
+    """容错读取 stdio JSON-RPC 行流：限制单行长度、捕获畸形 JSON 与异常而不崩溃退出。"""
+    while True:
+        chunk = stdin.readline(max_line_chars + 1)
+        if not chunk:
+            break
+        if len(chunk) > max_line_chars and not chunk.endswith("\n"):
+            # 丢弃该超长行剩余部分，防止内存耗尽
+            while True:
+                rest = stdin.readline(max_line_chars)
+                if not rest or rest.endswith("\n"):
+                    break
+            err_resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {
+                    "code": -32600,
+                    "message": f"Request line exceeds maximum length ({max_line_chars} chars)",
+                },
+            }
+            stdout.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
+            stdout.flush()
+            continue
+
+        line = chunk.strip()
         if not line:
             continue
-        response = server.handle_jsonrpc(json.loads(line))
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            err_resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Parse error: {exc.msg}"},
+            }
+            stdout.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
+            stdout.flush()
+            continue
+
+        try:
+            response = server.handle_jsonrpc(payload)
+        except Exception as exc:
+            logger.exception("MCP stdio 处理未捕获异常: %s", exc)
+            req_id = payload.get("id") if isinstance(payload, dict) else None
+            response = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32603, "message": "Internal server error"},
+            }
         if response is not None:
-            sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+            stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+            stdout.flush()
+
+
+def serve_stdio() -> None:
+    settings = get_settings()
+    setup_logging(settings.log_level)
+    operator = resolve_mcp_operator(settings)
+    embedding = create_embedding_client(settings)
+    repo = create_repository(settings, embedding)
+    seed_offline_if_empty(repo, settings)
+    audit = AuditStore(settings.data_dir / "audit_trail.sqlite3")
+    tool_service = ReadonlyToolService(
+        repo, audit_store=audit, reference_time=settings.replay_reference_time
+    )
+    server = PetroReadonlyMCPServer(tool_service, operator)
+    process_stdio_stream(server, sys.stdin, sys.stdout)
 
 
 if __name__ == "__main__":

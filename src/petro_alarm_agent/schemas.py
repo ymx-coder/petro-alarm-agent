@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _ensure_aware_utc(value: datetime) -> datetime:
+    """将无时区 naive datetime 明确按 UTC 规范化，避免时区比较异常。"""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
 
 
 class OperatorContext(BaseModel):
@@ -31,6 +38,21 @@ class DeviceRecord(BaseModel):
     full_ledger_metadata: dict[str, Any] = Field(default_factory=dict)
     aliases: list[str] = Field(default_factory=list)
     last_reported_at: datetime
+
+    @field_validator("device_id", "zone")
+    @classmethod
+    def _normalize_upper_fields(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("device_type")
+    @classmethod
+    def _normalize_device_type(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("last_reported_at")
+    @classmethod
+    def _normalize_last_reported_at(cls, value: datetime) -> datetime:
+        return _ensure_aware_utc(value)
 
 
 class DeviceCandidate(BaseModel):
@@ -73,6 +95,16 @@ class AlarmRecord(BaseModel):
     sensor_payload: dict[str, Any] = Field(default_factory=dict)
     triggered_at: datetime
 
+    @field_validator("device_id", "zone", "fault_code")
+    @classmethod
+    def _normalize_upper_fields(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("triggered_at")
+    @classmethod
+    def _normalize_triggered_at(cls, value: datetime) -> datetime:
+        return _ensure_aware_utc(value)
+
 
 class CompactAlarmItem(BaseModel):
     """精简后的告警条目。"""
@@ -97,6 +129,16 @@ class SOPDocument(BaseModel):
     content: str
     citation: str
 
+    @field_validator("device_type")
+    @classmethod
+    def _normalize_device_type(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("fault_codes")
+    @classmethod
+    def _normalize_fault_codes(cls, values: list[str]) -> list[str]:
+        return [str(v).strip().upper() for v in values if str(v).strip()]
+
 
 class SOPSearchHit(BaseModel):
     """规程检索命中条目（带出处与召回来源）。"""
@@ -120,6 +162,22 @@ class SOPSearchRequest(BaseModel):
     device_type: str | None = Field(default=None, max_length=64)
     top_k: int = Field(default=5, ge=1, le=20)
     mode: Literal["hybrid", "vector_only"] = "hybrid"
+
+    @field_validator("fault_code")
+    @classmethod
+    def _normalize_optional_fault_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().upper()
+        return cleaned or None
+
+    @field_validator("device_type")
+    @classmethod
+    def _normalize_optional_device_type(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        return cleaned or None
 
 
 class ChatRequest(BaseModel):

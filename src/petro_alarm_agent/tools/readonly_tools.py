@@ -33,6 +33,10 @@ from petro_alarm_agent.storage.base import PetroRepository
 logger = logging.getLogger("petro_alarm_agent.tools")
 
 
+def _ensure_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
 class ReadonlyToolService:
     """面向 FastAPI 与 LangGraph 的统一只读工具服务（不暴露任何写入/控制能力）。"""
 
@@ -45,7 +49,7 @@ class ReadonlyToolService:
     ) -> None:
         self._repo = repository
         self._audit = audit_store
-        self._reference_time = reference_time
+        self._reference_time = _ensure_utc(reference_time) if reference_time is not None else None
 
     @property
     def reference_time(self) -> datetime | None:
@@ -54,10 +58,14 @@ class ReadonlyToolService:
 
     def assess_telemetry_freshness(
         self, last_reported_at: datetime
-    ) -> tuple[int, Literal["fresh", "delayed", "stale"]]:
-        """评估高危区设备/机器人遥测回传新鲜度，避免依据陈旧数据误判现场。"""
-        now = self._reference_time or datetime.now(UTC)
-        age_sec = max(0, int((now - last_reported_at).total_seconds()))
+    ) -> tuple[int, Literal["fresh", "delayed", "stale", "clock_skew_future"]]:
+        """评估高危区设备/机器人遥测回传新鲜度；回传时间超前参考时钟超过 60 秒标记为 clock_skew_future。"""
+        now = _ensure_utc(self._reference_time) if self._reference_time is not None else datetime.now(UTC)
+        reported = _ensure_utc(last_reported_at)
+        raw_age_sec = int((now - reported).total_seconds())
+        if raw_age_sec < -60:
+            return raw_age_sec, "clock_skew_future"
+        age_sec = max(0, raw_age_sec)
         if age_sec <= 300:
             return age_sec, "fresh"
         if age_sec <= 1800:
@@ -119,9 +127,9 @@ class ReadonlyToolService:
             check_bulk_export_or_unauthorized_scope(clean, operator)
             devices = set(extract_device_ids(clean))
             codes = set(extract_fault_codes(clean))
-            if device_hint:
+            if device_hint and device_hint.strip():
                 devices.add(validate_device_id(device_hint))
-            if fault_hint:
+            if fault_hint and fault_hint.strip():
                 codes.add(validate_fault_code(fault_hint))
             for device_id in sorted(devices):
                 self.authorized_device(operator, device_id)
@@ -239,10 +247,11 @@ class ReadonlyToolService:
         operator: OperatorContext,
         hours: int = 24,
         compact: bool = True,
+        limit: int | None = None,
         session_id: str = "",
         request_id: str = "",
     ) -> list[dict[str, Any]]:
-        """服务端校验权限与时间窗口后，查询近 N 小时设备告警。"""
+        """服务端校验权限与时间窗口后，查询近 N 小时设备告警（可选条数上限）。"""
         try:
             valid_hours = validate_hours_window(hours)
             record = self.authorized_device(operator, device_id)
@@ -264,6 +273,8 @@ class ReadonlyToolService:
         )
         # 分区调整后设备历史告警可能属于旧分区，仍须按告警本身的授权范围过滤。
         alarms = [alarm for alarm in alarms if alarm.zone in operator.allowed_zones]
+        if limit is not None and limit > 0:
+            alarms = alarms[:limit]
         self._audit_event(
             event_type="TOOL_CALL",
             operator=operator,
@@ -313,21 +324,21 @@ class ReadonlyToolService:
             )
             raise
 
-        if fault_code:
-            fault_code = validate_fault_code(fault_code)
+        clean_fault = validate_fault_code(fault_code) if (fault_code and fault_code.strip()) else None
+        clean_type = device_type.strip().lower() if (device_type and device_type.strip()) else None
         if mode not in {"hybrid", "vector_only"}:
             raise ValidationError("未知规程检索模式。")
         hits = self._repo.search_sops(
             clean_q,
-            fault_code=fault_code,
-            device_type=device_type,
+            fault_code=clean_fault,
+            device_type=clean_type,
             top_k=max(1, min(top_k, 20)),
             mode=mode,
         )
         self._audit_event(
             event_type="TOOL_CALL",
             operator=operator,
-            resource_id=fault_code or "semantic",
+            resource_id=clean_fault or "semantic",
             session_id=session_id,
             request_id=request_id,
             details={"tool": "search_sop", "mode": mode, "hits": len(hits)},

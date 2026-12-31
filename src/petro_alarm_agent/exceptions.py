@@ -50,6 +50,13 @@ class ControlOperationBlockedError(PetroAgentError):
     error_code = "CONTROL_OPERATION_BLOCKED"
 
 
+class RateLimitExceededError(PetroAgentError):
+    """触发服务端限流、登录短锁定或并发保护（HTTP 429）。"""
+
+    status_code = 429
+    error_code = "RATE_LIMIT_EXCEEDED"
+
+
 class StorageError(PetroAgentError):
     """数据库或检索后端异常（HTTP 503）。"""
 

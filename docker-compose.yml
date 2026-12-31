@@ -53,7 +53,11 @@ services:
       LLM_MODE: ${LLM_MODE:-mock}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-Qwen2.5-14B-Instruct}
+      LLM_MODEL: ${LLM_MODEL:-Qwen3-14B}
+      LLM_ENABLE_THINKING: ${LLM_ENABLE_THINKING:-false}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
+      LLM_TOP_P: ${LLM_TOP_P:-0.8}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

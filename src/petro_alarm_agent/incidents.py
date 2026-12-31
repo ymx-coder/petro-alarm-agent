@@ -61,7 +61,7 @@ class IncidentLog:
     def __init__(self, path: Path, tools: ReadonlyToolService):
         self.path = path
         self.tools = tools
-        with closing(sqlite3.connect(path)) as db, db:
+        with closing(self._connect()) as db, db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS incident_events (
                     alarm_id TEXT NOT NULL, version INTEGER NOT NULL,
@@ -69,6 +69,32 @@ class IncidentLog:
                     PRIMARY KEY(alarm_id, version)
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS incident_tickets (
+                    ticket_no TEXT PRIMARY KEY,
+                    alarm_id TEXT NOT NULL UNIQUE
+                )
+            """)
+            # 兼容既有历史表：将已有确认事件中的工单号幂等回填至唯一索引表
+            existing_tickets = db.execute(
+                """
+                SELECT alarm_id, json_extract(event_json, '$.ticket_no')
+                FROM incident_events
+                WHERE json_extract(event_json, '$.ticket_no') IS NOT NULL
+                """
+            ).fetchall()
+            for alarm_id, tno in existing_tickets:
+                if tno:
+                    db.execute(
+                        "INSERT OR IGNORE INTO incident_tickets (ticket_no, alarm_id) VALUES (?, ?)",
+                        (str(tno), str(alarm_id)),
+                    )
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.path)
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
 
     def _append(
         self,
@@ -91,16 +117,32 @@ class IncidentLog:
             "note": note,
             "ticket_no": ticket_no,
         }
-        # 同一版本只能追加一次，两个浏览器同时提交时仅一个成功。
+        # 同一版本只能追加一次，同一外部工单号也不得重复绑定到不同告警。
         evidence = json.dumps(record, ensure_ascii=False) if version == 1 else None
         try:
-            with closing(sqlite3.connect(self.path)) as db, db:
+            with closing(self._connect()) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                if ticket_no is not None:
+                    existing_owner = db.execute(
+                        "SELECT alarm_id FROM incident_tickets WHERE ticket_no = ?",
+                        (ticket_no,),
+                    ).fetchone()
+                    if existing_owner is not None and existing_owner[0] != record["alarm_id"]:
+                        raise IncidentConflict("该外部工单号已绑定其他告警，不得重复复用。")
+                    db.execute(
+                        "INSERT INTO incident_tickets (ticket_no, alarm_id) VALUES (?, ?)",
+                        (ticket_no, record["alarm_id"]),
+                    )
                 db.execute(
                     "INSERT INTO incident_events (alarm_id,version,event_json,evidence_json) VALUES (?,?,?,?)",
                     (record["alarm_id"], version, json.dumps(event, ensure_ascii=False), evidence),
                 )
+        except IncidentConflict:
+            raise
         except sqlite3.IntegrityError as exc:
-            raise IncidentConflict("该告警已登记或记录已更新，请刷新后核对。") from exc
+            raise IncidentConflict("该告警已登记、工单号已被占用或记录已更新，请刷新后核对。") from exc
+        except sqlite3.OperationalError as exc:
+            raise IncidentConflict("值班跟踪库存在并发写入锁冲突，请稍后重试。") from exc
         return {
             **record,
             "status": status,
@@ -111,6 +153,20 @@ class IncidentLog:
 
     def open(self, body: OpenIncident, operator: OperatorContext) -> dict[str, Any]:
         device = self.tools.authorized_device(operator, body.device_id)
+        # 鉴权通过后优先检查是否已登记，即使源告警已滑出近 24h 窗口也返回 409 而非 404
+        try:
+            with closing(self._connect()) as db:
+                existing = db.execute(
+                    "SELECT evidence_json FROM incident_events WHERE alarm_id = ? AND version = 1",
+                    (body.alarm_id,),
+                ).fetchone()
+        except sqlite3.OperationalError as exc:
+            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
+        if existing is not None:
+            existing_evidence = json.loads(existing[0])
+            if str(existing_evidence.get("device_id", "")).upper() == device.device_id.upper():
+                raise IncidentConflict("该告警已登记，请勿重复创建跟踪记录。")
+
         alarms = self.tools.get_recent_alarms(
             device_id=device.device_id, operator=operator, hours=24, compact=False
         )
@@ -149,11 +205,14 @@ class IncidentLog:
         )
 
     def get(self, alarm_id: str, operator: OperatorContext) -> dict[str, Any]:
-        with closing(sqlite3.connect(self.path)) as db:
-            rows = db.execute(
-                "SELECT event_json,evidence_json FROM incident_events WHERE alarm_id=? ORDER BY version",
-                (alarm_id,),
-            ).fetchall()
+        try:
+            with closing(self._connect()) as db:
+                rows = db.execute(
+                    "SELECT event_json,evidence_json FROM incident_events WHERE alarm_id=? ORDER BY version",
+                    (alarm_id,),
+                ).fetchall()
+        except sqlite3.OperationalError as exc:
+            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
         if not rows:
             raise IncidentNotFound("未找到跟踪记录。")
         record = json.loads(rows[0][1])
@@ -170,48 +229,68 @@ class IncidentLog:
             "ticket_no": next((e["ticket_no"] for e in history if e["ticket_no"]), None),
         }
 
-    def pending(self, operator: OperatorContext, limit: int) -> list[dict[str, Any]]:
-        """交接班查询按最早待办优先。只返回可访问的摘要，详细记录仍逐单鉴权。"""
-        queue: list[dict[str, Any]] = []
-        visible: dict[str, bool] = {}
-        with closing(sqlite3.connect(self.path)) as db:
-            rows = db.execute("""
-                SELECT first.evidence_json, last.event_json
-                FROM incident_events AS first
-                JOIN incident_events AS last USING (alarm_id)
-                WHERE first.version = 1 AND last.version = (
-                    SELECT MAX(version) FROM incident_events WHERE alarm_id = first.alarm_id
-                ) AND json_extract(last.event_json,'$.status') IN (
-                    'pending_verification','handling','pending_review'
-                )
-                ORDER BY json_extract(last.event_json,'$.created_at'), first.alarm_id
-            """)
-            for raw, last in rows:
-                evidence, event = json.loads(raw), json.loads(last)
-                device = evidence["device_id"]
-                if evidence["alarm"]["zone"] not in operator.allowed_zones:
-                    continue
-                if device not in visible:
-                    try:
-                        self.tools.authorized_device(operator, device)
-                    except (AuthorizationError, DeviceNotFoundError):
-                        visible[device] = False
-                    else:
-                        visible[device] = True
-                if visible[device]:
-                    queue.append(
-                        {
-                            "alarm_id": evidence["alarm_id"],
-                            "device_id": device,
-                            "fault_code": evidence["alarm"]["fault_code"],
-                            "status": event["status"],
-                            "version": event["version"],
-                            "updated_at": event["created_at"],
-                        }
+    def pending_page(
+        self,
+        operator: OperatorContext,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int, bool]:
+        """先完整拉取 SQLite 待办摘要并关闭连接，再做外部权限过滤与稳定分页。"""
+        try:
+            with closing(self._connect()) as db:
+                raw_rows = db.execute("""
+                    SELECT first.evidence_json, last.event_json
+                    FROM incident_events AS first
+                    JOIN incident_events AS last USING (alarm_id)
+                    WHERE first.version = 1 AND last.version = (
+                        SELECT MAX(version) FROM incident_events WHERE alarm_id = first.alarm_id
+                    ) AND json_extract(last.event_json,'$.status') IN (
+                        'pending_verification','handling','pending_review'
                     )
-                    if len(queue) == limit:
-                        break
-        return queue
+                    ORDER BY json_extract(last.event_json,'$.created_at'), first.alarm_id
+                """).fetchall()
+        except sqlite3.OperationalError as exc:
+            raise IncidentConflict("值班跟踪库繁忙，请稍后重试。") from exc
+
+        visible: dict[str, bool] = {}
+        authorized_items: list[dict[str, Any]] = []
+        for raw, last in raw_rows:
+            evidence, event = json.loads(raw), json.loads(last)
+            device = evidence["device_id"]
+            if evidence["alarm"]["zone"] not in operator.allowed_zones:
+                continue
+            if device not in visible:
+                try:
+                    self.tools.authorized_device(operator, device)
+                except (AuthorizationError, DeviceNotFoundError):
+                    visible[device] = False
+                else:
+                    visible[device] = True
+            if visible[device]:
+                authorized_items.append(
+                    {
+                        "alarm_id": evidence["alarm_id"],
+                        "device_id": device,
+                        "fault_code": evidence["alarm"]["fault_code"],
+                        "status": event["status"],
+                        "version": event["version"],
+                        "updated_at": event["created_at"],
+                    }
+                )
+
+        total = len(authorized_items)
+        safe_offset = max(0, offset)
+        safe_limit = max(1, limit)
+        page = authorized_items[safe_offset : safe_offset + safe_limit]
+        has_more = (safe_offset + len(page)) < total
+        return page, total, has_more
+
+    def pending(
+        self, operator: OperatorContext, limit: int = 50, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        """交接班查询按最早待办优先。只返回可访问的摘要，详细记录仍逐单鉴权。"""
+        page, _, _ = self.pending_page(operator, limit=limit, offset=offset)
+        return page
 
     def act(self, alarm_id: str, body: IncidentAction, operator: OperatorContext) -> dict[str, Any]:
         record = self.get(alarm_id, operator)

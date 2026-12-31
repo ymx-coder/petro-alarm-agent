@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from petro_alarm_agent.adapters.embeddings import EmbeddingClient
+from petro_alarm_agent.exceptions import StorageError
 from petro_alarm_agent.schemas import (
     AlarmRecord,
     DeviceCandidate,
@@ -21,6 +22,10 @@ from petro_alarm_agent.schemas import (
 from petro_alarm_agent.security import extract_fault_codes
 from petro_alarm_agent.storage.base import PetroRepository, pg_trgm_similarity
 from petro_alarm_agent.storage.sop_index import SOPIndex
+
+
+def _normalize_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 class OfflineSQLiteRepository(PetroRepository):
@@ -37,6 +42,9 @@ class OfflineSQLiteRepository(PetroRepository):
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
         return conn
 
     @staticmethod
@@ -69,13 +77,13 @@ class OfflineSQLiteRepository(PetroRepository):
                 );
                 CREATE TABLE IF NOT EXISTS device_aliases (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    device_id TEXT NOT NULL,
+                    device_id TEXT NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
                     alias TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_alias_device ON device_aliases(device_id);
                 CREATE TABLE IF NOT EXISTS alarms (
                     alarm_id TEXT PRIMARY KEY,
-                    device_id TEXT NOT NULL,
+                    device_id TEXT NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
                     zone TEXT NOT NULL,
                     fault_code TEXT NOT NULL,
                     severity TEXT NOT NULL,
@@ -119,6 +127,7 @@ class OfflineSQLiteRepository(PetroRepository):
                 return
 
             for dev in devices:
+                dev_id = dev.device_id.strip().upper()
                 conn.execute(
                     """
                     INSERT INTO devices (
@@ -128,23 +137,23 @@ class OfflineSQLiteRepository(PetroRepository):
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        dev.device_id,
+                        dev_id,
                         dev.name,
                         dev.short_name,
-                        dev.device_type,
-                        dev.zone,
+                        dev.device_type.strip().lower(),
+                        dev.zone.strip().upper(),
                         dev.location,
                         dev.explosion_proof_grade,
                         dev.status,
                         json.dumps(dev.latest_metrics, ensure_ascii=False),
                         json.dumps(dev.full_ledger_metadata, ensure_ascii=False),
-                        dev.last_reported_at.isoformat(),
+                        _normalize_utc(dev.last_reported_at).isoformat(),
                     ),
                 )
                 for alias in dev.aliases:
                     conn.execute(
                         "INSERT INTO device_aliases (device_id, alias) VALUES (?, ?)",
-                        (dev.device_id, alias),
+                        (dev_id, alias),
                     )
 
             for alarm in alarms:
@@ -157,14 +166,14 @@ class OfflineSQLiteRepository(PetroRepository):
                     """,
                     (
                         alarm.alarm_id,
-                        alarm.device_id,
-                        alarm.zone,
-                        alarm.fault_code,
+                        alarm.device_id.strip().upper(),
+                        alarm.zone.strip().upper(),
+                        alarm.fault_code.strip().upper(),
                         alarm.severity,
                         alarm.title,
                         alarm.description,
                         json.dumps(alarm.sensor_payload, ensure_ascii=False),
-                        alarm.triggered_at.isoformat(),
+                        _normalize_utc(alarm.triggered_at).isoformat(),
                     ),
                 )
 
@@ -180,8 +189,10 @@ class OfflineSQLiteRepository(PetroRepository):
                         doc.doc_id,
                         doc.title,
                         doc.section,
-                        doc.device_type,
-                        json.dumps(doc.fault_codes, ensure_ascii=False),
+                        doc.device_type.strip().lower(),
+                        json.dumps(
+                            [c.strip().upper() for c in doc.fault_codes], ensure_ascii=False
+                        ),
                         json.dumps(doc.keywords, ensure_ascii=False),
                         doc.content,
                         doc.citation,
@@ -199,21 +210,22 @@ class OfflineSQLiteRepository(PetroRepository):
         if not allowed_zones:
             return []
         q_clean = query.strip().lower()
-        placeholders = ",".join("?" for _ in allowed_zones)
+        normalized_zones = [z.strip().upper() for z in allowed_zones]
+        placeholders = ",".join("?" for _ in normalized_zones)
         with closing(self._connect()) as conn:
             dev_rows = conn.execute(
-                f"SELECT * FROM devices WHERE zone IN ({placeholders})",
-                tuple(allowed_zones),
+                f"SELECT * FROM devices WHERE UPPER(zone) IN ({placeholders})",
+                tuple(normalized_zones),
             ).fetchall()
             alias_rows = conn.execute("SELECT device_id, alias FROM device_aliases").fetchall()
 
         alias_map: dict[str, list[str]] = {}
         for row in alias_rows:
-            alias_map.setdefault(row["device_id"], []).append(row["alias"])
+            alias_map.setdefault(str(row["device_id"]).strip().upper(), []).append(row["alias"])
 
         candidates: list[DeviceCandidate] = []
         for row in dev_rows:
-            device_id = row["device_id"]
+            device_id = str(row["device_id"]).strip().upper()
             aliases = alias_map.get(device_id, [])
 
             # 近似 PostgreSQL pg_trgm 算法：设备号精确命中或别名/名称/简称三元组 Jaccard 相似度最大值
@@ -241,7 +253,7 @@ class OfflineSQLiteRepository(PetroRepository):
                         device_id=device_id,
                         name=row["name"],
                         short_name=row["short_name"],
-                        zone=row["zone"],
+                        zone=str(row["zone"]).strip().upper(),
                         location=row["location"],
                         status=row["status"],
                         similarity=round(min(best_score, 1.0), 4),
@@ -253,18 +265,19 @@ class OfflineSQLiteRepository(PetroRepository):
         return candidates[:limit]
 
     def get_device(self, device_id: str) -> DeviceRecord | None:
+        normalized_id = device_id.strip().upper()
         with closing(self._connect()) as conn:
             row = conn.execute(
-                "SELECT * FROM devices WHERE device_id = ?",
-                (device_id.upper(),),
+                "SELECT * FROM devices WHERE UPPER(device_id) = ?",
+                (normalized_id,),
             ).fetchone()
             if not row:
                 return None
             aliases = [
                 r["alias"]
                 for r in conn.execute(
-                    "SELECT alias FROM device_aliases WHERE device_id = ?",
-                    (row["device_id"],),
+                    "SELECT alias FROM device_aliases WHERE UPPER(device_id) = ?",
+                    (normalized_id,),
                 ).fetchall()
             ]
         return DeviceRecord(
@@ -279,7 +292,7 @@ class OfflineSQLiteRepository(PetroRepository):
             latest_metrics=json.loads(row["latest_metrics"]),
             full_ledger_metadata=json.loads(row["full_ledger_metadata"]),
             aliases=aliases,
-            last_reported_at=datetime.fromisoformat(row["last_reported_at"]),
+            last_reported_at=_normalize_utc(datetime.fromisoformat(row["last_reported_at"])),
         )
 
     def get_recent_alarms(
@@ -289,20 +302,19 @@ class OfflineSQLiteRepository(PetroRepository):
         hours: int = 24,
         reference_time: datetime | None = None,
     ) -> list[AlarmRecord]:
+        normalized_id = device_id.strip().upper()
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                "SELECT * FROM alarms WHERE device_id = ? ORDER BY triggered_at DESC",
-                (device_id.upper(),),
+                "SELECT * FROM alarms WHERE UPPER(device_id) = ? ORDER BY triggered_at DESC, alarm_id ASC",
+                (normalized_id,),
             ).fetchall()
         if not rows:
             return []
-        ref = reference_time or datetime.now(UTC)
+        ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
         results: list[AlarmRecord] = []
         for row in rows:
-            ts = datetime.fromisoformat(row["triggered_at"])
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
+            ts = _normalize_utc(datetime.fromisoformat(row["triggered_at"]))
             if cutoff <= ts <= ref:
                 results.append(
                     AlarmRecord(
@@ -317,10 +329,10 @@ class OfflineSQLiteRepository(PetroRepository):
                         triggered_at=ts,
                     )
                 )
-        return sorted(results, key=lambda alarm: alarm.triggered_at, reverse=True)
+        return sorted(results, key=lambda alarm: (-alarm.triggered_at.timestamp(), alarm.alarm_id))
 
-    def _load_sops(self) -> tuple[list[SOPDocument], list[float]]:
-        # SQLite 样例按写入顺序拟合 LSA，重启后需保持相同的文档次序。
+    def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
+        # SQLite 样例按写入顺序拟合 LSA，重启后需保持相同的文档次序，并拉取全量向量做完整性校验。
         with closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM sop_documents ORDER BY rowid").fetchall()
         docs = [
@@ -333,7 +345,8 @@ class OfflineSQLiteRepository(PetroRepository):
             )
             for row in rows
         ]
-        return docs, json.loads(rows[0]["embedding"]) if rows else []
+        vectors = [json.loads(row["embedding"]) for row in rows]
+        return docs, vectors
 
     def search_sops(
         self,
@@ -347,24 +360,29 @@ class OfflineSQLiteRepository(PetroRepository):
         query_vec = self._index.query(query, self._load_sops)
         if query_vec is None:
             return []
+        clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
         with closing(self._connect()) as conn:
-            if device_type:
+            if clean_type:
                 rows = conn.execute(
-                    "SELECT * FROM sop_documents WHERE device_type = ?",
-                    (device_type,),
+                    "SELECT * FROM sop_documents WHERE LOWER(device_type) = ?",
+                    (clean_type,),
                 ).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM sop_documents").fetchall()
 
         extracted_codes = set(extract_fault_codes(query))
-        if fault_code:
-            extracted_codes.add(fault_code.upper())
+        if fault_code and fault_code.strip():
+            extracted_codes.add(fault_code.strip().upper())
 
         hits: list[SOPSearchHit] = []
         for row in rows:
             doc_vec = np.asarray(json.loads(row["embedding"]), dtype=np.float32)
+            if doc_vec.shape != query_vec.shape or not np.isfinite(doc_vec).all():
+                raise StorageError(f"规程 {row['doc_id']} 的向量维度或数值非法。")
             vector_score = float(np.dot(query_vec, doc_vec))
-            doc_codes = [str(c).upper() for c in json.loads(row["fault_codes"])]
+            if not np.isfinite(vector_score):
+                vector_score = 0.0
+            doc_codes = [str(c).strip().upper() for c in json.loads(row["fault_codes"])]
             exact_hit = bool(extracted_codes.intersection(doc_codes))
 
             exact_flag = mode == "hybrid" and exact_hit

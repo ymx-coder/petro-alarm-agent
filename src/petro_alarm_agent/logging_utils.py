@@ -6,15 +6,29 @@ import logging
 import re
 from typing import Any
 
+# 连接串 user:pass@ 形式单独脱敏密码段，保留协议与主机便于排查
+_URI_CRED_PATTERN = re.compile(
+    r"((?:postgres(?:ql)?|mysql|redis|amqp|mongodb(?:\+srv)?|https?)://[^\s:/@]+:)[^\s/@]+(@)",
+    re.IGNORECASE,
+)
+
+# 覆盖 API Key、Bearer/Basic 头、裸 JWT 及常见口令/密钥键值对
 _SECRET_PATTERN = re.compile(
-    r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._\-]{8,}|password=[^&\s]+)",
+    r"("
+    r"sk-[A-Za-z0-9_\-]{8,}"
+    r"|Bearer\s+[A-Za-z0-9._\-]{8,}"
+    r"|Basic\s+[A-Za-z0-9+/=]{6,}"
+    r"|eyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}"
+    r"|(?:password|passcode|api_key|apikey|secret_key)=[^&\s,;'\"]+"
+    r")",
     re.IGNORECASE,
 )
 
 
 def mask_sensitive_text(text: str) -> str:
-    """对日志中可能出现的密钥与令牌做脱敏处理。"""
-    return _SECRET_PATTERN.sub("[REDACTED]", text)
+    """对日志中可能出现的密钥、JWT、连接串密码与令牌做脱敏处理。"""
+    masked = _URI_CRED_PATTERN.sub(r"\1[REDACTED]\2", text)
+    return _SECRET_PATTERN.sub("[REDACTED]", masked)
 
 
 class RedactingFormatter(logging.Formatter):

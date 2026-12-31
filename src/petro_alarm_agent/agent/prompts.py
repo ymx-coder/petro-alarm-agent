@@ -2,17 +2,53 @@
 
 from __future__ import annotations
 
+import copy
+import importlib.resources as importlib_resources
 import json
+import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+_PROMPT_VERSION_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _validate_prompt_version(version: str) -> str:
+    """严格校验提示词版本号，防止路径穿越。"""
+    if not isinstance(version, str) or not _PROMPT_VERSION_PATTERN.fullmatch(version):
+        raise ValueError(f"非法提示词版本标识: {version!r}，仅允许字母、数字、下划线与连字符。")
+    return version
+
+
+def _validate_bundle(data: Any, source_label: str) -> dict[str, Any]:
+    if not isinstance(data, dict) or "system_prompt" not in data or "tools" not in data:
+        raise ValueError(f"提示词配置文件缺少必要字段: {source_label}")
+    return data
+
+
+@lru_cache(maxsize=32)
+def _load_bundle_cached(prompts_dir_str: str, version: str) -> dict[str, Any]:
+    base_dir = Path(prompts_dir_str).resolve()
+    target = (base_dir / f"{version}.json").resolve()
+    if target.parent != base_dir:
+        raise ValueError(f"提示词路径越界: {version!r}")
+    if target.is_file():
+        data = json.loads(target.read_text(encoding="utf-8"))
+        return _validate_bundle(data, str(target))
+
+    # 非 editable wheel 安装环境下，自动回退到包内随附提示词资源
+    bundled = importlib_resources.files("petro_alarm_agent").joinpath(
+        "resources", "prompts", f"{version}.json"
+    )
+    if bundled.is_file():
+        data = json.loads(bundled.read_text(encoding="utf-8"))
+        return _validate_bundle(data, f"package://resources/prompts/{version}.json")
+
+    raise FileNotFoundError(f"提示词版本文件不存在: {target}")
+
 
 def load_prompt_bundle(prompts_dir: Path, version: str = "v2_final") -> dict[str, Any]:
-    """从 prompts 目录加载指定版本的系统提示词与 JSON Schema 工具定义。"""
-    target = Path(prompts_dir) / f"{version}.json"
-    if not target.exists():
-        raise FileNotFoundError(f"提示词版本文件不存在: {target}")
-    data = json.loads(target.read_text(encoding="utf-8"))
-    if "system_prompt" not in data or "tools" not in data:
-        raise ValueError(f"提示词配置文件缺少必要字段: {target}")
-    return data
+    """从 prompts 目录或内置包资源加载指定版本的系统提示词与工具定义，返回深拷贝防缓存污染。"""
+    clean_version = _validate_prompt_version(version)
+    cached = _load_bundle_cached(str(Path(prompts_dir).resolve()), clean_version)
+    return copy.deepcopy(cached)
