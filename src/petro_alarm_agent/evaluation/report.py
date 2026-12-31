@@ -9,7 +9,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
     reg = metrics["tool_selection_regression_80"]
     adv = metrics["adversarial_security_20"]
     env = metrics["runtime"]
-    iters = list(reg["iterations"].values())
+    iters = [reg["iterations"][version] for version in ("v0_baseline", "v1_refined", "v2_final")]
     v0, v1, v2 = (it["error_count"] for it in iters)
     v2_iter = reg["iterations"]["v2_final"]
     top_k = int(sop.get("top_k", 5))
@@ -37,9 +37,14 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
     model_only_parts = " → ".join(
         f"{it['model_only_accuracy_pct']}%"
         if it.get("model_only_accuracy_pct") is not None
-        else "无模型决策"
+        else "N/A（无模型决策）"
         for it in iters
     )
+
+    token_source = {
+        "character_fallback_used": "Token 估算使用字符回退（character fallback）",
+        "cl100k_base": "Token 按 cl100k_base 估算",
+    }.get(env.get("token_estimate_mode"), "Token 估算方法未记录")
 
     lines = [
         "# 告警排查助手 · 回放结果",
@@ -67,7 +72,7 @@ def render_markdown_report(metrics: dict[str, Any]) -> str:
         )
         + "。",
         "",
-        f"Token 按 `cl100k_base` 估算回答阶段的上下文，未计入路由与摘要调用。Top-{top_k} 只评价检索，工具回归仅覆盖已知样例。",
+        f"{token_source}，未计入路由与摘要调用。Top-{top_k} 只评价检索，工具回归仅覆盖已知样例。",
         "",
         "[完整记录](metrics.json) 包含输入文件指纹、逐轮状态、每条规程的名次和各版本误选明细。",
         "",
