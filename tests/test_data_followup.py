@@ -113,7 +113,7 @@ def test_sop_index_rejects_query_dimension_change():
 
 
 def test_pg_manifest_all_rows_read_in_single_transaction(monkeypatch):
-    repo = PostgresRepository("unused", OfflineLSAEmbeddingClient())
+    repo = PostgresRepository("unused", _ExampleEmbedding())
     sop = _doc("A")
     calls = []
     answers = iter([[{**sop.model_dump(), "embedding": "[1,0]"}], [], [], []])
@@ -135,6 +135,9 @@ def test_pg_manifest_all_rows_read_in_single_transaction(monkeypatch):
         def cursor(self):
             return Cursor()
 
+        def rollback(self):
+            calls.append("ROLLBACK")
+
     connection_count = 0
 
     @contextmanager
@@ -146,6 +149,7 @@ def test_pg_manifest_all_rows_read_in_single_transaction(monkeypatch):
     monkeypatch.setattr(repo, "_connect", connect)
     assert repo.matches_data_manifest(devices=[], alarms=[], sops=[sop])
     assert connection_count == 1
+    assert calls[-1] == "ROLLBACK"
     assert calls[0] == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
     assert [
         name
@@ -217,7 +221,7 @@ def test_public_fetch_manifest_binds_the_actual_written_corpus(tmp_path, monkeyp
         "url": "https://example.invalid/sample",
         "revid": 1,
         "rev_timestamp": "2026-01-01",
-        "extract": "A sample paragraph with sufficient text for the fixture.",
+        "extract": "这是用于离线测试的完整示例句子。",
     }
     monkeypatch.setattr(
         fetch_public_sops, "_fetch_wiki_batch", lambda titles: {title: article for title in titles}
@@ -257,3 +261,43 @@ def test_eval_rejects_a_source_manifest_from_different_corpus(tmp_path, monkeypa
     monkeypatch.setattr(run_eval, "create_repository", unexpected_repository)
     with pytest.raises(ValueError, match="来源清单不匹配"):
         run_eval.run_all_evaluations(tmp_path / "output")
+
+
+
+def test_sop_index_revalidates_when_selected_documents_change():
+    index = SOPIndex(_ExampleEmbedding())
+    docs = [_doc("A"), _doc("B")]
+    def corpus():
+        return docs, [[1.0, 0.0], [0.0, 1.0]]
+
+    np.testing.assert_allclose(index.query("sample", corpus, include=lambda doc: doc.doc_id == "A"), [1, 0])
+    with pytest.raises(StorageError, match="向量模型不一致"):
+        index.query("sample", corpus, include=lambda doc: doc.doc_id == "B")
+
+
+def test_generator_publishes_complete_json_and_same_content_is_idempotent(tmp_path, monkeypatch):
+    from generate_data import _atomic_write_json
+    path = tmp_path / "samples.json"
+    expected = {"data": list(range(100))}
+    real_link = os.link
+    seen = []
+    def inspect_link(source, target):
+        seen.append(json.loads(Path(source).read_text(encoding="utf8")))
+        assert seen[-1] == expected
+        return real_link(source, target)
+
+    monkeypatch.setattr(os, "link", inspect_link)
+    assert not path.exists()
+    _atomic_write_json(path, expected)
+    _atomic_write_json(path, expected)
+    assert seen == [expected, expected]
+    assert json.loads(path.read_text(encoding="utf8")) == expected
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_sop_index_rejects_non_matrix_encoder_response():
+    client = _ExampleEmbedding()
+    client.embed_texts = lambda _texts: np.array([1.0, 0.0], dtype=np.float32)
+    index = SOPIndex(client)
+    with pytest.raises(StorageError, match="向量模型不一致"):
+        index.query("sample", lambda: ([_doc("A")], [[1.0, 0.0]]))

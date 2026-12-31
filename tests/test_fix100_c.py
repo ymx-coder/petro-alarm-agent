@@ -520,9 +520,9 @@ def test_71_sop_eval_passes_production_slots(seeded_repo: OfflineSQLiteRepositor
 
 
 def test_72_full_ledger_baseline_is_truly_full(
-    seeded_repo: OfflineSQLiteRepository,
+    seeded_repo: OfflineSQLiteRepository, reference_now: datetime,
 ) -> None:
-    tools = ReadonlyToolService(seeded_repo)
+    tools = ReadonlyToolService(seeded_repo, reference_time=reference_now)
     sop_payload = {
         "query": "振动",
         "hits": [{"doc_id": "SOP-PMP-01", "excerpt": "短摘录"}],

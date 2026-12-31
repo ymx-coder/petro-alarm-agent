@@ -22,6 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from fixtures.manifest import canonical_json_sha256
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # 96：生成格式与 data/sops.json + data/public_sops_sources.json 现行格式一致。
@@ -487,6 +489,7 @@ def _build_manifest(
         "source": "Chinese Wikipedia (zh.wikipedia.org, variant=zh-cn)",
         "license": "CC-BY-SA-4.0",
         "documents_count": len(sops_out),
+        "sops_sha256": canonical_json_sha256(sops_out),
         "unique_articles_count": len({m["url"] for m in sources_meta}),
         "hash_definition": HASH_DEFINITION,
         "excerpt_note": EXCERPT_NOTE,

@@ -19,6 +19,7 @@ for directory in (PROJECT_ROOT / "src", PROJECT_ROOT / "scripts"):
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
 
+from fixtures.manifest import validate_source_manifest  # noqa: E402
 from fixtures.plant import REFERENCE_NOW  # noqa: E402
 from petro_alarm_agent.adapters import create_embedding_client, create_llm_client  # noqa: E402
 from petro_alarm_agent.agent.memory import is_token_estimate_fallback  # noqa: E402
@@ -267,7 +268,8 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
         ).hexdigest()
     sources_path = data / "public_sops_sources.json"
     if sources_path.is_file():
-        _, manifest["data/public_sops_sources.json"] = _read_json_and_sha256(sources_path)
+        source_manifest, manifest["data/public_sops_sources.json"] = _read_json_and_sha256(sources_path)
+        validate_source_manifest(source_manifest, sops_raw)
 
     device_records = [DeviceRecord.model_validate(r) for r in devices_raw]
     alarm_records = [AlarmRecord.model_validate(r) for r in alarms_raw]

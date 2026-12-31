@@ -607,7 +607,8 @@ async function loadPending(offsetOverride = null) {
       ? hasMoreHeader.toLowerCase() === "true"
       : (targetOffset + data.length) < total;
     if (!data.length && targetOffset > 0 && total > 0) {
-      loadPending(Math.max(0, targetOffset - pendingLimit));
+      const lastOffset = Math.floor((total - 1) / pendingLimit) * pendingLimit;
+      await loadPending(Math.max(0, Math.min(lastOffset, targetOffset - pendingLimit)));
       return;
     }
     // 成功后才提交分页状态（见 79）
