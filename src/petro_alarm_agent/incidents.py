@@ -164,8 +164,12 @@ class IncidentLog:
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+        except BaseException:
+            conn.close()
+            raise
         return conn
 
     def _append(

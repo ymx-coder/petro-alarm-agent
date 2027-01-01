@@ -161,3 +161,21 @@ def test_report_publish_collision_preserves_existing_file(monkeypatch, tmp_path)
     assert not (tmp_path / "metrics.json").exists()
     assert (tmp_path / "eval_report.md").read_text() == "other completed report"
     assert len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_replay_restores_previous_resource_path(monkeypatch, inert_replay, tmp_path, fail):
+    from petro_alarm_agent.agent import tool_calls as module
+
+    original = tmp_path / "previous-resource.json"
+    monkeypatch.setattr(module, "_SCHEMA_PATH", original)
+    if fail:
+        def simulated_failure(**kwargs):
+            raise ValueError("synthetic lifecycle failure")
+        monkeypatch.setattr(run_eval, "eval_multiturn_20", simulated_failure)
+        with pytest.raises(ValueError, match="synthetic lifecycle failure"):
+            run_eval.run_all_evaluations(inert_replay)
+    else:
+        run_eval.run_all_evaluations(inert_replay)
+    assert original == module._SCHEMA_PATH
+

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -26,7 +27,7 @@ from fixtures.cases import (  # noqa: E402
     build_sop_eval_50,
     build_tool_regression_80,
 )
-from fixtures.manifest import canonical_json_sha256, validate_source_manifest  # noqa: E402
+from fixtures.manifest import canonical_json_sha256, strict_json_loads, validate_source_manifest  # noqa: E402
 from fixtures.plant import REFERENCE_NOW as REFERENCE_NOW  # noqa: E402
 from fixtures.plant import build_alarms, build_devices, build_sops  # noqa: E402
 from petro_alarm_agent.adapters.embeddings import create_embedding_client  # noqa: E402
@@ -37,27 +38,75 @@ from petro_alarm_agent.storage import OfflineSQLiteRepository, PostgresRepositor
 def _write_json_no_overwrite(path: Path, data: object) -> None:
     """Publish complete JSON without overwriting an existing file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    payload = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            # If wrapping fails, ownership of the raw descriptor may remain
+            # here. Close it before the surrounding cleanup unlinks the file.
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
         try:
             os.link(tmp_path, path)
         except FileExistsError:
-            try:
-                same = canonical_json_sha256(json.loads(path.read_text(encoding="utf-8"))) == canonical_json_sha256(data)
-            except json.JSONDecodeError:
-                same = False
-            if not same:
+            if not _json_file_matches(path, data):
                 raise FileExistsError(
                     f"{path.name} 已被修改或被并发进程以不同内容创建，请指定新的 --output-dir"
                 ) from None
+        except BaseException:
+            # A signal can arrive after link() completes but before Python
+            # returns to the caller. Remove only the link to our staged file.
+            try:
+                if os.path.samefile(tmp_path, path):
+                    path.unlink()
+            except FileNotFoundError:
+                pass
+            raise
     finally:
         tmp_path.unlink(missing_ok=True)
+
+
+def _json_file_matches(path: Path, data: object) -> bool:
+    try:
+        existing = strict_json_loads(path.read_text(encoding="utf-8"))
+        return canonical_json_sha256(existing) == canonical_json_sha256(data)
+    except ValueError:
+        # Invalid JSON or undecodable text is a conflict, not an empty fixture.
+        return False
+
+
+def _publish_fixture_batch(output: Path, fixtures: dict[str, object]) -> None:
+    """Stage all serialized inputs before linking; rollback only our own links."""
+    with tempfile.TemporaryDirectory(dir=output, prefix=".fixtures-") as scratch:
+        staging = Path(scratch)
+        for name, rows in fixtures.items():
+            _write_json_no_overwrite(staging / f"{name}.json", rows)
+        try:
+            for name, rows in fixtures.items():
+                source, dest = staging / f"{name}.json", output / f"{name}.json"
+                try:
+                    os.link(source, dest)
+                except FileExistsError:
+                    if not _json_file_matches(dest, rows):
+                        raise FileExistsError(f"{dest.name} 已被修改，请指定新的 --output-dir") from None
+        except BaseException:
+            # Include a link that completed immediately before interruption.
+            for name in reversed(fixtures):
+                source, dest = staging / f"{name}.json", output / f"{name}.json"
+                try:
+                    if os.path.samefile(source, dest):
+                        dest.unlink()
+                except FileNotFoundError:
+                    pass
+            raise
 
 
 # 兼容旧名：语义已改为不覆盖独占写，不再是 replace 式原子覆盖。
@@ -81,8 +130,8 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     if source_manifest_path.is_file():
         from petro_alarm_agent.schemas import SOPDocument
 
-        raw_sops = json.loads(public_sops_path.read_text(encoding="utf-8"))
-        source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+        raw_sops = strict_json_loads(public_sops_path.read_text(encoding="utf-8"))
+        source_manifest = strict_json_loads(source_manifest_path.read_text(encoding="utf-8"))
         validate_source_manifest(source_manifest, raw_sops)
         sops = [SOPDocument.model_validate(item) for item in raw_sops]
     else:
@@ -99,13 +148,9 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
     # 先检查整批已有清单，避免生成到一半才发现有人工调整过的问询。
     for name, rows in fixtures.items():
         path = output_dir / f"{name}.json"
-        if path.exists() and canonical_json_sha256(
-            json.loads(path.read_text(encoding="utf-8"))
-        ) != canonical_json_sha256(rows):
+        if path.exists() and not _json_file_matches(path, rows):
             raise FileExistsError(f"{path.name} 已被修改，请指定新的 --output-dir")
-    for name, rows in fixtures.items():
-        # 不再先 exists 检查再写（竞态窗口）：O_EXCL 独占创建，存在则比内容（73）。
-        _write_json_no_overwrite(output_dir / f"{name}.json", rows)
+    _publish_fixture_batch(output_dir, fixtures)
 
     embedding = create_embedding_client(settings)
     if load_postgres:

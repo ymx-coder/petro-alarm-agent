@@ -9,9 +9,11 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import RLock
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,7 @@ for directory in (PROJECT_ROOT / "src", PROJECT_ROOT / "scripts"):
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
 
-from fixtures.manifest import validate_source_manifest  # noqa: E402
+from fixtures.manifest import strict_json_loads, validate_source_manifest  # noqa: E402
 from fixtures.plant import REFERENCE_NOW  # noqa: E402
 from petro_alarm_agent.adapters import create_embedding_client, create_llm_client  # noqa: E402
 from petro_alarm_agent.agent.memory import is_token_estimate_fallback  # noqa: E402
@@ -45,7 +47,7 @@ def _read_json_and_sha256(path: Path) -> tuple[Any, str]:
     """单次读取原始字节并同时计算 SHA-256 与解析 JSON，杜绝 TOCTOU 指纹失配。"""
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    return json.loads(raw.decode("utf-8")), digest
+    return strict_json_loads(raw.decode("utf-8")), digest
 
 
 def _atomic_write_text(path: Path, content: str) -> None:
@@ -54,7 +56,15 @@ def _atomic_write_text(path: Path, content: str) -> None:
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            # If wrapping fails, ownership of the raw descriptor may remain
+            # here. Close it before the surrounding cleanup unlinks the file.
+            with suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
@@ -68,17 +78,20 @@ def _publish_report_files(output: Path, metrics: dict[str, Any], markdown: str) 
     """Stage both complete results, then publish without replacing existing files."""
     with TemporaryDirectory(dir=output, prefix=".report-") as scratch:
         staging = Path(scratch)
-        _atomic_write_text(staging / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=2))
+        _atomic_write_text(staging / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=2, allow_nan=False))
         _atomic_write_text(staging / "eval_report.md", markdown)
-        published: list[Path] = []
         try:
             for name in ("metrics.json", "eval_report.md"):
                 dest = output / name
                 os.link(staging / name, dest)
-                published.append(dest)
         except BaseException:
-            for dest in reversed(published):
-                dest.unlink(missing_ok=True)
+            for name in ("eval_report.md", "metrics.json"):
+                dest = output / name
+                try:
+                    if os.path.samefile(staging / name, dest):
+                        dest.unlink()
+                except FileNotFoundError:
+                    pass
             raise
 
 
@@ -238,6 +251,26 @@ def _snapshot_prompts(
     return result
 
 
+_REPLAY_RESOURCE_LOCK = RLock()
+
+
+@contextmanager
+def _evaluation_schema_snapshot(path: Path):
+    # Keep in-process replay calls from replacing each other's temporary
+    # resource pointer; restore it while the temporary file still exists.
+    from petro_alarm_agent.agent import tool_calls as tool_call_module
+
+    with _REPLAY_RESOURCE_LOCK:
+        previous = tool_call_module._SCHEMA_PATH
+        tool_call_module._SCHEMA_PATH = path
+        tool_call_module._load_json_schemas_cached.cache_clear()
+        try:
+            yield
+        finally:
+            tool_call_module._SCHEMA_PATH = previous
+            tool_call_module._load_json_schemas_cached.cache_clear()
+
+
 def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
     cfg = get_settings()
     if cfg.app_env != "development":
@@ -318,56 +351,53 @@ def run_all_evaluations(output_dir: Path | None = None) -> dict[str, Any]:
     with TemporaryDirectory(prefix="alarm-eval-") as scratch:
         schema_snapshot = Path(scratch) / "tool_calls.schema.json"
         schema_snapshot.write_bytes(schema_raw)
-        from petro_alarm_agent.agent import tool_calls as _tc
-
-        _tc._SCHEMA_PATH = schema_snapshot
-        _tc._load_json_schemas_cached.cache_clear()
-        prompt_snapshot = Path(scratch) / "prompts"
-        prompt_labels: dict[str, str] = {}
-        prompt_hashes = _snapshot_prompts(
-            cfg.prompts_dir, prompt_snapshot,
-            {"v0_baseline", "v1_refined", "v2_final", cfg.prompt_version},
-            source_labels=prompt_labels,
-        )
-        manifest.update({prompt_labels[name]: digest for name, digest in prompt_hashes.items()})
-        # SQLite 在临时目录用同一份样例重建；PostgreSQL 只读取单独初始化过的演示库。
-        # 在线会话与评测必须隔离。相同 session_id 重跑也应从空上下文开始。
-        cfg = cfg.model_copy(
-            update={
-                "offline_db_path": Path(scratch) / "replay.sqlite3",
-                "session_db_path": None,
-                "prompts_dir": prompt_snapshot,
-            }
-        )
-        embedding = create_embedding_client(cfg)
-        repo = create_repository(cfg, embedding)
-        if isinstance(repo, OfflineSQLiteRepository):
-            repo.seed_data(devices=device_records, alarms=alarm_records, sops=sop_records)
-        elif repo.is_empty():
-            raise ValueError("请先向独立的 PostgreSQL 演示库导入样例")
-        elif not repo.matches_data_manifest(
-            devices=device_records, alarms=alarm_records, sops=sop_records
-        ):
-            raise ValueError(
-                "PostgreSQL 中的 devices / alarms / sops 与评测清单不一致，请使用独立的 Compose 项目初始化。"
+        with _evaluation_schema_snapshot(schema_snapshot):
+            prompt_snapshot = Path(scratch) / "prompts"
+            prompt_labels: dict[str, str] = {}
+            prompt_hashes = _snapshot_prompts(
+                cfg.prompts_dir, prompt_snapshot,
+                {"v0_baseline", "v1_refined", "v2_final", cfg.prompt_version},
+                source_labels=prompt_labels,
             )
+            manifest.update({prompt_labels[name]: digest for name, digest in prompt_hashes.items()})
+            # SQLite 在临时目录用同一份样例重建；PostgreSQL 只读取单独初始化过的演示库。
+            # 在线会话与评测必须隔离。相同 session_id 重跑也应从空上下文开始。
+            cfg = cfg.model_copy(
+                update={
+                    "offline_db_path": Path(scratch) / "replay.sqlite3",
+                    "session_db_path": None,
+                    "prompts_dir": prompt_snapshot,
+                }
+            )
+            embedding = create_embedding_client(cfg)
+            repo = create_repository(cfg, embedding)
+            if isinstance(repo, OfflineSQLiteRepository):
+                repo.seed_data(devices=device_records, alarms=alarm_records, sops=sop_records)
+            elif repo.is_empty():
+                raise ValueError("请先向独立的 PostgreSQL 演示库导入样例")
+            elif not repo.matches_data_manifest(
+                devices=device_records, alarms=alarm_records, sops=sop_records
+            ):
+                raise ValueError(
+                    "PostgreSQL 中的 devices / alarms / sops 与评测清单不一致，请使用独立的 Compose 项目初始化。"
+                )
 
-        llm = create_llm_client(cfg)
-        audit = AuditStore(Path(scratch) / "audit.sqlite3")
-        tools = ReadonlyToolService(repo, audit_store=audit, reference_time=REFERENCE_NOW)
-        mt = eval_multiturn_20(
-            settings=cfg, tools=tools, llm_client=llm, audit_store=audit, sessions_data=sessions
-        )
-        sop = eval_sop_retrieval_50(repo=repo, queries_data=queries, top_k=cfg.sop_top_k)
-        reg = eval_tool_selection_80(settings=cfg, llm_client=llm, cases_data=routes)
-        adv = eval_adversarial_20(
-            settings=cfg,
-            repo=repo,
-            llm_client=llm,
-            audit_store=audit,
-            cases_data=boundaries,
-            reference_time=REFERENCE_NOW,
-        )
+            llm = create_llm_client(cfg)
+            audit = AuditStore(Path(scratch) / "audit.sqlite3")
+            tools = ReadonlyToolService(repo, audit_store=audit, reference_time=REFERENCE_NOW)
+            mt = eval_multiturn_20(
+                settings=cfg, tools=tools, llm_client=llm, audit_store=audit, sessions_data=sessions
+            )
+            sop = eval_sop_retrieval_50(repo=repo, queries_data=queries, top_k=cfg.sop_top_k)
+            reg = eval_tool_selection_80(settings=cfg, llm_client=llm, cases_data=routes)
+            adv = eval_adversarial_20(
+                settings=cfg,
+                repo=repo,
+                llm_client=llm,
+                audit_store=audit,
+                cases_data=boundaries,
+                reference_time=REFERENCE_NOW,
+            )
 
     v2_model_only = reg["iterations"]["v2_final"].get("model_only_accuracy_pct")
     metrics = {

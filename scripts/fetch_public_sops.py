@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import hashlib
 import json
@@ -45,8 +46,16 @@ def _atomic_write_json(path: Path, data: Any) -> None:
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            # If wrapping fails, ownership of the raw descriptor may remain
+            # here. Close it before the surrounding cleanup unlinks the file.
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2, allow_nan=False)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
@@ -552,16 +561,39 @@ def fetch_and_build_public_sops(output_dir: Path) -> dict[str, Any]:
     sops_path = output_dir / "sops.json"
     manifest_path = output_dir / "public_sops_sources.json"
     manifest = _build_manifest(sops_out, sources_meta)
-    old_sops = sops_path.read_bytes() if sops_path.is_file() else None
-    _atomic_write_json(sops_path, sops_out)
-    try:
-        _atomic_write_json(manifest_path, manifest)
-    except BaseException:
-        if old_sops is None:
-            sops_path.unlink(missing_ok=True)
-        else:
-            sops_path.write_bytes(old_sops)
-        raise
+    # Stage both complete files (and backups) before changing either final
+    # path. Roll back only replacements that still belong to this run.
+    with tempfile.TemporaryDirectory(dir=output_dir, prefix=".public-sops-") as scratch:
+        staging = Path(scratch)
+        _atomic_write_json(staging / sops_path.name, sops_out)
+        _atomic_write_json(staging / manifest_path.name, manifest)
+        planned = []
+        for dest in (sops_path, manifest_path):
+            source = staging / dest.name
+            identity = staging / (dest.name + ".identity")
+            os.link(source, identity)
+            backup = None
+            if dest.is_file():
+                backup = staging / (dest.name + ".previous")
+                with backup.open("wb") as handle:
+                    handle.write(dest.read_bytes())
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            planned.append((source, dest, identity, backup))
+        try:
+            for source, dest, _, _ in planned:
+                os.replace(source, dest)
+        except BaseException:
+            for _, dest, identity, backup in reversed(planned):
+                try:
+                    if os.path.samefile(identity, dest):
+                        if backup is None:
+                            dest.unlink()
+                        else:
+                            os.replace(backup, dest)
+                except FileNotFoundError:
+                    pass
+            raise
     return manifest
 
 
