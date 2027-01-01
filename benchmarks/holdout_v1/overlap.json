@@ -1,0 +1,21 @@
+{
+  "reference_count": 250,
+  "against_existing": {
+    "pairs": 40000,
+    "exact": 0,
+    "masked_exact": 0,
+    "max_ratio": 0.4848,
+    "max_cosine": 0.2772,
+    "flagged": []
+  },
+  "within_holdout": {
+    "pairs": 12720,
+    "exact": 0,
+    "masked_exact": 0,
+    "max_ratio": 0.439,
+    "max_cosine": 0.194,
+    "flagged": []
+  },
+  "reused_business_keys": 0,
+  "checked_business_keys": 80
+}
