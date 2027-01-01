@@ -1,0 +1,1635 @@
+{
+  "split": "dev",
+  "config_sha256": "0a584133ae97de768a52c55a77f0547c9340ab699f5d8817101b3e183bcbf31f",
+  "model_meta": {
+    "vocab_type": 2,
+    "n_vocab": 151936,
+    "n_ctx": 4096,
+    "n_ctx_train": 40960,
+    "n_embd": 4096,
+    "n_params": 8190735360,
+    "size": 5021827072,
+    "ftype": "Q4_K - Medium"
+  },
+  "model": "Qwen3-8B",
+  "embedding": "BAAI/bge-m3",
+  "elapsed_seconds": 73.09,
+  "summary": {
+    "hybrid": {
+      "positive_count": 50,
+      "correct": 29,
+      "accuracy_pct": 58.0,
+      "meets_85": false,
+      "top1": 40,
+      "top5": 48,
+      "positive_abstained": 6,
+      "positive_wrong": 15,
+      "negative_count": 0,
+      "negative_abstained": 0,
+      "invalid": 0,
+      "mean_model_ms": 2899.4
+    }
+  },
+  "rows": [
+    {
+      "id": "1045",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1045",
+        "9116",
+        "1245",
+        "11207",
+        "10261"
+      ],
+      "tfidf": [
+        "9116",
+        "1045",
+        "1245",
+        "9705",
+        "10091"
+      ],
+      "order": [
+        "9116",
+        "11207",
+        "10261",
+        "1245",
+        "1045"
+      ],
+      "selected": "9116",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 595,
+      "output_tokens": 2,
+      "elapsed_ms": 3311
+    },
+    {
+      "id": "7423",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7423",
+        "7251",
+        "8861",
+        "6769",
+        "1112"
+      ],
+      "tfidf": [
+        "7423",
+        "1267",
+        "7833",
+        "7251",
+        "6769"
+      ],
+      "order": [
+        "7251",
+        "1112",
+        "7423",
+        "8861",
+        "6769"
+      ],
+      "selected": "7423",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 1102,
+      "output_tokens": 2,
+      "elapsed_ms": 3310
+    },
+    {
+      "id": "7711",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7711",
+        "9219",
+        "1238",
+        "7801",
+        "10577"
+      ],
+      "tfidf": [
+        "7801",
+        "7711",
+        "10577",
+        "9219",
+        "10659"
+      ],
+      "order": [
+        "9219",
+        "10577",
+        "1238",
+        "7711",
+        "7801"
+      ],
+      "selected": "7711",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 926,
+      "output_tokens": 2,
+      "elapsed_ms": 2734
+    },
+    {
+      "id": "9564",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9564",
+        "9985",
+        "6121",
+        "9903",
+        "10752"
+      ],
+      "tfidf": [
+        "9564",
+        "9985",
+        "6121",
+        "10752",
+        "9303"
+      ],
+      "order": [
+        "9903",
+        "9564",
+        "10752",
+        "9985",
+        "6121"
+      ],
+      "selected": "9564",
+      "gate_rejected": false,
+      "reply": "B",
+      "prompt_tokens": 786,
+      "output_tokens": 2,
+      "elapsed_ms": 2733
+    },
+    {
+      "id": "7564",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7564",
+        "7278",
+        "7194",
+        "7544",
+        "6706"
+      ],
+      "tfidf": [
+        "7194",
+        "7278",
+        "6706",
+        "9135",
+        "9350"
+      ],
+      "order": [
+        "7544",
+        "7278",
+        "7194",
+        "7564",
+        "6706"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "A",
+      "prompt_tokens": 1131,
+      "output_tokens": 2,
+      "elapsed_ms": 2966
+    },
+    {
+      "id": "5006",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "5006",
+        "6473",
+        "10323",
+        "1193",
+        "1262"
+      ],
+      "tfidf": [
+        "5006",
+        "6473",
+        "10323",
+        "1262",
+        "1193"
+      ],
+      "order": [
+        "1193",
+        "1262",
+        "10323",
+        "6473",
+        "5006"
+      ],
+      "selected": "10323",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 968,
+      "output_tokens": 2,
+      "elapsed_ms": 2760
+    },
+    {
+      "id": "11083",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7707",
+        "6107",
+        "8935",
+        "8946",
+        "7882"
+      ],
+      "tfidf": [
+        "6107",
+        "10177",
+        "9467",
+        "7707",
+        "8935"
+      ],
+      "order": [
+        "6107",
+        "8935",
+        "7882",
+        "7707",
+        "8946"
+      ],
+      "selected": "6107",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 779,
+      "output_tokens": 2,
+      "elapsed_ms": 2983
+    },
+    {
+      "id": "10753",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10753",
+        "10689",
+        "1252",
+        "9799",
+        "8885"
+      ],
+      "tfidf": [
+        "9225",
+        "1252",
+        "8885",
+        "9806",
+        "7707"
+      ],
+      "order": [
+        "1252",
+        "9799",
+        "10689",
+        "10753",
+        "8885"
+      ],
+      "selected": "10753",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 670,
+      "output_tokens": 2,
+      "elapsed_ms": 2918
+    },
+    {
+      "id": "7491",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8911",
+        "8293",
+        "1309",
+        "7491",
+        "1245"
+      ],
+      "tfidf": [
+        "7844",
+        "1245",
+        "7491",
+        "8293",
+        "9745"
+      ],
+      "order": [
+        "8293",
+        "1309",
+        "1245",
+        "8911",
+        "7491"
+      ],
+      "selected": "8293",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 797,
+      "output_tokens": 2,
+      "elapsed_ms": 3194
+    },
+    {
+      "id": "11163",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "11163",
+        "11158",
+        "6980",
+        "10934",
+        "10361"
+      ],
+      "tfidf": [
+        "11163",
+        "11158",
+        "6980",
+        "10934",
+        "10361"
+      ],
+      "order": [
+        "11163",
+        "6980",
+        "10934",
+        "10361",
+        "11158"
+      ],
+      "selected": "11163",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 1106,
+      "output_tokens": 2,
+      "elapsed_ms": 3205
+    },
+    {
+      "id": "10361",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6130",
+        "8442",
+        "6764",
+        "9467",
+        "10865"
+      ],
+      "tfidf": [
+        "6764",
+        "6130",
+        "10865",
+        "8442",
+        "7049"
+      ],
+      "order": [
+        "10865",
+        "6764",
+        "8442",
+        "6130",
+        "9467"
+      ],
+      "selected": "8442",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 880,
+      "output_tokens": 2,
+      "elapsed_ms": 2702
+    },
+    {
+      "id": "9327",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9327",
+        "10945",
+        "7507",
+        "10160",
+        "10154"
+      ],
+      "tfidf": [
+        "9327",
+        "10160",
+        "8677",
+        "10945",
+        "9875"
+      ],
+      "order": [
+        "10945",
+        "10154",
+        "7507",
+        "10160",
+        "9327"
+      ],
+      "selected": "10945",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 832,
+      "output_tokens": 2,
+      "elapsed_ms": 2701
+    },
+    {
+      "id": "11137",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "11137",
+        "8024",
+        "9783",
+        "7819",
+        "9817"
+      ],
+      "tfidf": [
+        "11137",
+        "8024",
+        "6878",
+        "9783",
+        "10606"
+      ],
+      "order": [
+        "9783",
+        "8024",
+        "7819",
+        "9817",
+        "11137"
+      ],
+      "selected": "11137",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 844,
+      "output_tokens": 2,
+      "elapsed_ms": 2776
+    },
+    {
+      "id": "6862",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6862",
+        "8768",
+        "6863",
+        "7116",
+        "7443"
+      ],
+      "tfidf": [
+        "6862",
+        "6863",
+        "1267",
+        "6085",
+        "10261"
+      ],
+      "order": [
+        "8768",
+        "6863",
+        "7443",
+        "7116",
+        "6862"
+      ],
+      "selected": "8768",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 1075,
+      "output_tokens": 2,
+      "elapsed_ms": 2769
+    },
+    {
+      "id": "8401",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8401",
+        "8739",
+        "7824",
+        "9303",
+        "8727"
+      ],
+      "tfidf": [
+        "8739",
+        "8401",
+        "9303",
+        "8727",
+        "1267"
+      ],
+      "order": [
+        "8739",
+        "8401",
+        "9303",
+        "8727",
+        "7824"
+      ],
+      "selected": "8401",
+      "gate_rejected": false,
+      "reply": "B",
+      "prompt_tokens": 889,
+      "output_tokens": 2,
+      "elapsed_ms": 3307
+    },
+    {
+      "id": "9463",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9463",
+        "6632",
+        "6660",
+        "10211",
+        "6909"
+      ],
+      "tfidf": [
+        "9463",
+        "6632",
+        "9340",
+        "6862",
+        "9431"
+      ],
+      "order": [
+        "6632",
+        "6660",
+        "6909",
+        "10211",
+        "9463"
+      ],
+      "selected": "6632",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 821,
+      "output_tokens": 2,
+      "elapsed_ms": 3320
+    },
+    {
+      "id": "9199",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9199",
+        "6648",
+        "1196",
+        "9471",
+        "9701"
+      ],
+      "tfidf": [
+        "9199",
+        "6648",
+        "1196",
+        "9701",
+        "7260"
+      ],
+      "order": [
+        "1196",
+        "9701",
+        "6648",
+        "9199",
+        "9471"
+      ],
+      "selected": "9199",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 791,
+      "output_tokens": 2,
+      "elapsed_ms": 3187
+    },
+    {
+      "id": "8439",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8439",
+        "7707",
+        "1252",
+        "8215",
+        "8885"
+      ],
+      "tfidf": [
+        "7707",
+        "8885",
+        "8215",
+        "8872",
+        "9225"
+      ],
+      "order": [
+        "8885",
+        "7707",
+        "1252",
+        "8439",
+        "8215"
+      ],
+      "selected": "8439",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 751,
+      "output_tokens": 2,
+      "elapsed_ms": 3160
+    },
+    {
+      "id": "8240",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8240",
+        "7833",
+        "1252",
+        "1081",
+        "8247"
+      ],
+      "tfidf": [
+        "8240",
+        "7833",
+        "1252",
+        "8247",
+        "1081"
+      ],
+      "order": [
+        "1081",
+        "8247",
+        "7833",
+        "1252",
+        "8240"
+      ],
+      "selected": "8240",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 600,
+      "output_tokens": 2,
+      "elapsed_ms": 2042
+    },
+    {
+      "id": "8912",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8912",
+        "10426",
+        "1196",
+        "9199",
+        "6121"
+      ],
+      "tfidf": [
+        "8912",
+        "10426",
+        "1196",
+        "9199",
+        "7260"
+      ],
+      "order": [
+        "6121",
+        "10426",
+        "8912",
+        "1196",
+        "9199"
+      ],
+      "selected": "8912",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 772,
+      "output_tokens": 2,
+      "elapsed_ms": 2029
+    },
+    {
+      "id": "7808",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7808",
+        "6007",
+        "1262",
+        "10752",
+        "10932"
+      ],
+      "tfidf": [
+        "7808",
+        "6007",
+        "1262",
+        "8061",
+        "9322"
+      ],
+      "order": [
+        "10932",
+        "7808",
+        "6007",
+        "1262",
+        "10752"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "A",
+      "prompt_tokens": 657,
+      "output_tokens": 2,
+      "elapsed_ms": 2683
+    },
+    {
+      "id": "10342",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10342",
+        "1262",
+        "8912",
+        "6151",
+        "9291"
+      ],
+      "tfidf": [
+        "10342",
+        "1262",
+        "1267",
+        "8912",
+        "6151"
+      ],
+      "order": [
+        "9291",
+        "10342",
+        "1262",
+        "6151",
+        "8912"
+      ],
+      "selected": "10342",
+      "gate_rejected": false,
+      "reply": "B",
+      "prompt_tokens": 700,
+      "output_tokens": 2,
+      "elapsed_ms": 2743
+    },
+    {
+      "id": "10457",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10457",
+        "10737",
+        "10612",
+        "10439",
+        "10602"
+      ],
+      "tfidf": [
+        "10457",
+        "10439",
+        "10681",
+        "7954",
+        "9983"
+      ],
+      "order": [
+        "10612",
+        "10439",
+        "10457",
+        "10737",
+        "10602"
+      ],
+      "selected": "10612",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 736,
+      "output_tokens": 2,
+      "elapsed_ms": 2592
+    },
+    {
+      "id": "1143",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1143",
+        "7872",
+        "1262",
+        "9291",
+        "6151"
+      ],
+      "tfidf": [
+        "7872",
+        "1143",
+        "1262",
+        "10342",
+        "9291"
+      ],
+      "order": [
+        "1262",
+        "9291",
+        "7872",
+        "6151",
+        "1143"
+      ],
+      "selected": "1143",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 682,
+      "output_tokens": 2,
+      "elapsed_ms": 2534
+    },
+    {
+      "id": "9753",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9753",
+        "9607",
+        "9950",
+        "11138",
+        "1280"
+      ],
+      "tfidf": [
+        "11138",
+        "10261",
+        "9950",
+        "9322",
+        "9607"
+      ],
+      "order": [
+        "9950",
+        "1280",
+        "9753",
+        "9607",
+        "11138"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "E",
+      "prompt_tokens": 747,
+      "output_tokens": 2,
+      "elapsed_ms": 2647
+    },
+    {
+      "id": "6935",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6935",
+        "6029",
+        "9578",
+        "1287",
+        "9630"
+      ],
+      "tfidf": [
+        "9578",
+        "6029",
+        "1267",
+        "1287",
+        "6021"
+      ],
+      "order": [
+        "6935",
+        "9578",
+        "6029",
+        "1287",
+        "9630"
+      ],
+      "selected": "6935",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 850,
+      "output_tokens": 2,
+      "elapsed_ms": 2651
+    },
+    {
+      "id": "8879",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9903",
+        "8879",
+        "10328",
+        "9583",
+        "6563"
+      ],
+      "tfidf": [
+        "8879",
+        "9903",
+        "10328",
+        "9583",
+        "6563"
+      ],
+      "order": [
+        "6563",
+        "10328",
+        "9903",
+        "8879",
+        "9583"
+      ],
+      "selected": "9903",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 771,
+      "output_tokens": 2,
+      "elapsed_ms": 3201
+    },
+    {
+      "id": "11235",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "11235",
+        "10987",
+        "11122",
+        "11088",
+        "9238"
+      ],
+      "tfidf": [
+        "10987",
+        "11122",
+        "11235",
+        "11088",
+        "8861"
+      ],
+      "order": [
+        "11235",
+        "11122",
+        "10987",
+        "11088",
+        "9238"
+      ],
+      "selected": "11235",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 747,
+      "output_tokens": 2,
+      "elapsed_ms": 3213
+    },
+    {
+      "id": "6596",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6596",
+        "7049",
+        "6485",
+        "7591",
+        "6324"
+      ],
+      "tfidf": [
+        "7049",
+        "9663",
+        "7591",
+        "1262",
+        "6485"
+      ],
+      "order": [
+        "7591",
+        "6324",
+        "6596",
+        "7049",
+        "6485"
+      ],
+      "selected": "6596",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 922,
+      "output_tokens": 2,
+      "elapsed_ms": 3052
+    },
+    {
+      "id": "7219",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7219",
+        "6482",
+        "6563",
+        "10328",
+        "7170"
+      ],
+      "tfidf": [
+        "7219",
+        "6482",
+        "10328",
+        "7170",
+        "6563"
+      ],
+      "order": [
+        "10328",
+        "6482",
+        "7170",
+        "7219",
+        "6563"
+      ],
+      "selected": "7219",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 1020,
+      "output_tokens": 2,
+      "elapsed_ms": 3059
+    },
+    {
+      "id": "11162",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1267",
+        "11162",
+        "11161",
+        "9331",
+        "10914"
+      ],
+      "tfidf": [
+        "11162",
+        "11161",
+        "9331",
+        "10689",
+        "10958"
+      ],
+      "order": [
+        "1267",
+        "10914",
+        "11161",
+        "9331",
+        "11162"
+      ],
+      "selected": "11161",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 680,
+      "output_tokens": 2,
+      "elapsed_ms": 2782
+    },
+    {
+      "id": "6332",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6332",
+        "7052",
+        "10850",
+        "9622",
+        "9350"
+      ],
+      "tfidf": [
+        "6332",
+        "9622",
+        "1267",
+        "10850",
+        "7052"
+      ],
+      "order": [
+        "9350",
+        "10850",
+        "6332",
+        "9622",
+        "7052"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "A",
+      "prompt_tokens": 968,
+      "output_tokens": 2,
+      "elapsed_ms": 2795
+    },
+    {
+      "id": "10956",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10956",
+        "10955",
+        "9331",
+        "10958",
+        "10914"
+      ],
+      "tfidf": [
+        "10956",
+        "10955",
+        "10958",
+        "11161",
+        "8410"
+      ],
+      "order": [
+        "10958",
+        "9331",
+        "10956",
+        "10914",
+        "10955"
+      ],
+      "selected": "10956",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 911,
+      "output_tokens": 2,
+      "elapsed_ms": 2871
+    },
+    {
+      "id": "9916",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9916",
+        "10725",
+        "10021",
+        "10855",
+        "8050"
+      ],
+      "tfidf": [
+        "9916",
+        "8050",
+        "1267",
+        "10725",
+        "1297"
+      ],
+      "order": [
+        "10855",
+        "10725",
+        "8050",
+        "9916",
+        "10021"
+      ],
+      "selected": "9916",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 847,
+      "output_tokens": 2,
+      "elapsed_ms": 2831
+    },
+    {
+      "id": "6740",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6121",
+        "7170",
+        "6740",
+        "1275",
+        "6285"
+      ],
+      "tfidf": [
+        "6121",
+        "7170",
+        "1274",
+        "6740",
+        "6285"
+      ],
+      "order": [
+        "6285",
+        "1275",
+        "6740",
+        "6121",
+        "7170"
+      ],
+      "selected": "6285",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 1064,
+      "output_tokens": 2,
+      "elapsed_ms": 3026
+    },
+    {
+      "id": "11110",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "11110",
+        "7748",
+        "7626",
+        "9238",
+        "8627"
+      ],
+      "tfidf": [
+        "11110",
+        "7748",
+        "9238",
+        "9674",
+        "10681"
+      ],
+      "order": [
+        "7626",
+        "7748",
+        "11110",
+        "8627",
+        "9238"
+      ],
+      "selected": "11110",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 947,
+      "output_tokens": 2,
+      "elapsed_ms": 3038
+    },
+    {
+      "id": "6792",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "6563",
+        "6792",
+        "10328",
+        "10012",
+        "6548"
+      ],
+      "tfidf": [
+        "6563",
+        "6792",
+        "10328",
+        "6312",
+        "10012"
+      ],
+      "order": [
+        "6563",
+        "10328",
+        "6548",
+        "6792",
+        "10012"
+      ],
+      "selected": "6563",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 910,
+      "output_tokens": 2,
+      "elapsed_ms": 2841
+    },
+    {
+      "id": "7604",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1169",
+        "9758",
+        "8739",
+        "7604",
+        "7788"
+      ],
+      "tfidf": [
+        "1169",
+        "9758",
+        "1262",
+        "7604",
+        "8739"
+      ],
+      "order": [
+        "8739",
+        "7604",
+        "1169",
+        "9758",
+        "7788"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "A",
+      "prompt_tokens": 776,
+      "output_tokens": 2,
+      "elapsed_ms": 2826
+    },
+    {
+      "id": "9083",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9083",
+        "6299",
+        "1262",
+        "8861",
+        "9329"
+      ],
+      "tfidf": [
+        "6299",
+        "9083",
+        "1262",
+        "8861",
+        "10078"
+      ],
+      "order": [
+        "1262",
+        "9083",
+        "9329",
+        "8861",
+        "6299"
+      ],
+      "selected": "1262",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 761,
+      "output_tokens": 2,
+      "elapsed_ms": 2770
+    },
+    {
+      "id": "9236",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9236",
+        "10643",
+        "6935",
+        "10737",
+        "6156"
+      ],
+      "tfidf": [
+        "9236",
+        "10737",
+        "6935",
+        "10643",
+        "6156"
+      ],
+      "order": [
+        "10737",
+        "6935",
+        "9236",
+        "6156",
+        "10643"
+      ],
+      "selected": "9236",
+      "gate_rejected": false,
+      "reply": "C",
+      "prompt_tokens": 663,
+      "output_tokens": 2,
+      "elapsed_ms": 2806
+    },
+    {
+      "id": "10115",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10115",
+        "11217",
+        "10673",
+        "10273",
+        "11235"
+      ],
+      "tfidf": [
+        "10115",
+        "11217",
+        "10273",
+        "10673",
+        "11235"
+      ],
+      "order": [
+        "11235",
+        "10273",
+        "10673",
+        "11217",
+        "10115"
+      ],
+      "selected": null,
+      "gate_rejected": true,
+      "reply": "A",
+      "prompt_tokens": 829,
+      "output_tokens": 2,
+      "elapsed_ms": 2709
+    },
+    {
+      "id": "10336",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10452",
+        "7847",
+        "10336",
+        "7660",
+        "7470"
+      ],
+      "tfidf": [
+        "10452",
+        "7847",
+        "7470",
+        "9416",
+        "10336"
+      ],
+      "order": [
+        "7660",
+        "10336",
+        "7470",
+        "7847",
+        "10452"
+      ],
+      "selected": "10336",
+      "gate_rejected": false,
+      "reply": "B",
+      "prompt_tokens": 793,
+      "output_tokens": 2,
+      "elapsed_ms": 2656
+    },
+    {
+      "id": "10414",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "10414",
+        "1134",
+        "6823",
+        "9974",
+        "1262"
+      ],
+      "tfidf": [
+        "10414",
+        "6823",
+        "1134",
+        "1267",
+        "7753"
+      ],
+      "order": [
+        "9974",
+        "1134",
+        "1262",
+        "6823",
+        "10414"
+      ],
+      "selected": "10414",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 875,
+      "output_tokens": 2,
+      "elapsed_ms": 2877
+    },
+    {
+      "id": "8727",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "8727",
+        "6935",
+        "10737",
+        "6021",
+        "10643"
+      ],
+      "tfidf": [
+        "8727",
+        "6021",
+        "10737",
+        "6935",
+        "10643"
+      ],
+      "order": [
+        "6935",
+        "10643",
+        "6021",
+        "10737",
+        "8727"
+      ],
+      "selected": "8727",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 659,
+      "output_tokens": 2,
+      "elapsed_ms": 2911
+    },
+    {
+      "id": "9816",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9816",
+        "10415",
+        "11122",
+        "10305",
+        "6153"
+      ],
+      "tfidf": [
+        "9816",
+        "10305",
+        "10415",
+        "11122",
+        "6153"
+      ],
+      "order": [
+        "11122",
+        "6153",
+        "10305",
+        "9816",
+        "10415"
+      ],
+      "selected": "9816",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 854,
+      "output_tokens": 2,
+      "elapsed_ms": 2734
+    },
+    {
+      "id": "9303",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "9303",
+        "7341",
+        "9115",
+        "10127",
+        "9601"
+      ],
+      "tfidf": [
+        "9303",
+        "9115",
+        "1267",
+        "10127",
+        "9601"
+      ],
+      "order": [
+        "9601",
+        "9115",
+        "7341",
+        "9303",
+        "10127"
+      ],
+      "selected": "9303",
+      "gate_rejected": false,
+      "reply": "D",
+      "prompt_tokens": 743,
+      "output_tokens": 2,
+      "elapsed_ms": 2726
+    },
+    {
+      "id": "7251",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7251",
+        "10773",
+        "10511",
+        "9606",
+        "11217"
+      ],
+      "tfidf": [
+        "7251",
+        "7630",
+        "10511",
+        "7230",
+        "7260"
+      ],
+      "order": [
+        "9606",
+        "7251",
+        "10773",
+        "11217",
+        "10511"
+      ],
+      "selected": "7251",
+      "gate_rejected": false,
+      "reply": "B",
+      "prompt_tokens": 870,
+      "output_tokens": 2,
+      "elapsed_ms": 2651
+    },
+    {
+      "id": "1280",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1280",
+        "7883",
+        "8706",
+        "1121",
+        "9232"
+      ],
+      "tfidf": [
+        "1280",
+        "7883",
+        "10960",
+        "10630",
+        "8844"
+      ],
+      "order": [
+        "8706",
+        "9232",
+        "1121",
+        "7883",
+        "1280"
+      ],
+      "selected": "8706",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 809,
+      "output_tokens": 2,
+      "elapsed_ms": 2667
+    },
+    {
+      "id": "8420",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "1280",
+        "9232",
+        "11117",
+        "8416",
+        "8420"
+      ],
+      "tfidf": [
+        "1280",
+        "9232",
+        "8844",
+        "10960",
+        "8499"
+      ],
+      "order": [
+        "8420",
+        "9232",
+        "1280",
+        "8416",
+        "11117"
+      ],
+      "selected": "8420",
+      "gate_rejected": false,
+      "reply": "A",
+      "prompt_tokens": 750,
+      "output_tokens": 2,
+      "elapsed_ms": 3985
+    },
+    {
+      "id": "7887",
+      "positive": true,
+      "mode": "hybrid",
+      "rank": [
+        "7887",
+        "7352",
+        "11119",
+        "7298",
+        "10573"
+      ],
+      "tfidf": [
+        "7887",
+        "7616",
+        "10573",
+        "7352",
+        "8150"
+      ],
+      "order": [
+        "11119",
+        "7352",
+        "7298",
+        "10573",
+        "7887"
+      ],
+      "selected": "7887",
+      "gate_rejected": false,
+      "reply": "E",
+      "prompt_tokens": 1174,
+      "output_tokens": 2,
+      "elapsed_ms": 3988
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "minimum_lexical": 0.15,
+  "strong_margin": 0,
+  "switch_gap": 0,
+  "development_positive": 50,
+  "development_correct": 39,
+  "development_negative": 20,
+  "development_negative_refused": 11,
+  "development_positive_abstained": 2,
+  "selection": "maximize development positive correctness subject to at least 50% simulated-absence rejection; tie-break on rejection and positive abstention"
+}

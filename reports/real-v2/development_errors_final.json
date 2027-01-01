@@ -1,0 +1,2611 @@
+{
+  "ranking_grid": [
+    {
+      "weights": {
+        "meta": 1
+      },
+      "scores": [
+        168,
+        210,
+        0.8452
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 2,
+        "meta_char": 2,
+        "dense": 2
+      },
+      "scores": [
+        162,
+        206,
+        0.823
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 2,
+        "meta_char": 2,
+        "dense": 1
+      },
+      "scores": [
+        161,
+        206,
+        0.8197
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 2,
+        "meta_char": 2,
+        "dense": 0.1
+      },
+      "scores": [
+        162,
+        205,
+        0.821
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 2,
+        "meta_char": 2,
+        "dense": 0.5
+      },
+      "scores": [
+        161,
+        205,
+        0.8196
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 2,
+        "meta_char": 2,
+        "dense": 0.25
+      },
+      "scores": [
+        161,
+        205,
+        0.8187
+      ]
+    },
+    {
+      "weights": {
+        "meta_char": 1
+      },
+      "scores": [
+        157,
+        201,
+        0.8076
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 1,
+        "meta_char": 1,
+        "dense": 2
+      },
+      "scores": [
+        158,
+        200,
+        0.7982
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 1,
+        "meta_char": 1,
+        "dense": 1
+      },
+      "scores": [
+        157,
+        200,
+        0.7989
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 1,
+        "meta_char": 1,
+        "dense": 0.5
+      },
+      "scores": [
+        155,
+        200,
+        0.7927
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 1,
+        "meta_char": 1,
+        "dense": 0.25
+      },
+      "scores": [
+        155,
+        198,
+        0.791
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 1,
+        "meta_char": 1,
+        "dense": 0.1
+      },
+      "scores": [
+        155,
+        198,
+        0.7902
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.5,
+        "meta_char": 0.5,
+        "dense": 2
+      },
+      "scores": [
+        147,
+        193,
+        0.7547
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.5,
+        "meta_char": 0.5,
+        "dense": 0.5
+      },
+      "scores": [
+        147,
+        193,
+        0.7543
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.5,
+        "meta_char": 0.5,
+        "dense": 1
+      },
+      "scores": [
+        146,
+        193,
+        0.7537
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.5,
+        "meta_char": 0.5,
+        "dense": 0.25
+      },
+      "scores": [
+        148,
+        192,
+        0.7549
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.5,
+        "meta_char": 0.5,
+        "dense": 0.1
+      },
+      "scores": [
+        146,
+        192,
+        0.7495
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.25,
+        "meta_char": 0.25,
+        "dense": 2
+      },
+      "scores": [
+        141,
+        185,
+        0.7265
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.25,
+        "meta_char": 0.25,
+        "dense": 1
+      },
+      "scores": [
+        139,
+        185,
+        0.7174
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.25,
+        "meta_char": 0.25,
+        "dense": 0.5
+      },
+      "scores": [
+        139,
+        184,
+        0.7156
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.25,
+        "meta_char": 0.25,
+        "dense": 0.25
+      },
+      "scores": [
+        137,
+        183,
+        0.7086
+      ]
+    },
+    {
+      "weights": {
+        "word": 1,
+        "char": 1,
+        "meta": 0.25,
+        "meta_char": 0.25,
+        "dense": 0.1
+      },
+      "scores": [
+        137,
+        181,
+        0.7057
+      ]
+    },
+    {
+      "weights": {
+        "word": 1
+      },
+      "scores": [
+        123,
+        170,
+        0.6519
+      ]
+    },
+    {
+      "weights": {
+        "dense": 1
+      },
+      "scores": [
+        116,
+        164,
+        0.6252
+      ]
+    },
+    {
+      "weights": {
+        "char": 1
+      },
+      "scores": [
+        104,
+        157,
+        0.5644
+      ]
+    }
+  ],
+  "each_original_error": [
+    {
+      "id": "1039",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9753",
+      "original_reply": "E",
+      "title": "Pipeline Spill; Terrebonne Bay, LA",
+      "body_chars": 111,
+      "location_present": true,
+      "hybrid_rank": 3,
+      "hybrid_top5": [
+        "10502",
+        "9208",
+        "1039",
+        "9753",
+        "9950"
+      ],
+      "target_metadata_location": "Terrebonne Bay, LA",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.24115,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1045",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 2,
+      "dense_position": null,
+      "original_selected": "8458",
+      "original_reply": "D",
+      "title": "Natural Gas Pipeline Leak; Mobile, AL",
+      "body_chars": 192,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1045",
+        "11207",
+        "9116",
+        "10091",
+        "7491"
+      ],
+      "target_metadata_location": "Mobile, AL",
+      "target_metadata_commodity": "natural gas",
+      "target_metadata_lexical_score": 0.33702,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1046",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9831",
+      "original_reply": "A",
+      "title": "Lake Washington Pipeline Spill; Port Sulfur, LA",
+      "body_chars": 370,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "1169",
+        "1046",
+        "9597",
+        "10561",
+        "9831"
+      ],
+      "target_metadata_location": "Port Sulfur, LA",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.14728,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1081",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9985",
+      "original_reply": "D",
+      "title": "Pipeline Spill; Belle Isle, LA",
+      "body_chars": 176,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1081",
+        "8967",
+        "8499",
+        "8844",
+        "11117"
+      ],
+      "target_metadata_location": "Belle Isle, LA",
+      "target_metadata_commodity": "light crude oil",
+      "target_metadata_lexical_score": 0.24093,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1196",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "6151",
+      "original_reply": "A",
+      "title": "Pipeline Spill; Lake Grande Ecaille, LA",
+      "body_chars": 118,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1196",
+        "9325",
+        "10561",
+        "8569",
+        "9291"
+      ],
+      "target_metadata_location": "Lake Grande Ecaille, LA",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.35699,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1224",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "8215",
+      "original_reply": "A",
+      "title": "Pipeline Leak; Miss. Delta Block 69, LA",
+      "body_chars": 227,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1224",
+        "1267",
+        "8495",
+        "8499",
+        "8410"
+      ],
+      "target_metadata_location": "Miss. Delta Block 69, LA",
+      "target_metadata_commodity": "sweet crude",
+      "target_metadata_lexical_score": 0.43124,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "1225",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 4,
+      "dense_position": null,
+      "original_selected": "8499",
+      "original_reply": "E",
+      "title": "Pipeline Leak; Main Pass Block 151, LA",
+      "body_chars": 335,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1225",
+        "9331",
+        "1267",
+        "10956",
+        "10689"
+      ],
+      "target_metadata_location": "Main Pass Block 151, LA",
+      "target_metadata_commodity": "Crude oil",
+      "target_metadata_lexical_score": 0.29576,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1262",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "9357",
+      "original_reply": "A",
+      "title": "Pipeline Spill; Bateman Island, LA",
+      "body_chars": 108,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1262",
+        "6900",
+        "7788",
+        "9083",
+        "7825"
+      ],
+      "target_metadata_location": "Bateman Island, LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.62074,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "1263",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10804",
+      "original_reply": "A",
+      "title": "Pipeline Spill; Delta Farms, LA",
+      "body_chars": 4,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1263",
+        "10804",
+        "7342",
+        "10692",
+        "8499"
+      ],
+      "target_metadata_location": "Delta Farms, LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.57106,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "1267",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "9331",
+      "original_reply": "B",
+      "title": "W and T Pipeline; Main Pass, Block 69, LA",
+      "body_chars": 16,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "1267",
+        "1224",
+        "9331",
+        "11162",
+        "1225"
+      ],
+      "target_metadata_location": "Main Pass, Block 69, LA",
+      "target_metadata_commodity": "LA Crude",
+      "target_metadata_lexical_score": 0.78117,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "5006",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "6473",
+      "original_reply": "C",
+      "title": "Chevron Pipeline Spill; Pearl Harbor, Hawaii",
+      "body_chars": 1083,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "5006",
+        "6473",
+        "10323",
+        "6736",
+        "10753"
+      ],
+      "target_metadata_location": "Pearl Harbor, Hawaii",
+      "target_metadata_commodity": "#6 fuel oil",
+      "target_metadata_lexical_score": 0.22849,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6007",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": null,
+      "dense_position": 4,
+      "original_selected": "6129",
+      "original_reply": "E",
+      "title": "Hurricane Katrina Chevron Port Fourchon Pipeline; LA",
+      "body_chars": 179,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "6129",
+        "10659",
+        "6900",
+        "10753",
+        "5006"
+      ],
+      "target_metadata_location": "LA",
+      "target_metadata_commodity": "Heavy Louisiana sweet crude oil",
+      "target_metadata_lexical_score": 0.02393,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6021",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "7420",
+      "original_reply": "C",
+      "title": "Vermilion Pipeline Block 255; Offshore, LA",
+      "body_chars": 28,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6021",
+        "9331",
+        "8246",
+        "10418",
+        "1224"
+      ],
+      "target_metadata_location": "Offshore, LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.83102,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6145",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "8727",
+      "original_reply": "C",
+      "title": "Planes Pipeline; Offshore, TX",
+      "body_chars": 416,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6145",
+        "10466",
+        "9209",
+        "7706",
+        "1143"
+      ],
+      "target_metadata_location": "Offshore, TX",
+      "target_metadata_commodity": "Medium to Heavy Crude Oil",
+      "target_metadata_lexical_score": 0.17375,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "6388",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 3,
+      "original_selected": "9519",
+      "original_reply": "A",
+      "title": "Chevron Oil Refinery Pascagoula; Pascagoula, Mississippi",
+      "body_chars": 410,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6388",
+        "10515",
+        "11094",
+        "10923",
+        "9519"
+      ],
+      "target_metadata_location": "Pascagoula, Mississippi",
+      "target_metadata_commodity": "Gasoline, no. 2 diesel",
+      "target_metadata_lexical_score": 0.22533,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6563",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 3,
+      "original_selected": "6792",
+      "original_reply": "C",
+      "title": "Shell Refinery; Anacortes, Washington",
+      "body_chars": 301,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6563",
+        "10328",
+        "6792",
+        "9903",
+        "8879"
+      ],
+      "target_metadata_location": "Anacortes, Washington",
+      "target_metadata_commodity": "North Slope Crude oil",
+      "target_metadata_lexical_score": 0.32065,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6596",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "6121",
+      "original_reply": "E",
+      "title": "JP-4 Pipeline Spill; Burlington County, New Jersey",
+      "body_chars": 339,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6596",
+        "7049",
+        "6740",
+        "7591",
+        "6441"
+      ],
+      "target_metadata_location": "Burlington County, New Jersey",
+      "target_metadata_commodity": "Jet fuel",
+      "target_metadata_lexical_score": 0.21722,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "6689",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "10228",
+      "original_reply": "A",
+      "title": "Chevron Oil Refinery Richmond; Richmond, CA",
+      "body_chars": 263,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "10228",
+        "6689",
+        "10515",
+        "5006",
+        "9903"
+      ],
+      "target_metadata_location": "Richmond, CA",
+      "target_metadata_commodity": "heavy metals, hydrocarbons, and ammonia",
+      "target_metadata_lexical_score": 0.19086,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6740",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 4,
+      "dense_position": 4,
+      "original_selected": "1274",
+      "original_reply": "A",
+      "title": "Exxon Bayway Refinery; Arthur Kill, New York",
+      "body_chars": 2325,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6740",
+        "6121",
+        "7170",
+        "6752",
+        "1130"
+      ],
+      "target_metadata_location": "Arthur Kill, New York",
+      "target_metadata_commodity": "No. 2 heating oil",
+      "target_metadata_lexical_score": 0.15237,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6744",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "7052",
+      "original_reply": "A",
+      "title": "Buckeye Pipeline; Knapp Run, Pennsylvania",
+      "body_chars": 1477,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6744",
+        "7052",
+        "7317",
+        "7175",
+        "10850"
+      ],
+      "target_metadata_location": "Knapp Run, Pennsylvania",
+      "target_metadata_commodity": "TransMix  (Gasoline, Kerosene, No. 2 Fuel Oil)",
+      "target_metadata_lexical_score": 0.18387,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "6835",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "7260",
+      "original_reply": "E",
+      "title": "AMOCO Pipeline Break; High Island, Texas",
+      "body_chars": 1002,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6835",
+        "7260",
+        "7261",
+        "8727",
+        "10619"
+      ],
+      "target_metadata_location": "High Island, Texas",
+      "target_metadata_commodity": "South Texas sweet crude oil",
+      "target_metadata_lexical_score": 0.16696,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6852",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 4,
+      "dense_position": 5,
+      "original_selected": "7251",
+      "original_reply": "A",
+      "title": "CONOCO Pipeline #1; 7 miles west of Fouchon, Louisiana",
+      "body_chars": 1839,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6852",
+        "6861",
+        "7507",
+        "6887",
+        "6975"
+      ],
+      "target_metadata_location": "7 miles west of Fouchon, Louisiana",
+      "target_metadata_commodity": "South Louisiana crude",
+      "target_metadata_lexical_score": 0.16714,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "6861",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 2,
+      "dense_position": null,
+      "original_selected": "8677",
+      "original_reply": "B",
+      "title": "CONOCO Pipeline #2; Grand Isle Block 43, LA",
+      "body_chars": 1802,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6861",
+        "11117",
+        "8499",
+        "9232",
+        "1280"
+      ],
+      "target_metadata_location": "Grand Isle Block 43, LA",
+      "target_metadata_commodity": "South Louisiana crude",
+      "target_metadata_lexical_score": 0.21756,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "6900",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "5091",
+      "original_reply": "D",
+      "title": "Texaco Pipeline; Timbalier Island, LA",
+      "body_chars": 622,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6900",
+        "7222",
+        "8401",
+        "5091",
+        "6902"
+      ],
+      "target_metadata_location": "Timbalier Island, LA",
+      "target_metadata_commodity": "oil",
+      "target_metadata_lexical_score": 0.17445,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "6935",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7052",
+      "original_reply": "E",
+      "title": "Colonial Pipeline; Reston, VA",
+      "body_chars": 163,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "6935",
+        "9578",
+        "6029",
+        "1287",
+        "9630"
+      ],
+      "target_metadata_location": "Reston, VA",
+      "target_metadata_commodity": "#2 HEATING OIL",
+      "target_metadata_lexical_score": 0.23762,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7133",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 2,
+      "dense_position": 3,
+      "original_selected": "7072",
+      "original_reply": "A",
+      "title": "U.S. Navy Pipeline; San Diego, California",
+      "body_chars": 1254,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7133",
+        "7072",
+        "6893",
+        "6980",
+        "6482"
+      ],
+      "target_metadata_location": "San Diego, California",
+      "target_metadata_commodity": "JP-5 jet fuel",
+      "target_metadata_lexical_score": 0.21841,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7170",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "6894",
+      "original_reply": "D",
+      "title": "Tosco Bayway Refinery; Elizabeth, New Jersey",
+      "body_chars": 448,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7170",
+        "6121",
+        "6324",
+        "9663",
+        "7547"
+      ],
+      "target_metadata_location": "Elizabeth, New Jersey",
+      "target_metadata_commodity": "gas oil",
+      "target_metadata_lexical_score": 0.25485,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7175",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": null,
+      "original_reply": "Z",
+      "title": "Oil Well Pipeline; New Harmony, Indiana",
+      "body_chars": 268,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7175",
+        "8495",
+        "7424",
+        "6740",
+        "9607"
+      ],
+      "target_metadata_location": "New Harmony, Indiana",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.37353,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7222",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 4,
+      "dense_position": null,
+      "original_selected": "5091",
+      "original_reply": "E",
+      "title": "Texaco Pipeline - Louisiana; South Timbalier Block 270",
+      "body_chars": 698,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7222",
+        "8401",
+        "6125",
+        "5091",
+        "6299"
+      ],
+      "target_metadata_location": "South Timbalier Block 270",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.22656,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7260",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 3,
+      "dense_position": 2,
+      "original_selected": "7261",
+      "original_reply": "A",
+      "title": "High Island Pipeline System (Amoco); offshore Texas",
+      "body_chars": 508,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "6835",
+        "7260",
+        "10365",
+        "8061",
+        "7261"
+      ],
+      "target_metadata_location": "offshore Texas",
+      "target_metadata_commodity": "Texas sweet crude",
+      "target_metadata_lexical_score": 0.1444,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7261",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "6835",
+      "original_reply": "B",
+      "title": "Pipeline Rupture; Texas",
+      "body_chars": 1070,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "7260",
+        "7261",
+        "6835",
+        "1196",
+        "9701"
+      ],
+      "target_metadata_location": "Texas",
+      "target_metadata_commodity": "Sweet Texas Crude",
+      "target_metadata_lexical_score": 0.1249,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7420",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "1121",
+      "original_reply": "A",
+      "title": "Shell Pipeline; Atchafalaya Bay, Louisiana",
+      "body_chars": 550,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7420",
+        "7728",
+        "8458",
+        "9407",
+        "9357"
+      ],
+      "target_metadata_location": "Atchafalaya Bay, Louisiana",
+      "target_metadata_commodity": "light condensate with an API of 35",
+      "target_metadata_lexical_score": 0.22669,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7443",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9431",
+      "original_reply": "D",
+      "title": "Dillon Pipeline; right at the Forelands in Cook Inlet",
+      "body_chars": 933,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7443",
+        "7002",
+        "10261",
+        "6862",
+        "10944"
+      ],
+      "target_metadata_location": "right at the Forelands in Cook Inlet",
+      "target_metadata_commodity": "Middle Ground Shoal crude oil",
+      "target_metadata_lexical_score": 0.24003,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7455",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": null,
+      "dense_position": 2,
+      "original_selected": "7456",
+      "original_reply": "C",
+      "title": "Ship Shoal 332 Pipeline Break; Gulf of Mexico",
+      "body_chars": 397,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "9139",
+        "7420",
+        "9416",
+        "10418",
+        "10692"
+      ],
+      "target_metadata_location": "Gulf of Mexico",
+      "target_metadata_commodity": "sour crude oil",
+      "target_metadata_lexical_score": 0.11544,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7517",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": null,
+      "dense_position": 5,
+      "original_selected": "9325",
+      "original_reply": "A",
+      "title": "Sun Pipeline Spill; North Louisiana",
+      "body_chars": 409,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7517",
+        "7466",
+        "7251",
+        "6852",
+        "7470"
+      ],
+      "target_metadata_location": "North Louisiana",
+      "target_metadata_commodity": "oil",
+      "target_metadata_lexical_score": 0.13925,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7564",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "6753",
+      "original_reply": "A",
+      "title": "Green Bayou Channel Refinery; Green Bayou, Houston Ship Ch, TX",
+      "body_chars": 66,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7564",
+        "7544",
+        "6706",
+        "7302",
+        "7278"
+      ],
+      "target_metadata_location": "Green Bayou, Houston Ship Ch, TX",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.52039,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7591",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9209",
+      "original_reply": "B",
+      "title": "Teppco Pipeline; Port Arthur, TX",
+      "body_chars": 714,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "9333",
+        "7566",
+        "7819",
+        "9783",
+        "8184"
+      ],
+      "target_metadata_location": "Port Arthur, TX",
+      "target_metadata_commodity": "JP-8",
+      "target_metadata_lexical_score": 0.11837,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7604",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 4,
+      "dense_position": 2,
+      "original_selected": "10417",
+      "original_reply": "E",
+      "title": "Mystery Pipeline Spill off SE Pass; LA",
+      "body_chars": 260,
+      "location_present": true,
+      "hybrid_rank": 3,
+      "hybrid_top5": [
+        "1169",
+        "7788",
+        "7604",
+        "7470",
+        "8739"
+      ],
+      "target_metadata_location": "LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.09817,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7619",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10679",
+      "original_reply": "B",
+      "title": "Wellhead Incident; Little Lake, LA",
+      "body_chars": 589,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7619",
+        "7723",
+        "9348",
+        "10679",
+        "10904"
+      ],
+      "target_metadata_location": "Little Lake, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.16755,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7702",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10545",
+      "original_reply": "A",
+      "title": "Sterling Exploration Pipeline Discharge; Jefferson Co., TX",
+      "body_chars": 575,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7702",
+        "7808",
+        "10619",
+        "9601",
+        "9877"
+      ],
+      "target_metadata_location": "Jefferson Co., TX",
+      "target_metadata_commodity": "Light crude oil",
+      "target_metadata_lexical_score": 0.15068,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7706",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 2,
+      "dense_position": 3,
+      "original_selected": "9209",
+      "original_reply": "C",
+      "title": "Sabine Bank pipeline leak; Sabine Bank, TX",
+      "body_chars": 234,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7706",
+        "9209",
+        "7702",
+        "7491",
+        "1178"
+      ],
+      "target_metadata_location": "Sabine Bank, TX",
+      "target_metadata_commodity": "Crude Oil, API Gravity 55",
+      "target_metadata_lexical_score": 0.28919,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7723",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 5,
+      "dense_position": 4,
+      "original_selected": "10679",
+      "original_reply": "E",
+      "title": "DELTA BENGAL, Abandoned Pipeline ; Little Lake, LA",
+      "body_chars": 477,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7723",
+        "10679",
+        "7619",
+        "9348",
+        "7052"
+      ],
+      "target_metadata_location": "Little Lake, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.21679,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7724",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "8215",
+      "original_reply": "E",
+      "title": "Red Pass Pipeline Release; Mississippi Delta, LA",
+      "body_chars": 417,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7724",
+        "1252",
+        "8683",
+        "8439",
+        "10692"
+      ],
+      "target_metadata_location": "Mississippi Delta, LA",
+      "target_metadata_commodity": "Natural Gas, Crude Oil, Condensate",
+      "target_metadata_lexical_score": 0.22532,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7808",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "6007",
+      "original_reply": "D",
+      "title": "Lake Long Pipeline Spill; Houma, LA",
+      "body_chars": 333,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7808",
+        "5091",
+        "10932",
+        "8061",
+        "6007"
+      ],
+      "target_metadata_location": "Houma, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.25073,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7833",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7420",
+      "original_reply": "B",
+      "title": "Ship Shoal Block 7 Pipeline Release; Gulf of Mexico, LA",
+      "body_chars": 125,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "7420",
+        "10418",
+        "9139",
+        "8627",
+        "9416"
+      ],
+      "target_metadata_location": "Gulf of Mexico, LA",
+      "target_metadata_commodity": "Gas and Condensate",
+      "target_metadata_lexical_score": 0.21144,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "7847",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10773",
+      "original_reply": "A",
+      "title": "Pipeline Leak, West Cameron Block 20; Gulf of Mexico, LA",
+      "body_chars": 306,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "8499",
+        "7847",
+        "6975",
+        "9606",
+        "10773"
+      ],
+      "target_metadata_location": "Gulf of Mexico, LA",
+      "target_metadata_commodity": "Natural Gas and Condensate Liquid",
+      "target_metadata_lexical_score": 0.16512,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7924",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "8016",
+      "original_reply": "B",
+      "title": "Wellhead Failure and Oil Spill; Turtle Bay, South LA",
+      "body_chars": 422,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7924",
+        "8016",
+        "1121",
+        "10945",
+        "9238"
+      ],
+      "target_metadata_location": "Turtle Bay, South LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.23129,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "7954",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 3,
+      "dense_position": null,
+      "original_selected": "10956",
+      "original_reply": "A",
+      "title": "Texas Petroleum Pipeline Spill; SW of Kaplin, LA",
+      "body_chars": 291,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "7954",
+        "8499",
+        "10904",
+        "9258",
+        "10955"
+      ],
+      "target_metadata_location": "SW of Kaplin, LA",
+      "target_metadata_commodity": "Crude Oil and Production Water",
+      "target_metadata_lexical_score": 0.26478,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8050",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 4,
+      "dense_position": null,
+      "original_selected": "10078",
+      "original_reply": "B",
+      "title": "Suspected Pipeline Leak off Marsh Island; Gulf of Mexico, LA",
+      "body_chars": 386,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8050",
+        "10078",
+        "7833",
+        "8099",
+        "7847"
+      ],
+      "target_metadata_location": "Gulf of Mexico, LA",
+      "target_metadata_commodity": "Unknown oil (sheen)",
+      "target_metadata_lexical_score": 0.19553,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8215",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "9258",
+      "original_reply": "E",
+      "title": "Pipeline Incident (NRC 936217); Delta Wildlife Refuge, Louisiana",
+      "body_chars": 453,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8215",
+        "6843",
+        "9258",
+        "6856",
+        "7753"
+      ],
+      "target_metadata_location": "Delta Wildlife Refuge, Louisiana",
+      "target_metadata_commodity": "unk",
+      "target_metadata_lexical_score": 0.34274,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8401",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 2,
+      "dense_position": null,
+      "original_selected": "7824",
+      "original_reply": "C",
+      "title": "Leaking Pipeline; Timbalier, LA",
+      "body_chars": 359,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8401",
+        "8739",
+        "8483",
+        "7824",
+        "8727"
+      ],
+      "target_metadata_location": "Timbalier, LA",
+      "target_metadata_commodity": "Natural Gas and Condensate",
+      "target_metadata_lexical_score": 0.16753,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8416",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "1280",
+      "original_reply": "E",
+      "title": "Pipeline Release; Near Grand Isle, LA",
+      "body_chars": 335,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "8420",
+        "8416",
+        "1280",
+        "9232",
+        "8499"
+      ],
+      "target_metadata_location": "Near Grand Isle, LA",
+      "target_metadata_commodity": "Unknown",
+      "target_metadata_lexical_score": 0.19275,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8420",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "1280",
+      "original_reply": "C",
+      "title": "BOA Pipeline Strike, Barataria Pass; Near Grand Isle, LA",
+      "body_chars": 381,
+      "location_present": true,
+      "hybrid_rank": 3,
+      "hybrid_top5": [
+        "1280",
+        "8416",
+        "8420",
+        "8499",
+        "9232"
+      ],
+      "target_metadata_location": "Near Grand Isle, LA",
+      "target_metadata_commodity": "Crude",
+      "target_metadata_lexical_score": 0.16979,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8439",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "8495",
+      "original_reply": "A",
+      "title": "Pipeline Release; Near Mississippi River Delta, LA",
+      "body_chars": 428,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8439",
+        "10692",
+        "1252",
+        "7724",
+        "7342"
+      ],
+      "target_metadata_location": "Near Mississippi River Delta, LA",
+      "target_metadata_commodity": "LA Sweet Crude Oil",
+      "target_metadata_lexical_score": 0.21745,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8458",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7420",
+      "original_reply": "B",
+      "title": "Pipeline Leak; Off Atchafalaya Bay, LA",
+      "body_chars": 392,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8458",
+        "7728",
+        "7420",
+        "9322",
+        "1280"
+      ],
+      "target_metadata_location": "Off Atchafalaya Bay, LA",
+      "target_metadata_commodity": "Condensate and Natural Gas",
+      "target_metadata_lexical_score": 0.21509,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8483",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "9208",
+      "original_reply": "B",
+      "title": "Pipeline Leak-Eugene Isl 305; GOM 60mi SE of Timbalier Bay, LA",
+      "body_chars": 645,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8483",
+        "8499",
+        "8061",
+        "7824",
+        "10173"
+      ],
+      "target_metadata_location": "GOM 60mi SE of Timbalier Bay, LA",
+      "target_metadata_commodity": "LA Crude",
+      "target_metadata_lexical_score": 0.30905,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8683",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9327",
+      "original_reply": "A",
+      "title": "Texas Petroleum Investment Company (TPIC) Wellhead Leak; Mississippi Delta, LA",
+      "body_chars": 313,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "10955",
+        "10956",
+        "9327",
+        "9258",
+        "10958"
+      ],
+      "target_metadata_location": "Mississippi Delta, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.14032,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8706",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": null,
+      "dense_position": 2,
+      "original_selected": "1121",
+      "original_reply": "D",
+      "title": "Pipeline Spill (minor - contained); Barataria Bay, LA",
+      "body_chars": 473,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8706",
+        "1121",
+        "1280",
+        "7500",
+        "7883"
+      ],
+      "target_metadata_location": "Barataria Bay, LA",
+      "target_metadata_commodity": "Crude oil",
+      "target_metadata_lexical_score": 0.1761,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8768",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": null,
+      "dense_position": 4,
+      "original_selected": "6862",
+      "original_reply": "A",
+      "title": "Cook Inlet gas pipeline leak; Nikiski, Alaska",
+      "body_chars": 212,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "6862",
+        "10261",
+        "10211",
+        "7064",
+        "7002"
+      ],
+      "target_metadata_location": "Nikiski, Alaska",
+      "target_metadata_commodity": "methane",
+      "target_metadata_lexical_score": 0.18752,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8844",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9357",
+      "original_reply": "B",
+      "title": "Hilcorp Bay St. Elaine Pipeline; Cocodrie, LA",
+      "body_chars": 363,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8844",
+        "9805",
+        "10787",
+        "10630",
+        "9110"
+      ],
+      "target_metadata_location": "Cocodrie, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.11851,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8861",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "10541",
+      "original_reply": "E",
+      "title": "Dune Garden Island Bay 414 Pipeline Leak; Plaquemines, LA",
+      "body_chars": 334,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8861",
+        "9238",
+        "10109",
+        "10024",
+        "10105"
+      ],
+      "target_metadata_location": "Plaquemines, LA",
+      "target_metadata_commodity": "crude oil (Sweet Louisiana Crude)",
+      "target_metadata_lexical_score": 0.29833,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8868",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "9427",
+      "original_reply": "C",
+      "title": "Leaking Pipeline; Port Sulphur, LA",
+      "body_chars": 262,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8868",
+        "9831",
+        "9427",
+        "9592",
+        "9805"
+      ],
+      "target_metadata_location": "Port Sulphur, LA",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.30006,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8879",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "9903",
+      "original_reply": "B",
+      "title": "Shell refinery; Martinez, CA",
+      "body_chars": 406,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "9903",
+        "8879",
+        "10328",
+        "9583",
+        "6563"
+      ],
+      "target_metadata_location": "Martinez, CA",
+      "target_metadata_commodity": "Crude oil",
+      "target_metadata_lexical_score": 0.30714,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8898",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": null,
+      "dense_position": 1,
+      "original_selected": "10228",
+      "original_reply": "E",
+      "title": "Refinery Fire/Release; Beaumont, TX",
+      "body_chars": 313,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8898",
+        "10888",
+        "1204",
+        "8024",
+        "10610"
+      ],
+      "target_metadata_location": "Beaumont, TX",
+      "target_metadata_commodity": "butadiene, nitrous oxide, benzene, xylene",
+      "target_metadata_lexical_score": 0.16487,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "8911",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7491",
+      "original_reply": "C",
+      "title": "Pipeline Leak (Condensate); Galveston Bay, TX",
+      "body_chars": 261,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "7491",
+        "8911",
+        "1245",
+        "7844",
+        "1309"
+      ],
+      "target_metadata_location": "Galveston Bay, TX",
+      "target_metadata_commodity": "Condensate",
+      "target_metadata_lexical_score": 0.25797,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "8967",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10679",
+      "original_reply": "A",
+      "title": "East Wax Lake Pipeline Leak; Belle Isle, LA",
+      "body_chars": 367,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "8967",
+        "1081",
+        "6870",
+        "8499",
+        "1280"
+      ],
+      "target_metadata_location": "Belle Isle, LA",
+      "target_metadata_commodity": "Crude Oil Condensate, produced water",
+      "target_metadata_lexical_score": 0.179,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9020",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10417",
+      "original_reply": "A",
+      "title": "Pipeline Leak; New Orleans, LA",
+      "body_chars": 330,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9020",
+        "8099",
+        "9607",
+        "6861",
+        "9217"
+      ],
+      "target_metadata_location": "New Orleans, LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.20558,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9083",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "6299",
+      "original_reply": "E",
+      "title": "Pipeline leak Mobil Oil pipeline; Marsh Island, LA",
+      "body_chars": 410,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9083",
+        "6299",
+        "10078",
+        "8861",
+        "8050"
+      ],
+      "target_metadata_location": "Marsh Island, LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.26664,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9135",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "10705",
+      "original_reply": "A",
+      "title": "Olympic Pipeline Barek; Tukwila, WA",
+      "body_chars": 192,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9135",
+        "10705",
+        "6309",
+        "8524",
+        "10755"
+      ],
+      "target_metadata_location": "Tukwila, WA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.2972,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9208",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7420",
+      "original_reply": "A",
+      "title": "Pipeline Leak, Ship Shoal Block 233; Offshore Terrebonne Bay, LA",
+      "body_chars": 399,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9208",
+        "7420",
+        "8627",
+        "10418",
+        "9753"
+      ],
+      "target_metadata_location": "Offshore Terrebonne Bay, LA",
+      "target_metadata_commodity": "crude oil, produced water",
+      "target_metadata_lexical_score": 0.17578,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9258",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 4,
+      "dense_position": 2,
+      "original_selected": "10111",
+      "original_reply": "A",
+      "title": "TPIC Minor Pipeline Leak; Delta NWR, Plaquemines, LA",
+      "body_chars": 296,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9258",
+        "8861",
+        "10692",
+        "10111",
+        "8499"
+      ],
+      "target_metadata_location": "Delta NWR, Plaquemines, LA",
+      "target_metadata_commodity": "Crude Oil (South Louisiana)",
+      "target_metadata_lexical_score": 0.31138,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9322",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "1121",
+      "original_reply": "C",
+      "title": "Swift Energy Pipeline Leak; Barataria Bay, LA",
+      "body_chars": 490,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9322",
+        "1280",
+        "1121",
+        "10630",
+        "8706"
+      ],
+      "target_metadata_location": "Barataria Bay, LA",
+      "target_metadata_commodity": "Crude Oil (likely Sweet Lousiana)",
+      "target_metadata_lexical_score": 0.24491,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9325",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10561",
+      "original_reply": "A",
+      "title": "Hilcorp Energy Pipeline Leak; Lake Grande Ecaille, LA",
+      "body_chars": 395,
+      "location_present": true,
+      "hybrid_rank": 3,
+      "hybrid_top5": [
+        "10561",
+        "1196",
+        "9325",
+        "8569",
+        "10630"
+      ],
+      "target_metadata_location": "Lake Grande Ecaille, LA",
+      "target_metadata_commodity": "Louisiana Sweet Crude",
+      "target_metadata_lexical_score": 0.19572,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9367",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9208",
+      "original_reply": "B",
+      "title": "Manilla Pipeline Leak; Manilla LA, USA",
+      "body_chars": 194,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9367",
+        "10082",
+        "9607",
+        "8499",
+        "8495"
+      ],
+      "target_metadata_location": "Manilla LA, USA",
+      "target_metadata_commodity": "crude oil or condensate",
+      "target_metadata_lexical_score": 0.24628,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9425",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "6050",
+      "original_reply": "B",
+      "title": "New Haven Oil Terminal Pipeline; Unnamed Road, New Haven, CT 06512, USA",
+      "body_chars": 305,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9425",
+        "6050",
+        "7052",
+        "9427",
+        "7547"
+      ],
+      "target_metadata_location": "Unnamed Road, New Haven, CT 06512, USA",
+      "target_metadata_commodity": "Diesel",
+      "target_metadata_lexical_score": 0.41815,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9434",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9139",
+      "original_reply": "B",
+      "title": "Fieldwood Energy Pipeline; Ship Shoal",
+      "body_chars": 293,
+      "location_present": true,
+      "hybrid_rank": 3,
+      "hybrid_top5": [
+        "10127",
+        "9139",
+        "9434",
+        "9764",
+        "8627"
+      ],
+      "target_metadata_location": "Ship Shoal",
+      "target_metadata_commodity": "Oil, crude",
+      "target_metadata_lexical_score": 0.11303,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9463",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "6660",
+      "original_reply": "C",
+      "title": "Anna Platform Pipeline Leak; Cook Inlet, Alaska",
+      "body_chars": 218,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9463",
+        "6660",
+        "7064",
+        "10211",
+        "6632"
+      ],
+      "target_metadata_location": "Cook Inlet, Alaska",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.35983,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9578",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "1245",
+      "original_reply": "E",
+      "title": "Colonial Pipeline/Intergulf GCMarine; Vista Court, Highlands, TX 77049, USA",
+      "body_chars": 204,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9578",
+        "9705",
+        "8727",
+        "9291",
+        "7706"
+      ],
+      "target_metadata_location": "Vista Court, Highlands, TX 77049, USA",
+      "target_metadata_commodity": "Diluted Petromeen (0.05-0.07%)",
+      "target_metadata_lexical_score": 0.43746,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9607",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "9674",
+      "original_reply": "E",
+      "title": "LOBO Pipeline Leak; Grand Bay LA 70091, USA",
+      "body_chars": 213,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9607",
+        "9674",
+        "10101",
+        "6151",
+        "1280"
+      ],
+      "target_metadata_location": "Grand Bay LA 70091, USA",
+      "target_metadata_commodity": "Oil/Produced water",
+      "target_metadata_lexical_score": 0.40077,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9731",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "1301",
+      "original_reply": "B",
+      "title": "Whitney Pipeline Spill Pass A Loutre; Pass A Loutre Wildlife Management Area, Louisiana",
+      "body_chars": 225,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9731",
+        "9999",
+        "10105",
+        "1301",
+        "10964"
+      ],
+      "target_metadata_location": "Pass A Loutre Wildlife Management Area, Louisiana",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.55732,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "9753",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "9950",
+      "original_reply": "A",
+      "title": "Hilcorp Pipeline Leak; Terrebone Bay, LA, USA",
+      "body_chars": 296,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9753",
+        "11138",
+        "9607",
+        "9950",
+        "10630"
+      ],
+      "target_metadata_location": "Terrebone Bay, LA, USA",
+      "target_metadata_commodity": "Oil, crude",
+      "target_metadata_lexical_score": 0.20569,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "9983",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "10160",
+      "original_reply": "E",
+      "title": "TPIC Platform Pipeline Release Block 69; Venice, LA 70091, USA",
+      "body_chars": 279,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "9983",
+        "10160",
+        "9581",
+        "9652",
+        "10154"
+      ],
+      "target_metadata_location": "Venice, LA 70091, USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.18242,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10082",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7604",
+      "original_reply": "C",
+      "title": "Main Pass 75 Pipeline Release; LA, USA",
+      "body_chars": 377,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "10689",
+        "10160",
+        "9515",
+        "10692",
+        "1267"
+      ],
+      "target_metadata_location": "LA, USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.04882,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10127",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "7420",
+      "original_reply": "A",
+      "title": "Fieldwood Pipeline GC40 Spill; Gulf of Mexico",
+      "body_chars": 335,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10127",
+        "7456",
+        "7455",
+        "7961",
+        "7872"
+      ],
+      "target_metadata_location": "Gulf of Mexico",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.18611,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10195",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "7626",
+      "original_reply": "E",
+      "title": "Cox Operating S2 Energy East Timbalier Island Pipeline Spill; LA USA",
+      "body_chars": 292,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10195",
+        "6902",
+        "9955",
+        "8401",
+        "10466"
+      ],
+      "target_metadata_location": "LA USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.25162,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10212",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 5,
+      "dense_position": 1,
+      "original_selected": "9660",
+      "original_reply": "B",
+      "title": "Yuma Energy Main Pass Block 4 Wellhead; Breton Sound, LA, USA",
+      "body_chars": 702,
+      "location_present": true,
+      "hybrid_rank": 2,
+      "hybrid_top5": [
+        "10177",
+        "10212",
+        "9510",
+        "10483",
+        "6107"
+      ],
+      "target_metadata_location": "Breton Sound, LA, USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.17706,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10261",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "9431",
+      "original_reply": "D",
+      "title": "Hilcorp Natural Gas Pipeline Leak; Cook Inlet, AK",
+      "body_chars": 343,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10261",
+        "9045",
+        "9431",
+        "8832",
+        "10944"
+      ],
+      "target_metadata_location": "Cook Inlet, AK",
+      "target_metadata_commodity": "natural gas",
+      "target_metadata_lexical_score": 0.34019,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10361",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "8879",
+      "original_reply": "B",
+      "title": "Pipeline Spill Huntington Beach, CA; United States",
+      "body_chars": 613,
+      "location_present": true,
+      "hybrid_rank": 4,
+      "hybrid_top5": [
+        "6130",
+        "8442",
+        "6764",
+        "10361",
+        "7049"
+      ],
+      "target_metadata_location": "United States",
+      "target_metadata_commodity": "Crude Oil",
+      "target_metadata_lexical_score": 0.08687,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10426",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "8912",
+      "original_reply": "C",
+      "title": "Oil Pipeline Discharge into Cahokia Canal, Edwardsville, IL",
+      "body_chars": 371,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10426",
+        "8912",
+        "7595",
+        "9694",
+        "6845"
+      ],
+      "target_metadata_location": "Cahokia Canal,  Edwardsville, IL",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.44122,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10610",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 1,
+      "dense_position": 1,
+      "original_selected": "10152",
+      "original_reply": "C",
+      "title": "Refinery Fire, Inner Harbor, Corpus Christi, TX",
+      "body_chars": 771,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10610",
+        "10152",
+        "9604",
+        "7342",
+        "6270"
+      ],
+      "target_metadata_location": "Corpus Christi, TX",
+      "target_metadata_commodity": "crude oil, sulfur",
+      "target_metadata_lexical_score": 0.25455,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10612",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "10457",
+      "original_reply": "B",
+      "title": "Pipeline Rupture of Crude Oil into Marsh Area, Hackberry, LA",
+      "body_chars": 396,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10612",
+        "10457",
+        "10602",
+        "9983",
+        "10737"
+      ],
+      "target_metadata_location": "Hackberry, LA,",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.24531,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10630",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 1,
+      "dense_position": null,
+      "original_selected": "1121",
+      "original_reply": "A",
+      "title": "Spill from Bulk Transfer Pipeline in Barataria Bay, Lafitte, LA",
+      "body_chars": 206,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10630",
+        "1121",
+        "8706",
+        "1280",
+        "9941"
+      ],
+      "target_metadata_location": "Lafitte, LA, USA",
+      "target_metadata_commodity": "crude",
+      "target_metadata_lexical_score": 0.46744,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10643",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "8099",
+      "original_reply": "A",
+      "title": "Spill from Pipeline into Joseph Bayou, Port Eads, LA",
+      "body_chars": 261,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10643",
+        "10541",
+        "11051",
+        "9951",
+        "10964"
+      ],
+      "target_metadata_location": "Port Eads, LA, USA",
+      "target_metadata_commodity": "crude oil",
+      "target_metadata_lexical_score": 0.19941,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "10753",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": null,
+      "dense_position": 1,
+      "original_selected": "7342",
+      "original_reply": "B",
+      "title": "Midsteam Pipeline Mississippi River Spill; Buras-Triumph, LA",
+      "body_chars": 294,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10753",
+        "10689",
+        "10692",
+        "1252",
+        "7342"
+      ],
+      "target_metadata_location": "Buras-Triumph, LA, USA",
+      "target_metadata_commodity": "crude",
+      "target_metadata_lexical_score": 0.29758,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "10773",
+      "category": "reranker_changed_correct_top1",
+      "tfidf_position": 2,
+      "dense_position": 1,
+      "original_selected": "10511",
+      "original_reply": "A",
+      "title": "Pipeline Leak, West Cameron Lease Block 564; Offshore Louisiana",
+      "body_chars": 420,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "10773",
+        "9423",
+        "7251",
+        "9606",
+        "8499"
+      ],
+      "target_metadata_location": "Offshore Louisiana",
+      "target_metadata_commodity": "Natural gas condensate",
+      "target_metadata_lexical_score": 0.27005,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "11082",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": 2,
+      "dense_position": null,
+      "original_selected": "1262",
+      "original_reply": "E",
+      "title": "Produced Water Leak from Pipeline; Dauphin Island, Alabama",
+      "body_chars": 367,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "11082",
+        "11207",
+        "8499",
+        "8967",
+        "9208"
+      ],
+      "target_metadata_location": "Dauphin Island AL, USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.23703,
+      "hybrid_recall_recovered": true
+    },
+    {
+      "id": "11083",
+      "category": "missing_from_dense_top5",
+      "tfidf_position": null,
+      "dense_position": null,
+      "original_selected": "6107",
+      "original_reply": "A",
+      "title": "Pipeline Leak; Breton Sound, Louisiana",
+      "body_chars": 390,
+      "location_present": true,
+      "hybrid_rank": null,
+      "hybrid_top5": [
+        "6856",
+        "6107",
+        "8946",
+        "7680",
+        "10212"
+      ],
+      "target_metadata_location": "LA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.10579,
+      "hybrid_recall_recovered": false
+    },
+    {
+      "id": "11110",
+      "category": "reranker_failed_lower_candidate",
+      "tfidf_position": 1,
+      "dense_position": 2,
+      "original_selected": "11122",
+      "original_reply": "D",
+      "title": "Oil Discharge from Wellhead into West Cote Blanche Bay; Cypremort Point, Louisiana",
+      "body_chars": 766,
+      "location_present": true,
+      "hybrid_rank": 1,
+      "hybrid_top5": [
+        "11110",
+        "7748",
+        "7626",
+        "9238",
+        "11122"
+      ],
+      "target_metadata_location": "M6J2+2H Cypremort Point, LA, USA",
+      "target_metadata_commodity": "",
+      "target_metadata_lexical_score": 0.29195,
+      "hybrid_recall_recovered": false
+    }
+  ],
+  "final_dev_rank_config": {
+    "weights": {
+      "meta": 1,
+      "bm25": 4,
+      "bm25_bi": 4,
+      "cover": 4,
+      "cover_bi": 4,
+      "location": 0.5,
+      "dense": 0.5,
+      "meta_char": 0.5
+    },
+    "development_retrieval": {
+      "top1": 190,
+      "top5": 210,
+      "mrr5": 0.9117
+    },
+    "lexical_gate": 0.12103040600691789,
+    "development_true_source_gate_rate": 0.9541284403669725,
+    "development_absent_top_candidate_gate_reject_rate": 0.2889908256880734,
+    "config_selection": "development only; require >=95% recall@5 then maximize top1 and MRR; BM25 and weighted query coverage"
+  }
+}

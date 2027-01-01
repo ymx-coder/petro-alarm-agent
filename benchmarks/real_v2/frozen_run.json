@@ -1,0 +1,16 @@
+{
+  "evaluate.py": "06704ba7d36fa668c83ed27ef1406d3a400220942f855179a01c13e6e46f945d",
+  "freeze.py": "9db8e8fa0d070d604b3d81151ae5c0f0795f781aebbdd13e8dde6cf3d0a119c8",
+  "development.py": "4bc42ec7c50f7f4c59c6e00ee4070a88b95b7c49dea7801209f460529a0d29ad",
+  "rank_config.json": "318d8b26bbdafa9c126fe4578f3ba9467d44d93d3095c2b22fcb9ccbe8c293d2",
+  "decision_config.json": "e6485eae95f79c77f571b0b03922adfa265bb232d2abaebe5af54658f5617a2e",
+  "decision.py": "5714ccb3a8b56b2d1b862be14c1b3e68bb41d2f0c0f86808b3983ec62db10e8e",
+  "compare_extra.py": "65393128eb9c9830b3e60db22758ee5e5cf4fed61f94eec752ff64e4c972af27",
+  "calibrate_decision.py": "8d99b5faae95667ad1668b745b3905160084e24134ea5a24997f22b69d063684",
+  "holdout_manifest.json": "da786a8adb1b7e735dc2d96c200b6e6a23de93b99c6dcbb322bfd8b72962d379",
+  "encode_holdout.py": "aae0f95993fad56dc512db85e71ded121fd7e948038b0a01cb962bbd3f02d66c",
+  "test_v2.py": "97ef702d3a108aa97828afec12405d2d633967b4771f52da39b66b6993656790",
+  "verify_report.py": "f2744ed52f1f4d5dd346cabe2350534028d1ad3e96d83728f36ec0d541bb6af0",
+  "analysis_final.py": "fafef9a523099b741f9a3849421901be818ec3150cee88807b1901c3883a119b",
+  "PROTOCOL.md": "5b1f1721e1fb2c0246e5bcac3b919a7e73aeeabcac77a9d491bc9c94495812e0"
+}

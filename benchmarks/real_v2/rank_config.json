@@ -1,0 +1,21 @@
+{
+  "weights": {
+    "meta": 1,
+    "bm25": 4,
+    "bm25_bi": 4,
+    "cover": 4,
+    "cover_bi": 4,
+    "location": 0.5,
+    "dense": 0.5,
+    "meta_char": 0.5
+  },
+  "development_retrieval": {
+    "top1": 190,
+    "top5": 210,
+    "mrr5": 0.9117
+  },
+  "lexical_gate": 0.12103040600691789,
+  "development_true_source_gate_rate": 0.9541284403669725,
+  "development_absent_top_candidate_gate_reject_rate": 0.2889908256880734,
+  "config_selection": "development only; require >=95% recall@5 then maximize top1 and MRR; BM25 and weighted query coverage"
+}

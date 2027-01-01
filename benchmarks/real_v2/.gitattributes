@@ -1,0 +1,4 @@
+# Frozen experiment files and result fingerprints require byte-exact checkouts.
+*.py -text
+*.json -text
+PROTOCOL.md -text

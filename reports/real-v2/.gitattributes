@@ -1,0 +1,2 @@
+# Keep raw result and development evidence JSON bytes stable across platforms.
+*.json -text

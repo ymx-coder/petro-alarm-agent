@@ -1,0 +1,18 @@
+{
+  "weights": {
+    "meta": 16,
+    "meta_char": 1,
+    "word": 0.25,
+    "char": 1,
+    "dense": 1
+  },
+  "development_retrieval": {
+    "top1": 169,
+    "top5": 211,
+    "mrr5": 0.8494
+  },
+  "lexical_gate": 0.12103040600691789,
+  "development_true_source_gate_rate": 0.9541284403669725,
+  "development_absent_top_candidate_gate_reject_rate": 0.2889908256880734,
+  "config_selection": "development 218 only; recall@5 then top1 then MRR; 95% positive candidate retention gate"
+}
