@@ -1,5 +1,7 @@
 # Real-v2 复跑说明
 
+> 历史 real-v2 94/100 的精确复现使用提交 `3acf08fe0022b8c8ee789f9bfa495d403f64b10b`；后续普通向量一致性、并发与计分契约维护未改动冻结评测脚本或已发布结果，不能将历史模型实测自动视为新版重新运行。
+
 本版本是公开历史事故档案查询的离线工程评测，和主 Agent 的业务工具选择任务分开。阅读 [评分与冻结协议](PROTOCOL.md)、[候选及标签指纹](holdout_manifest.json)、[开发权重](rank_config.json)、[选证门控](decision_config.json) 和 [运行冻结指纹](frozen_run.json)。
 
 ## 运行环境

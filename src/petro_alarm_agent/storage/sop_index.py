@@ -10,7 +10,11 @@ from typing import Any
 
 import numpy as np
 
-from petro_alarm_agent.adapters.embeddings import EmbeddingClient, OfflineLSAEmbeddingClient
+from petro_alarm_agent.adapters.embeddings import (
+    EmbeddingClient,
+    OfflineLSAEmbeddingClient,
+    OpenAICompatibleEmbeddingClient,
+)
 from petro_alarm_agent.exceptions import StorageError
 from petro_alarm_agent.schemas import SOPDocument
 
@@ -29,7 +33,10 @@ def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
 
 
 def _normalize_vector(vector: np.ndarray) -> np.ndarray:
-    arr = np.asarray(vector, dtype=np.float32)
+    try:
+        arr = np.asarray(vector, dtype=np.float32)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise StorageError("查询向量无法转换为浮点数组。") from exc
     if arr.ndim != 1:
         raise StorageError("查询向量必须是一维数组。")
     return _normalize_rows(arr.reshape(1, -1))[0]
@@ -39,35 +46,37 @@ def _validate_stored_vectors(
     docs: list[SOPDocument], raw_vectors: list[Any]
 ) -> np.ndarray:
     """校验给定文档集的存储向量并返回归一化矩阵（56/69：只验调用方过滤后的集合）。"""
-    if not raw_vectors:
+    if len(raw_vectors) == 0:
         raise StorageError("规程索引缺少已存储的向量数据，请重建索引。")
-    # 兼容外部自定义回调仅传首篇一维向量的旧调用方式
-    if isinstance(raw_vectors[0], (int, float)):
+    # A legacy one-document callback may supply a flat numeric vector.
+    if isinstance(raw_vectors[0], (int, float, np.number)):
         vectors_list = [raw_vectors]
     else:
         vectors_list = raw_vectors
-        if len(vectors_list) != len(docs):
-            raise StorageError("规程文档数与存储向量数不一致，请核对知识库完整性。")
+    if len(vectors_list) != len(docs):
+        raise StorageError("规程文档数与存储向量数不一致，请核对知识库完整性。")
 
-    expected_dim = len(vectors_list[0])
-    if expected_dim <= 0:
-        raise StorageError("规程索引包含零维非法向量，请重建索引。")
-
+    expected_dim: int | None = None
     checked: list[np.ndarray] = []
     for idx, vec in enumerate(vectors_list):
-        if not isinstance(vec, (list, tuple, np.ndarray)) or len(vec) != expected_dim:
-            doc_id = docs[idx].doc_id if idx < len(docs) else f"#{idx}"
+        doc_id = docs[idx].doc_id
+        if not isinstance(vec, (list, tuple, np.ndarray)):
+            raise StorageError(f"规程 {doc_id} 缺少合法向量数组，请重建索引。")
+        try:
+            arr = np.asarray(vec, dtype=np.float32)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise StorageError(f"规程 {doc_id} 向量无法转换为浮点数组。") from exc
+        if arr.ndim != 1 or arr.size == 0:
+            raise StorageError(f"规程 {doc_id} 的向量形状非法，请重建索引。")
+        if not np.isfinite(arr).all():
+            raise StorageError(f"规程 {doc_id} 包含 NaN/Inf 非法向量数值，拒绝执行检索。")
+        if expected_dim is None:
+            expected_dim = arr.size
+        if arr.size != expected_dim:
             raise StorageError(
                 f"规程 {doc_id} 的向量维度与索引维度 {expected_dim} 不一致，请重建索引。"
             )
-        arr = np.asarray(vec, dtype=np.float32)
-        if arr.ndim != 1 or not np.isfinite(arr).all():
-            doc_id = docs[idx].doc_id if idx < len(docs) else f"#{idx}"
-            raise StorageError(
-                f"规程 {doc_id} 包含 NaN/Inf 非法向量数值，拒绝执行检索。"
-            )
         if float(np.linalg.norm(arr.astype(np.float64))) <= 1e-12:
-            doc_id = docs[idx].doc_id if idx < len(docs) else f"#{idx}"
             raise StorageError(f"规程 {doc_id} 是零向量，无法计算余弦相似度，请重建索引。")
         checked.append(arr)
     return _normalize_rows(np.stack(checked, axis=0))
@@ -181,6 +190,8 @@ class SOPIndex:
         """
         docs, stored_raw = load_corpus()
         with self._lock:
+            if len(stored_raw) != len(docs):
+                raise StorageError("规程文档数与存储向量数不一致，请核对知识库完整性。")
             if not docs:
                 self._fingerprint = None
                 self._validated_selection = None
@@ -188,13 +199,11 @@ class SOPIndex:
                 return None
             selected = [
                 (doc, vec)
-                for doc, vec in zip(docs, stored_raw, strict=False)
+                for doc, vec in zip(docs, stored_raw, strict=True)
                 if include is None or include(doc)
             ]
             if include is not None and not selected:
                 return None
-            if len(stored_raw) != len(docs):
-                raise StorageError("规程文档数与存储向量数不一致，请核对知识库完整性。")
             # 过滤集向量每次都校验（69）：泵类通过不能替机器人类的坏向量背书；
             # 拟合/空间核对只在语料指纹变化时重做（55），不重复 fit。
             stored_matrix = _validate_stored_vectors(
@@ -240,12 +249,31 @@ class SOPIndex:
                 self._validated_mode = getattr(self._client, "mode", None)
             validated_mode = self._validated_mode
             snapshot = (docs, stored_raw)
-        raw_query = self._client.embed_query(text)
-        if getattr(self._client, "mode", None) != validated_mode:
-            with self._lock:
-                self._validated_selection = None
-                self._validated_mode = None
-            raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
+            client = self._client
+            # Corpus-fitted encoders must not be refitted between validation
+            # and query encoding. Online remote calls can remain concurrent:
+            # they use the remote encoder, and a fallback result is rejected.
+            parallel_remote = (
+                isinstance(client, OpenAICompatibleEmbeddingClient)
+                and validated_mode == "openai_compatible"
+            )
+            if not parallel_remote:
+                raw_query = client.embed_query(text)
+                if getattr(client, "mode", None) != validated_mode:
+                    self._validated_selection = None
+                    self._validated_mode = None
+                    raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
+        if parallel_remote:
+            raw_query = client.embed_query(text)
+            if getattr(client, "mode", None) != validated_mode:
+                with self._lock:
+                    if (
+                        self._client is client and self._fingerprint == fingerprint
+                        and self._validated_selection == selection
+                    ):
+                        self._validated_selection = None
+                        self._validated_mode = None
+                raise StorageError("查询向量编码模式与已校验索引不一致，请重新查询。")
         q_vec = _normalize_vector(raw_query)
         if q_vec.size != expected_dim:
             raise StorageError("查询向量维度与存储索引不一致。")

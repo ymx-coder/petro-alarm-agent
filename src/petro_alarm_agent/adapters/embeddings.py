@@ -304,7 +304,8 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
                 "请核对 EMBEDDING_DIM 并使用同一模型重建索引。"
             )
         norms = np.linalg.norm(arr.astype(np.float64), axis=1, keepdims=True)
-        norms = np.where(norms > 1e-8, norms, 1.0)
+        if bool((norms <= 1e-8).any()):
+            raise StorageError("向量服务返回零或近零向量，无法定义余弦方向。")
         return (arr / norms).astype(np.float32)
 
     def _post_limited(
@@ -328,7 +329,17 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
         if not texts:
             return np.zeros((0, self.dimension), dtype=np.float32)
         if len(texts) > 32:
-            parts = [self._embed_batch(texts[i : i + 32]) for i in range(0, len(texts), 32)]
+            parts = []
+            for start in range(0, len(texts), 32):
+                part = self._embed_batch(texts[start : start + 32])
+                if self.mode == "offline_lsa_fallback":
+                    # A document batch is one vector space. A later remote
+                    # success must never relabel mixed fallback/remote rows.
+                    if self._strict:
+                        raise StorageError("严格向量模式不能降级。")
+                    self.mode = "offline_lsa_fallback"
+                    return self._fallback.embed_texts(texts)
+                parts.append(part)
             return np.concatenate(parts, axis=0)
         return self._embed_batch(texts)
 

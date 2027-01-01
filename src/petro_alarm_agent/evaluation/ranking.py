@@ -75,10 +75,30 @@ def _arguments_correct(
         if isinstance(want, str) and isinstance(got, str):
             if got.strip().upper() != want.strip().upper():
                 return False
-        elif got != want:
+        elif isinstance(got, bool) != isinstance(want, bool) or got != want:
             return False
     return True
 
+
+
+def _require_unique_ids(rows: list[dict[str, Any]], field: str) -> None:
+    seen: set[str] = set()
+    for row in rows:
+        key = row.get(field)
+        if not isinstance(key, str) or not key.strip() or key in seen:
+            raise ValueError(f"Missing, invalid or duplicate {field}: {key!r}")
+        seen.add(key)
+
+
+def _ranked_doc_ids(hits: Any, top_k: int, mode: str) -> list[str]:
+    ids = [hit.doc_id for hit in hits]
+    if len(ids) > top_k:
+        raise ValueError(f"{mode} returned more than top_k={top_k} results")
+    if any(not isinstance(doc_id, str) or not doc_id.strip() for doc_id in ids):
+        raise ValueError(f"{mode} returned an invalid document ID")
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"{mode} returned duplicate document IDs")
+    return ids
 
 
 def eval_sop_retrieval_50(
@@ -90,6 +110,9 @@ def eval_sop_retrieval_50(
     """每条问询只记一次命中，单独统计前 k 条内首个相关规程的倒数排名。"""
     if not queries_data:
         raise ValueError("规程检索评测至少需要一条问询样例。")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
+        raise ValueError("top_k must be an integer from 1 to 20")
+    _require_unique_ids(queries_data, "query_id")
     ranks = []
     vec_hits = 0
     hybrid_hits = 0
@@ -112,20 +135,20 @@ def eval_sop_retrieval_50(
             record = repo.get_device(devices[0])
             device_type = record.device_type if record is not None else None
         fault_code = codes[0] if len(codes) == 1 else None
-        vec_ids = [
-            h.doc_id
-            for h in repo.search_sops(
+        vec_ids = _ranked_doc_ids(
+            repo.search_sops(
                 q, fault_code=fault_code, device_type=device_type,
                 top_k=top_k, mode="vector_only",
-            )
-        ]
-        hyb_ids = [
-            h.doc_id
-            for h in repo.search_sops(
+            ),
+            top_k, "vector_only",
+        )
+        hyb_ids = _ranked_doc_ids(
+            repo.search_sops(
                 q, fault_code=fault_code, device_type=device_type,
                 top_k=top_k, mode="hybrid",
-            )
-        ]
+            ),
+            top_k, "hybrid",
+        )
         ranks.append(
             {
                 "query_id": item["query_id"],
@@ -184,6 +207,9 @@ def eval_tool_selection_80(
     cases_data: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """评测 80 条工具选择回归用例：同时记录原始 raw_action 与 validate_decision 校验后的实际 executable_tool。"""
+    if not cases_data:
+        raise ValueError("Tool selection evaluation requires nonempty cases")
+    _require_unique_ids(cases_data, "case_id")
     results_by_version: dict[str, dict[str, Any]] = {}
     previous: set[str] | None = None
     all_modes: Counter[str] = Counter()
