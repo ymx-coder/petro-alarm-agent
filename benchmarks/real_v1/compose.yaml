@@ -1,0 +1,61 @@
+# Overlay for docker-compose.yml. The Qwen server runs on the host with GPU access.
+x-real: &real
+  LLM_MODE: openai
+  LLM_MODEL: Qwen3-8B
+  LLM_BASE_URL: http://host.docker.internal:28423/v1
+  LLM_API_KEY: ""
+  LLM_TEMPERATURE: "0"
+  LLM_TOP_P: "0.8"
+  LLM_TIMEOUT_SECONDS: "120"
+  LLM_MAX_TOKENS: "1024"
+  LLM_ENABLE_THINKING: "false"
+  EMBEDDING_MODE: openai
+  EMBEDDING_MODEL: BAAI/bge-m3
+  EMBEDDING_BASE_URL: http://bge:8000/v1
+  EMBEDDING_API_KEY: ""
+  EMBEDDING_DIM: "1024"
+  PROMPT_VERSION: v2_final
+  ALARM_FOCUS_MODE: priority
+  SOP_TOP_K: "5"
+  PYTHONPATH: /app/src
+  PYTHONUNBUFFERED: "1"
+
+services:
+  bge:
+    image: petro-bge:real-v1
+    build:
+      context: ./benchmarks/real_v1
+      dockerfile: Dockerfile.bge
+    read_only: true
+    cpus: 6
+    volumes:
+      - ${REAL_HOME:?Set REAL_HOME}/bge:/models/bge:ro
+
+  postgres:
+    ports: !override []
+
+  seed:
+    image: petro-alarm-agent:real-v1
+    environment:
+      <<: *real
+      SEED_STRICT: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      bge:
+        condition: service_healthy
+    volumes: !override
+      - demo_audit:/app/data
+      - ./benchmarks:/app/benchmarks:ro
+      - ${REAL_HOME}/sources:/inputs:ro
+      - ${REAL_HOME}/out:/out
+
+  api:
+    image: petro-alarm-agent:real-v1
+    environment: *real
+    ports: !override ["127.0.0.1:28425:8080"]
+    volumes: !override
+      - demo_audit:/app/data
+      - ./benchmarks:/app/benchmarks:ro
+      - ${REAL_HOME}/sources:/inputs:ro
+      - ${REAL_HOME}/out:/out
