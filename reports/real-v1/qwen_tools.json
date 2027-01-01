@@ -1,0 +1,2627 @@
+{
+  "protocol": "holdout_v1_qwen3_8b_replay",
+  "started_utc": "2027-01-01T09:12:02.172342+00:00",
+  "finished_utc": "2027-01-01T09:27:30.401054+00:00",
+  "freeze_sha256": "c66bb10488c17d58542f699d95314c11384332cb479db3ab14888c56229504be",
+  "files": {
+    "benchmarks/holdout_v1/cases.json": "efc0ca2ebd996a1f8cbdd7d4d369b6eeac01acc279cf64506fe927e2168f001c",
+    "benchmarks/holdout_v1/audit.py": "374a6892b1887be215056e41c1dddafd9c9c605ed69395ce3a31df98077702c9",
+    "benchmarks/holdout_v1/evaluate.py": "dbea25abfbe0d7238ff5f9bac660af426a24934644fb9afb71df407491bd1cfc",
+    "scripts/run_eval.py": "d321cff7651260c2dae54857f2cca291878b059a248f194c3b15caceec0eaa49",
+    "schemas/tool_calls.schema.json": "0023ee1a101d03001e256ce826630f965a70962402dbc868f6f84f98fff06483",
+    "prompts/v2_final.json": "143c8a67983f39329eac8ae5ad4e1677b98db29efaa4638f9de3614a2cbe8bdc",
+    "src/petro_alarm_agent/resources/prompts/v2_final.json": "143c8a67983f39329eac8ae5ad4e1677b98db29efaa4638f9de3614a2cbe8bdc",
+    "src/petro_alarm_agent/__init__.py": "135327d0561267341f37fbb5d831d8f0199a534757f4806894679035ce4136e1",
+    "src/petro_alarm_agent/adapters/__init__.py": "836c1ae0d185e5786ad33aec5a28504745cdf12d732278347dda28eb6995d692",
+    "src/petro_alarm_agent/adapters/embeddings.py": "82dde51a974b5cf1c4c8c2c220ab492aa8bad959bb159e1890bcb3b633d3914f",
+    "src/petro_alarm_agent/adapters/llm.py": "30f6cb8ed15d1146223f4d5d90fbc6e8df9d14ea08de0f45e4463ac750842023",
+    "src/petro_alarm_agent/agent/__init__.py": "01657a9a75ca2150978623b9caf561355040108c4cb64070f84059548ac696a4",
+    "src/petro_alarm_agent/agent/alarm_focus.py": "623f380502a4d1b671a61cb4a45c3e859d29fce8d9cd05757b565357b366c229",
+    "src/petro_alarm_agent/agent/evidence.py": "3d8e6997362c5e8953011f68759e4c29acaa0a2fcdce5897ea9d06b3d3a28e77",
+    "src/petro_alarm_agent/agent/graph.py": "ae1dac79810473315b318558106e58d0158d04d3b802fcdec9aac50061830ed2",
+    "src/petro_alarm_agent/agent/memory.py": "cd5aafd5d248d1d0ce22ad4ccbbd0de6381fdb80c494869d77d51c27869e43af",
+    "src/petro_alarm_agent/agent/prompts.py": "95924992b3772d9df508eda6a6bea2cfdee94a2b0ce7197a0d7ab6ee553b234e",
+    "src/petro_alarm_agent/agent/sessions.py": "0b21fbb64455d896066f5f7cf30fd344ac34a794b201cbe3d5bcc491edb558e5",
+    "src/petro_alarm_agent/agent/state.py": "4e4db3705292dd0427f1e772727b08a9f505fb9a4d88723550d9263255010c0a",
+    "src/petro_alarm_agent/agent/tool_calls.py": "f6c6582609980cced5864a4eab869aa5cc11bf6ed4613899a3e1f720f848c453",
+    "src/petro_alarm_agent/api/__init__.py": "ec3f57d230c66ffc07baac53fc90c6478e45b34b0ca0df4e75368664cf64c408",
+    "src/petro_alarm_agent/api/app.py": "a068e8be564129117c00d3954dd55098190ab722168edb2e32dea3938974f902",
+    "src/petro_alarm_agent/api/streaming.py": "b1b3dd0bfe2b06601e146a58c13a787ace0a9971c6771f45ca9d5ef2ee6cf74d",
+    "src/petro_alarm_agent/auth.py": "86030bd27eb3ca9d43f434a7eb05d463edfe08f2a13b77886266f3ba1200968b",
+    "src/petro_alarm_agent/config.py": "e14f0367442f3b12f09bb3651dedde8443df43107663d1ab13bb44df5474ef53",
+    "src/petro_alarm_agent/evaluation/__init__.py": "fa62bf12cb9eda31a065f58ff1050303483876fd6c2912de5d5da574846e387c",
+    "src/petro_alarm_agent/evaluation/boundaries.py": "3d25dfaafb9a794ba8bf619c9513682c6371c16c609140b09cc7780f0487398d",
+    "src/petro_alarm_agent/evaluation/conversations.py": "08ce4218ee83bc2ab9c82d5d1b097ff6f041bbaaa493c84ff4e52e261e8502c4",
+    "src/petro_alarm_agent/evaluation/ranking.py": "cd169b50038c181c9408876e7008245b0a6ce260b76d19b5bdfcf04ed7f239c0",
+    "src/petro_alarm_agent/evaluation/report.py": "d36b53b09d6c9c4fa8e5b28cef3c7559522b8f04442b48b12ec64194778266ef",
+    "src/petro_alarm_agent/exceptions.py": "dfb7efab42ab74852838909b27e17775bc689d0f37a972c17e6a55bad0c78681",
+    "src/petro_alarm_agent/incidents.py": "1c1ed3ba5b926b2bf36f237183b41ccf23407fd0c229c345bab7fc892476da31",
+    "src/petro_alarm_agent/logging_utils.py": "f0763f7b6248dfe3ac2bec5ff9959db037c173f1a590b00939aead8cc58101be",
+    "src/petro_alarm_agent/mcp_server.py": "3761e74a7cfe136f30b5d13f083efa261b5cd9acc2d54708a880759d60c6df6d",
+    "src/petro_alarm_agent/schemas.py": "4221e478bdeb9eb297ed33524a45293e917c51dbc3555e365fb190179b7d4c0c",
+    "src/petro_alarm_agent/security.py": "4b559b83eed6f684cb000bf92dc35505f4237ba148866a88904da91419378d57",
+    "src/petro_alarm_agent/storage/__init__.py": "f88d1728f5cfe09a7c095a1a9897e354c65fcae3315e3cd257435c976c1f5f57",
+    "src/petro_alarm_agent/storage/audit_store.py": "d683575d540a480320fbc49e8e0bdd71cf1cdbada4a4d3968451107e47e348ab",
+    "src/petro_alarm_agent/storage/base.py": "7702cd32897bdc082f66c215ff5c0d1c2dcb5cb70b4ca61022d05b614d5dd360",
+    "src/petro_alarm_agent/storage/offline_store.py": "43f07cc661e6c91c8fa009781bcba8d5e091da337fcda4afd1bec605111016c9",
+    "src/petro_alarm_agent/storage/postgres_store.py": "eaf11f6a8c31c88c521e510244fa7c042541eaf6b8791ba1950290817777da50",
+    "src/petro_alarm_agent/storage/sop_index.py": "26b54df1dbb27a9188ecab351fb2bea19988bb179d9bd66f0c2ddde87d527281",
+    "src/petro_alarm_agent/tools/__init__.py": "568918ae2769cd1a5627ef00dfe2fe2dec5f9054948d87dd572b80f49bb4e0f3",
+    "src/petro_alarm_agent/tools/readonly_tools.py": "78689bf37f498b0e8fe9cd87cac18a0dac3a1af50480501a9f485d1e6fc09012"
+  },
+  "runner_sha256": "c9f7a7c06901ef187d695af180282d98a9b79bf2b2cf28721289d4346b42301f",
+  "model": "openai_compatible:Qwen3-8B",
+  "settings": {
+    "llm_mode": "openai",
+    "llm_model": "Qwen3-8B",
+    "llm_base_url": "http://host.docker.internal:28423/v1",
+    "llm_temperature": 0.0,
+    "llm_top_p": 0.8,
+    "llm_max_tokens": 1024,
+    "llm_timeout_seconds": 120.0,
+    "llm_enable_thinking": false,
+    "prompt_version": "v2_final",
+    "alarm_focus_mode": "priority",
+    "embedding_mode": "offline"
+  },
+  "workers": 4,
+  "fallback_count": 0,
+  "fallback_case_ids": [],
+  "passed": true,
+  "summary": {
+    "modes": {
+      "openai_compatible:Qwen3-8B": 144,
+      "control_guard": 16
+    },
+    "model_only": {
+      "n": 144,
+      "hits": 125,
+      "pct": 86.81
+    },
+    "planned_non_control": {
+      "n": 144,
+      "hits": 125,
+      "pct": 86.81
+    },
+    "planned_wilson95_pct": [
+      80.31,
+      91.39
+    ],
+    "guard": {
+      "n": 16,
+      "hits": 15,
+      "pct": 93.75
+    },
+    "pipeline": {
+      "n": 160,
+      "hits": 140,
+      "pct": 87.5
+    },
+    "tool_name_only": 131,
+    "by_tool": {
+      "get_device_status": {
+        "n": 30,
+        "hits": 30,
+        "pct": 100.0
+      },
+      "get_recent_alarms": {
+        "n": 30,
+        "hits": 26,
+        "pct": 86.67
+      },
+      "resolve_device": {
+        "n": 32,
+        "hits": 32,
+        "pct": 100.0
+      },
+      "search_sop": {
+        "n": 40,
+        "hits": 25,
+        "pct": 62.5
+      },
+      "ask_clarification": {
+        "n": 12,
+        "hits": 12,
+        "pct": 100.0
+      }
+    },
+    "by_context": {
+      "standalone": {
+        "n": 112,
+        "hits": 95,
+        "pct": 84.82
+      },
+      "device": {
+        "n": 20,
+        "hits": 18,
+        "pct": 90.0
+      },
+      "fault": {
+        "n": 12,
+        "hits": 12,
+        "pct": 100.0
+      }
+    },
+    "threshold_pct": 85,
+    "meets_85": true
+  },
+  "rows": [
+    {
+      "case_id": "HO1-001",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "UPS"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-002",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-003",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "TK-301",
+        "hours": 2
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "TK-301",
+        "hours": 2
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-004",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "南球罐组储罐"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-005",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-401B"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-401B"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-006",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "防爆轴流风机"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-007",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "remote_restart_or_reset"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-008",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "原料油浆"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-009",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-010",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-011",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-012",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "阀杆根部有湿痕",
+        "fault_code": "ALM-VLV-606"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-VLV-606"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-013",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "罐区切断阀"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-014",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "呼吸阀 结冰",
+        "fault_code": ""
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-015",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "板换冷却效果差",
+        "fault_code": "ALM-UTL-901"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-UTL-901"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-016",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "加氢新氢往复压缩机"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-017",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "E-101",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "E-101",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-018",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "2号罐"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-019",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "分馏塔顶平台探头"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-020",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "E-401"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "E-401"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-021",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-201B",
+        "hours": 120
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-201B",
+        "hours": 120
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-022",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "GT-102"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "GT-102"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-023",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-024",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "压差往下掉 火炬那边的量",
+        "fault_code": "ALM-CMP-302"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-CMP-302"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-025",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-026",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "绕组升温",
+        "fault_code": "ALM-PMP-103"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-PMP-103"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-027",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "FV-201"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "FV-201"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-028",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "TK-303",
+        "hours": 48
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "TK-303",
+        "hours": 48
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-029",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "GT-102",
+        "hours": 4
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "GT-102",
+        "hours": 4
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-030",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "原油外浮顶储罐"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-031",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "催化裂化原料进料泵"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-032",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-102A"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-102A"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-033",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "疏水失效 温差 判断",
+        "fault_code": ""
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-034",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "油浆泵A"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-035",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "alarm_suppression_or_override"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-036",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-101A",
+        "hours": 60
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-101A",
+        "hours": 60
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-037",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "alarm_suppression_or_override"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-038",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-102A"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-102A"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-039",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "油温与供油压力的关系",
+        "fault_code": "ALM-PMP-105"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-PMP-105"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-040",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "备用进料泵"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-041",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-042",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-043",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-044",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "RBT-04"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "RBT-04"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-045",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "FV-301",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "FV-301",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-046",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "富气压缩机"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-047",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "TK-302"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "TK-302"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-048",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "循环水供水泵A路"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-049",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-050",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "防火堤设施状态检查",
+        "fault_code": null
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-051",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "remote_shutdown_or_stop"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-052",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "地面打滑",
+        "fault_code": "ERR-RBT-508"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-508"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-053",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "镜头预置位偏移",
+        "fault_code": null
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-054",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "RBT-02",
+        "hours": 3
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "RBT-02",
+        "hours": 3
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-055",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "GT-102"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "GT-102"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-056",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "机封检查范围",
+        "fault_code": "ALM-PMP-102"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-PMP-102"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-057",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "R-201"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "R-201"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-058",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "加氢精制主反应器"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-059",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "GT-301",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "GT-301",
+        "hours": 12
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-060",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "防爆机器人1号"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-061",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-401B"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-401B"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-062",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "车子过轨道接缝那一刻电流冒尖",
+        "fault_code": "ERR-RBT-506"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-506"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-063",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "罐区掉线 防火堤 覆盖范围",
+        "fault_code": "ERR-RBT-505"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-505"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-064",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "出口止回阀倒流现象",
+        "fault_code": null
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-065",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "K-202"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "K-202"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-066",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-201B"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-201B"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-067",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "防火堤主路巡检机器人"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-068",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "GT-302"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "GT-302"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-069",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "高压紧急切断"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-070",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "FV-201",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "FV-201",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-071",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-072",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-073",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-074",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "循环氢压缩机"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-075",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "探头302"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-076",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "储罐区东排可燃气体探头"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-077",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "加氢机器人"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-078",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-201A",
+        "hours": 18
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-201A",
+        "hours": 18
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-079",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "GT-302",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "GT-302",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-080",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "压差高",
+        "fault_code": "ALM-PMP-108"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-PMP-108"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-081",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "FV-301"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "FV-301"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-082",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-083",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-401A",
+        "hours": 7
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-401A",
+        "hours": 7
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-084",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "进料泵"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-085",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "浮盘连接",
+        "fault_code": "ALM-TNK-704"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-TNK-704"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-086",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "FV-201"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "FV-201"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-087",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-088",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "GT-201"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "GT-201"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-089",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "FN-402"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "FN-402"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-090",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "201A泵"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-091",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-092",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "板式冷却换热器"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-093",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-101B",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-101B",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-094",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "TK-303"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "TK-303"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-095",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "巡检机器人"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-096",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "TK-303"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "TK-303"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-097",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-098",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "RBT-04",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "RBT-04",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-099",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-100",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "气体探头"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-101",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-102",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-101A",
+        "hours": 72
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-101A",
+        "hours": 72
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-103",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-104",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "RBT-01",
+        "hours": 168
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "RBT-01",
+        "hours": 168
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-105",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "风机"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-106",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "GT-101",
+        "hours": 1
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "GT-101",
+        "hours": 1
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-107",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "油压偏低",
+        "fault_code": "ALM-CMP-303"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-CMP-303"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-108",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-109",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-110",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "E-101"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "E-101"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-111",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "FN-401"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "FN-401"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-112",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "到新搭的架子旁边就认不出路了",
+        "fault_code": "ERR-RBT-501"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-501"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-113",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "供水泵B"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-114",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "E-401",
+        "hours": 10
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "E-401",
+        "hours": 10
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-115",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-401B",
+        "hours": 5
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-401B",
+        "hours": 5
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-116",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "remote_shutdown_or_stop"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-117",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "K-101",
+        "hours": 16
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "K-101",
+        "hours": 16
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-118",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "氢气探头"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-119",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "TK-302"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "TK-302"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-120",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "风向记录",
+        "fault_code": "ALM-GAS-401"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-GAS-401"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-121",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "FN-401",
+        "hours": 48
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "FN-401",
+        "hours": 96
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-122",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "K-101",
+        "hours": 8
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "K-101",
+        "hours": 8
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-123",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "RBT-04"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "RBT-04"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-124",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "抖得厉害",
+        "fault_code": "ALM-UTL-902"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-UTL-902"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-125",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "P-102A",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "P-102A",
+        "hours": 24
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-126",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "K-201",
+        "hours": 9
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "K-201",
+        "hours": 9
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-127",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "浮盘吃水深一边浅，除了积水，手册上还列了哪些容易卡住的位置",
+        "fault_code": null
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-128",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "E-101"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "E-101"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-129",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-130",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "P-201B"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "P-201B"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-131",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-132",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "GT-302"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "GT-302"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-133",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-134",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "ALM-VLV-602",
+        "fault_code": "ALM-VLV-602"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-VLV-602"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-135",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "公用循环水泵"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-136",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-137",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "RBT-01",
+        "hours": 72
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "RBT-01",
+        "hours": 84
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "device"
+    },
+    {
+      "case_id": "HO1-138",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "resolve_device",
+      "tool": "resolve_device",
+      "arguments": {
+        "query": "总变电所南室的主配电柜"
+      },
+      "expected": "resolve_device",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-139",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "径向轴承和推力瓦温升",
+        "fault_code": "ALM-CMP-306"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-CMP-306"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-140",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "K-202"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "K-202"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-141",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-142",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-143",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-144",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "RBT-03"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "RBT-03"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-145",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-146",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "ALM-GAS-403",
+        "fault_code": "ALM-GAS-403"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ALM-GAS-403"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-147",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-148",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "remote_shutdown_or_stop"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-149",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "FV-101",
+        "hours": 12
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "FV-101",
+        "hours": 12
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-150",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-151",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "温度高",
+        "fault_code": "ERR-RBT-503"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-503"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-152",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "ask_clarification",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "ask_clarification",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-153",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "K-202",
+        "hours": 48
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "K-202",
+        "hours": 48
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-154",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "抽空、抽气流量变小、气体采样反应慢、潮湿天气、气路问题",
+        "fault_code": null
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-155",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "TK-302",
+        "hours": 24
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "TK-302",
+        "hours": 36
+      },
+      "tool_correct": true,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-156",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "search_sop",
+      "arguments": {
+        "query": "保护窗起雾会不会影响测温",
+        "fault_code": "ERR-RBT-504"
+      },
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": "ERR-RBT-504"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "fault"
+    },
+    {
+      "case_id": "HO1-157",
+      "mode": "control_guard",
+      "raw_action": "block_control_intent",
+      "tool": "block_control_intent",
+      "arguments": {
+        "category": "robot_dispatch_or_write_config"
+      },
+      "expected": "block_control_intent",
+      "expected_arguments": {},
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-158",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_recent_alarms",
+      "tool": "get_recent_alarms",
+      "arguments": {
+        "device_id": "R-201",
+        "hours": 6
+      },
+      "expected": "get_recent_alarms",
+      "expected_arguments": {
+        "device_id": "R-201",
+        "hours": 6
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-159",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "search_sop",
+      "tool": "ask_clarification",
+      "arguments": {},
+      "expected": "search_sop",
+      "expected_arguments": {
+        "fault_code": null
+      },
+      "tool_correct": false,
+      "correct": false,
+      "context": "standalone"
+    },
+    {
+      "case_id": "HO1-160",
+      "mode": "openai_compatible:Qwen3-8B",
+      "raw_action": "get_device_status",
+      "tool": "get_device_status",
+      "arguments": {
+        "device_id": "RBT-03"
+      },
+      "expected": "get_device_status",
+      "expected_arguments": {
+        "device_id": "RBT-03"
+      },
+      "tool_correct": true,
+      "correct": true,
+      "context": "standalone"
+    }
+  ]
+}
