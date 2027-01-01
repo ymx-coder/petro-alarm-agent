@@ -142,6 +142,7 @@ def render_rolling_summary(
     active_fault_code: str | None,
     entries: list[dict[str, Any]],
     max_entries: int = 3,
+    suggested: bool = False,
 ) -> str:
     """将结构化历史条目渲染为稳定可读的滚动摘要字符串。"""
     if not entries:
@@ -150,7 +151,8 @@ def render_rolling_summary(
     if active_device_id:
         header_parts.append(f"锁定设备={active_device_id}")
     if active_fault_code:
-        header_parts.append(f"锁定故障码={active_fault_code}")
+        label = "参考故障码" if suggested else "锁定故障码"
+        header_parts.append(f"{label}={active_fault_code}")
 
     lines: list[str] = []
     if header_parts:
@@ -267,6 +269,7 @@ def build_optimized_model_messages(
     recent_messages: list[dict[str, str]],
     compact_tool_payload: dict[str, Any] | None,
     current_user_message: str,
+    suggested: bool = False,
 ) -> list[dict[str, Any]]:
     """构建优化后的单轮模型输入消息：system 仅放受控槽位，滚动摘要置于非信任参考块。"""
     # 槽位会进入 system 头：只接受标准位号/故障码格式，非法值按未锁定处理，
@@ -290,6 +293,8 @@ def build_optimized_model_messages(
         f"[会话状态槽位] active_device_id={safe_device or '未锁定'}, "
         f"active_fault_code={safe_code or '未锁定'}"
     )
+    if suggested:
+        slot_header += "，故障码来自告警窗口，只用于排查参考，尚未经用户确认。"
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": f"{system_prompt}\n\n{slot_header}"},
     ]

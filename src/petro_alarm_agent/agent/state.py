@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from petro_alarm_agent.schemas import FaultCodeSource
+
 
 class TroubleshootingState(TypedDict, total=False):
     """告警排障 LangGraph 状态。"""
@@ -19,6 +21,8 @@ class TroubleshootingState(TypedDict, total=False):
     # 显式持久化槽位（跨轮保留，追问同一故障时不丢失）
     active_device_id: str | None
     active_fault_code: str | None
+    fault_code_source: FaultCodeSource | None
+    alarm_window_hours: int
 
     # 结构化滚动摘要与滑动窗口最近消息（只汇总移出窗口的轮次）
     rolling_summary: str

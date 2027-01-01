@@ -16,6 +16,8 @@ _DEVICE_ID_PATTERN = re.compile(r"^[A-Z]{1,6}-\d{2,4}[A-Z]?$")
 _DEVICE_MENTION = re.compile(
     r"(?<![A-Z0-9_-])([A-Z]{1,6}-[0-9]{2,4}[A-Z]?)(?![A-Z0-9_-])", re.I | re.ASCII
 )
+# ALM-002 是告警事件号，ALM-PMP-103 是故障码，二者都不属于设备位号。
+_EVENT_MENTION = re.compile(r"(?<![A-Z0-9_-])ALM-[0-9]+(?![A-Z0-9_-])", re.I | re.ASCII)
 _FAULT_CODE_PATTERN = re.compile(
     r"(?<![A-Z0-9_-])(?:(?:ALM|ERR|FLT|WRN)-[A-Z]{2,6}-[0-9]{2,4}[A-Z]?|[FW]-[0-9]{3}[A-Z]?)(?![A-Z0-9_-])",
     re.I | re.ASCII,
@@ -291,10 +293,17 @@ def extract_fault_codes(text: str) -> list[str]:
     return found
 
 
+def extract_alarm_ids(text: str) -> set[str]:
+    return {m[0].upper() for m in _EVENT_MENTION.finditer(_normalize_text(text))}
+
+
 def extract_device_ids(text: str) -> list[str]:
     """从文本中抽取标准设备号（如 P-101A、K-201、RBT-01）。"""
     matches = (match[1].upper() for match in _DEVICE_MENTION.finditer(_normalize_text(text)))
-    return list(dict.fromkeys(code for code in matches if not _FAULT_CODE_PATTERN.fullmatch(code)))
+    return list(dict.fromkeys(
+        code for code in matches
+        if not _FAULT_CODE_PATTERN.fullmatch(code) and not _EVENT_MENTION.fullmatch(code)
+    ))
 
 
 def validate_fault_code(value: str) -> str:

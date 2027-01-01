@@ -417,7 +417,8 @@ async function sendStream() {
     if (ev === "answer_chunk") {
       log.textContent += obj.text || "";
     } else if (ev === "tool_result") {
-      log.textContent += `[只读工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} 故障码=${obj.active_fault_code || "-"}\n`;
+      const label = {single: "窗口唯一码", priority: "最高等级重点", explicit: "用户指定", ambiguous: "待选故障码"};
+      log.textContent += `[只读工具 ${obj.tool}] 设备=${obj.active_device_id || "-"} ${label[obj.fault_code_source] || "故障码"}=${obj.active_fault_code || "-"}\n`;
     } else if (ev === "citations") {
       log.textContent += "\n引用出处:\n" + (obj.citations || []).join("\n") + "\n";
     } else if (ev === "interrupt_required") {

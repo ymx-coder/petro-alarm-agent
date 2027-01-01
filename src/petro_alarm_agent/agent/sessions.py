@@ -16,9 +16,10 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from petro_alarm_agent.agent.alarm_focus import restore_focus
 from petro_alarm_agent.agent.memory import filter_recent_messages
 from petro_alarm_agent.exceptions import StorageError, ValidationError
-from petro_alarm_agent.schemas import OperatorContext
+from petro_alarm_agent.schemas import FaultCodeSource, OperatorContext
 
 logger = logging.getLogger("petro_alarm_agent.agent.sessions")
 
@@ -46,6 +47,8 @@ class SessionSlotSnapshot:
 
     active_device_id: str | None = None
     active_fault_code: str | None = None
+    fault_code_source: FaultCodeSource | None = None
+    alarm_window_hours: int = 24
     rolling_summary: str = ""
     summary_entries: list[dict[str, Any]] = field(default_factory=list)
     recent_messages: list[dict[str, str]] = field(default_factory=list)
@@ -222,7 +225,10 @@ class SessionStore:
                 )
                 raw_summary = data.get("rolling_summary", "")
                 raw_turn_count = data.get("turn_count", 0)
+                source, hours = restore_focus(data)
                 snap = SessionSlotSnapshot(
+                    fault_code_source=source,
+                    alarm_window_hours=hours,
                     active_device_id=_validated_slot(
                         data.get("active_device_id"), _DEVICE_SLOT_PATTERN
                     ),
@@ -360,7 +366,10 @@ class SessionStore:
         raw_entries = data.get("summary_entries", [])
         raw_recent = data.get("recent_messages", [])
         raw_turn_count = data.get("turn_count", 0)
+        source, hours = restore_focus(data)
         snapshot = SessionSlotSnapshot(
+            fault_code_source=source,
+            alarm_window_hours=hours,
             active_device_id=_validated_slot(data.get("active_device_id"), _DEVICE_SLOT_PATTERN),
             active_fault_code=_validated_slot(data.get("active_fault_code"), _FAULT_SLOT_PATTERN),
             rolling_summary=raw_summary if isinstance(raw_summary, str) else "",

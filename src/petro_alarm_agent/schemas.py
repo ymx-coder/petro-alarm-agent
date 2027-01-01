@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 
 def _ensure_aware_utc(value: datetime) -> datetime:
@@ -209,6 +209,9 @@ class ChatRequest(BaseModel):
         return cleaned or None
 
 
+FaultCodeSource = Literal["explicit", "single", "priority", "ambiguous"]
+
+
 class ChatTurnResponse(BaseModel):
     """单轮排查响应。"""
 
@@ -216,6 +219,14 @@ class ChatTurnResponse(BaseModel):
     answer: str
     active_device_id: str | None = None
     active_fault_code: str | None = None
+    fault_code_source: FaultCodeSource | None = None
+
+    @computed_field
+    @property
+    def confirmed_fault_code(self) -> str | None:
+        """只返回用户指定的码。单一候选或严重度推荐不代表人工确认。"""
+        return self.active_fault_code if self.fault_code_source == "explicit" else None
+
     selected_tool: str | None = None
     candidate_devices: list[DeviceCandidate] = Field(default_factory=list)
     citations: list[str] = Field(default_factory=list)

@@ -14,6 +14,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from petro_alarm_agent.adapters.llm import LLMClient, parse_hours_window
+from petro_alarm_agent.agent.alarm_focus import focus_label, select_focus
 from petro_alarm_agent.agent.evidence import collect_sop_evidence
 from petro_alarm_agent.agent.memory import (
     build_optimized_model_messages,
@@ -152,8 +153,16 @@ class AlarmTroubleshootingAgent:
         switched_device = bool(prev_device and active_device and active_device != prev_device)
         device_slot_changed = active_device != prev_device
         active_code = explicit_code or (None if switched_device else prev_code)
+        source = None if switched_device else state.get("fault_code_source")
+        if explicit_code:
+            source = "explicit"
+        elif source != "explicit" and self._settings.alarm_focus_mode == "manual":
+            # 切换回手动模式后，不能将旧的系统推荐提升为用户已指定。
+            active_code, source = None, None
+        elif source == "ambiguous":
+            active_code = None
         switched_code = bool(explicit_code and prev_code and explicit_code != prev_code)
-        reset_history = device_slot_changed or switched_code
+        reset_history = device_slot_changed or switched_code or bool(prev_code and not active_code)
 
         control = detect_control_intent(clean_msg)
         return {
@@ -165,6 +174,8 @@ class AlarmTroubleshootingAgent:
             ),
             "active_device_id": active_device or None,
             "active_fault_code": active_code or None,
+            "fault_code_source": source,
+            "alarm_window_hours": 24 if device_slot_changed else state.get("alarm_window_hours", 24),
             "control_intent": control.is_control_intent,
             "control_category": control.category,
             "control_matched_text": control.matched_text,
@@ -230,6 +241,8 @@ class AlarmTroubleshootingAgent:
 
         active_device = state.get("active_device_id")
         active_code = state.get("active_fault_code")
+        source = state.get("fault_code_source")
+        window = state.get("alarm_window_hours", 24)
         candidate_devices: list[dict[str, Any]] = []
         citations: list[str] = []
         payload: dict[str, Any] = {}
@@ -249,6 +262,8 @@ class AlarmTroubleshootingAgent:
                 active_device = None
                 # 本轮显式给出的故障码保留待设备确认，旧设备故障码才清（极限#17）
                 active_code = state.get("explicit_fault_code")
+                source = "explicit" if active_code else None
+                window = 24
             # 解析失败（无候选）时保留原设备/故障码与历史上下文，不清空。
 
         elif tool_name == "get_device_status":
@@ -275,8 +290,10 @@ class AlarmTroubleshootingAgent:
                 request_id=request_id,
             )
             active_device = dev_id.strip().upper()
-            # 查告警不自动锁定最新故障码：故障码只能由值班员明确给出或此前已锁定，
-            # 不能把窗口内最新一条暗中当成用户要排查的故障。
+            window = hours
+            # 使用分区过滤后的完整窗口。显示条数和返回顺序不参与重点判断。
+            if self._settings.alarm_focus_mode == "priority" and source != "explicit":
+                active_code, source = select_focus(alarms_all)
             alarms_for_context = alarms_all[:_MAX_ALARMS_FOR_MODEL_CONTEXT]
             payload = {
                 "device_id": active_device,
@@ -288,6 +305,7 @@ class AlarmTroubleshootingAgent:
 
         elif tool_name == "search_sop":
             # 以值班员原话检索，避免模型改写时自行引入未经核对的设备号或故障码。
+            window = parse_hours_window(state["user_message"], default=window)
             payload = collect_sop_evidence(
                 self._tools,
                 operator=operator,
@@ -297,15 +315,23 @@ class AlarmTroubleshootingAgent:
                 session_id=session_id,
                 request_id=request_id,
                 top_k=self._settings.sop_top_k,
-                hours=parse_hours_window(state["user_message"]),
+                hours=window,
+                verify_focus=source in ("single", "priority", "ambiguous"),
             )
+            if payload.get("needs_selection"):
+                active_code, source = None, "ambiguous"
+            elif "focus_source" in payload:
+                source = payload.pop("focus_source")
             citations = [hit["citation"] for hit in payload["hits"]]
 
         # 只有成功解析出候选（切换到待确认设备）才清理旧上下文；失败保留。
-        clear_context = tool_name == "resolve_device" and bool(candidate_devices)
+        changed_focus = bool(state.get("active_fault_code") and state["active_fault_code"] != active_code)
+        clear_context = (tool_name == "resolve_device" and bool(candidate_devices)) or changed_focus
         return {
             "active_device_id": active_device,
             "active_fault_code": active_code,
+            "fault_code_source": source,
+            "alarm_window_hours": window,
             "tool_payload": payload,
             "recent_messages": []
             if clear_context
@@ -325,6 +351,8 @@ class AlarmTroubleshootingAgent:
         tool_payload = state.get("tool_payload") or {}
         active_device = state.get("active_device_id")
         active_code = state.get("active_fault_code")
+        source = state.get("fault_code_source")
+        suggested = source in ("single", "priority")
         rolling_summary = state.get("rolling_summary", "")
         summary_entries = list(state.get("summary_entries", []))
         recent_messages = filter_recent_messages(list(state.get("recent_messages", [])))
@@ -339,19 +367,30 @@ class AlarmTroubleshootingAgent:
             recent_messages=recent_messages,
             compact_tool_payload=tool_payload if tool_payload else None,
             current_user_message=state["user_message"],
+            suggested=suggested,
         )
         input_tokens = count_messages_tokens(model_messages)
 
-        answer = self._llm.synthesize_answer(
-            prompt_bundle=bundle,
-            user_message=state["user_message"],
-            active_device_id=active_device,
-            active_fault_code=active_code,
-            rolling_summary=rolling_summary,
-            tool_name=tool_name,
-            tool_payload=tool_payload,
-            model_messages=model_messages,
-        )
+        if tool_payload.get("needs_selection"):
+            answer = "请核对当前设备的告警列表，指定要查看的故障码后再查规程。"
+        else:
+            answer = self._llm.synthesize_answer(
+                prompt_bundle=bundle,
+                user_message=state["user_message"],
+                active_device_id=active_device,
+                active_fault_code=active_code,
+                rolling_summary=rolling_summary,
+                tool_name=tool_name,
+                tool_payload=tool_payload,
+                model_messages=model_messages,
+            )
+            if tool_name == "get_recent_alarms":
+                if active_code and source in ("single", "priority"):
+                    answer = f"{focus_label(source, active_code)}\n{answer}"
+                elif source == "ambiguous":
+                    answer += "\n无法确定唯一重点，请指定要排查的故障码。"
+            elif tool_name == "search_sop" and active_code and suggested:
+                answer = f"以下按本轮排查重点 {active_code} 查询。\n{answer}"
 
         # 保留较完整回答与规程引用；窗口溢出时将所有超出轮次逐一压入结构化摘要。
         updated_recent = [
@@ -407,6 +446,7 @@ class AlarmTroubleshootingAgent:
                 active_device_id=active_device,
                 active_fault_code=active_code,
                 entries=summary_entries,
+                suggested=suggested,
             )
         if not overflowed and summary_entries:
             # 保持头部槽位与已有结构化条目同步
@@ -414,6 +454,7 @@ class AlarmTroubleshootingAgent:
                 active_device_id=active_device,
                 active_fault_code=active_code,
                 entries=summary_entries,
+                suggested=suggested,
             )
 
         return {
@@ -530,6 +571,8 @@ class AlarmTroubleshootingAgent:
             "fault_code_hint": fault_code_hint,
             "active_device_id": snapshot.active_device_id,
             "active_fault_code": snapshot.active_fault_code,
+            "fault_code_source": snapshot.fault_code_source,
+            "alarm_window_hours": snapshot.alarm_window_hours,
             "rolling_summary": snapshot.rolling_summary,
             "summary_entries": list(snapshot.summary_entries or []),
             "recent_messages": list(snapshot.recent_messages or []),
@@ -582,6 +625,7 @@ class AlarmTroubleshootingAgent:
                 answer=guidance,
                 active_device_id=payload.get("device_id"),
                 active_fault_code=result.get("active_fault_code"),
+                fault_code_source=result.get("fault_code_source"),
                 selected_tool="block_control_intent",
                 candidate_devices=[],
                 citations=[],
@@ -596,6 +640,8 @@ class AlarmTroubleshootingAgent:
         snapshot.last_tool_payload = result.get("tool_payload") or None
         snapshot.active_device_id = result.get("active_device_id")
         snapshot.active_fault_code = result.get("active_fault_code")
+        snapshot.fault_code_source = result.get("fault_code_source")
+        snapshot.alarm_window_hours = result.get("alarm_window_hours", 24)
         snapshot.rolling_summary = str(result.get("rolling_summary", ""))
         snapshot.summary_entries = list(result.get("summary_entries", []))
         snapshot.recent_messages = list(result.get("recent_messages", []))
@@ -609,6 +655,7 @@ class AlarmTroubleshootingAgent:
             answer=str(result.get("answer", "")),
             active_device_id=snapshot.active_device_id,
             active_fault_code=snapshot.active_fault_code,
+            fault_code_source=snapshot.fault_code_source,
             selected_tool=result.get("selected_tool"),
             candidate_devices=candidates,
             citations=list(result.get("citations", [])),
@@ -658,6 +705,7 @@ class AlarmTroubleshootingAgent:
                 ),
                 active_device_id=snapshot.active_device_id,
                 active_fault_code=snapshot.active_fault_code,
+                fault_code_source=snapshot.fault_code_source,
                 interrupted=False,
                 model_mode=self._llm.mode,
             )
@@ -725,6 +773,7 @@ class AlarmTroubleshootingAgent:
             answer=str(resumed.get("answer", "人工接管回执已记录。")),
             active_device_id=snapshot.active_device_id,
             active_fault_code=snapshot.active_fault_code,
+            fault_code_source=snapshot.fault_code_source,
             selected_tool="block_control_intent",
             interrupted=False,
             model_mode=self._llm.mode,
@@ -776,7 +825,8 @@ class AlarmTroubleshootingAgent:
                 # LangGraph 以及同步数据库/模型客户端在线程池运行，保持 SSE 事件循环可响应。
                 worker_started = True
                 worker_task = asyncio.create_task(asyncio.to_thread(_invoke_in_thread))
-                turn = await worker_task
+                # 断连不能取消已排队的同步调用，否则线程不会启动，也无法通知清理完成。
+                turn = await asyncio.shield(worker_task)
             except asyncio.CancelledError:
                 cancelled = True
                 raise
@@ -846,6 +896,8 @@ class AlarmTroubleshootingAgent:
                         "tool": turn.selected_tool,
                         "active_device_id": turn.active_device_id,
                         "active_fault_code": turn.active_fault_code,
+                        "fault_code_source": turn.fault_code_source,
+                        "confirmed_fault_code": turn.confirmed_fault_code,
                         "candidate_count": len(turn.candidate_devices),
                         "candidate_devices": [item.model_dump() for item in turn.candidate_devices],
                     },
@@ -867,6 +919,8 @@ class AlarmTroubleshootingAgent:
                     "interrupted": False,
                     "active_device_id": turn.active_device_id,
                     "active_fault_code": turn.active_fault_code,
+                    "fault_code_source": turn.fault_code_source,
+                    "confirmed_fault_code": turn.confirmed_fault_code,
                     "input_tokens_estimate": turn.input_tokens_estimate,
                     "model_mode": turn.model_mode,
                 },

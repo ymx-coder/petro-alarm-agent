@@ -1073,6 +1073,7 @@ def create_app(
                 "llm_mode": llm.mode,
                 "embedding_mode": embedding_client.mode,
                 "prompt_version": cfg.prompt_version,
+                "alarm_focus_mode": cfg.alarm_focus_mode,
                 "auth_scheme": "HS256_BEARER_JWT",
             },
         )

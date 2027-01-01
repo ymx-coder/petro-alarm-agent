@@ -262,6 +262,8 @@ class Settings(BaseSettings):
     prompt_version: str = Field(default="v2_final")
     max_recent_messages: int = Field(default=2, ge=1, le=10)
     sop_top_k: int = Field(default=5, ge=1, le=20)
+    # 嵌入式调用保留手动选码，Compose值班台显式开启按告警等级确定排查重点。
+    alarm_focus_mode: Literal["manual", "priority"] = "manual"
 
     log_level: str = Field(default="INFO")
     api_host: str = Field(default="0.0.0.0")

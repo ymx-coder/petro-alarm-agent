@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from petro_alarm_agent.agent.alarm_focus import mentions_other_alarm, select_focus
 from petro_alarm_agent.schemas import OperatorContext
+from petro_alarm_agent.security import extract_alarm_ids
 from petro_alarm_agent.tools.readonly_tools import ReadonlyToolService
 
 
@@ -19,6 +21,7 @@ def collect_sop_evidence(
     request_id: str,
     top_k: int,
     hours: int = 24,
+    verify_focus: bool = False,
 ) -> dict[str, Any]:
     """检索候选与回答引用分开。Top-K 可用于测召回，回答只采用适用的规程。
 
@@ -28,6 +31,11 @@ def collect_sop_evidence(
     window_hours = max(1, min(int(hours), 168))
     device_type = None
     alarm = None
+    focus_source = None
+    event_ids = extract_alarm_ids(query)
+    selection = {"needs_selection": True, "matching_alarm": None, "hits": []}
+    if event_ids and (not device_id or len(event_ids) != 1):
+        return selection
     if device_id:
         device_type = tools.authorized_device(operator, device_id).device_type
         recent = tools.get_recent_alarms(
@@ -37,8 +45,18 @@ def collect_sop_evidence(
             session_id=session_id,
             request_id=request_id,
         )
+        if verify_focus:
+            latest, focus_source = select_focus(recent)
+            if not fault_code or latest != fault_code or mentions_other_alarm(recent, fault_code, query):
+                return selection
         # 缺少故障码时，不能仅凭“最新”把一条无关告警绑定到用户描述的现象。
-        alarm = next((item for item in recent if item["fault_code"] == fault_code), None)
+        alarm = next(
+            (item for item in recent if item["fault_code"] == fault_code
+             and (not event_ids or item["alarm_id"].upper() in event_ids)),
+            None,
+        )
+        if event_ids and not alarm:
+            return selection
 
     hits = tools.search_sop(
         query=query,
@@ -57,6 +75,7 @@ def collect_sop_evidence(
 
     # 一次只引用最相关的一段，不把相邻的检索候选误写成支持同一结论的证据。
     return {
+        **({"focus_source": focus_source} if focus_source else {}),
         "query": query,
         "device_id": device_id,
         "fault_code": fault_code,
