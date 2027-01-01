@@ -1,4 +1,0 @@
-# Preserve exact frozen input/runner/report bytes on Windows/Linux.
-*.py -text
-*.json -text
-*.md -text
