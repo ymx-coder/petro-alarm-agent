@@ -1,16 +1,77 @@
 # 告警排查回放与评测
 
-当前版本在同一个PostgreSQL演示库上做了两次完整回放。默认配置下，20组多轮对话全部保留了正确的设备号和故障码。运行环境与其他指标见[评测报告](postgres-priority/eval_report.md)和[首页](../README.md#评测与结果)。
+本页记录两次真实模型运行，以及此前定位多轮故障码丢失的离线对照。模型评测关注工具选择和参数，HTTP回放另核对值班员实际看到的告警事件和规程出处。
+
+## 真实模型评测
+
+2027年1月1日，在隔离的Docker Compose演示库中调用`deepseek-flash`，数据库为PostgreSQL，检索使用pgvector和128维本地LSA向量。两轮都固定`ALARM_FOCUS_MODE=priority`、`LLM_TEMPERATURE=0`、`LLM_TOP_P=0.8`、`LLM_MAX_TOKENS=1024`和60秒请求超时。以下数字来自[首轮明细](deepseek-flash/baseline/metrics.json)和[修订后明细](deepseek-flash/metrics.json)。
+
+| 回放 | v0模型单独决策 | v1模型单独决策 | v2模型单独决策 | v2全流程 | 工具路由降级 |
+| --- | --- | --- | --- | --- | --- |
+| [首轮](deepseek-flash/baseline/eval_report.md) | 55/72（76.39%） | 57/72（79.17%） | 70/72（97.22%） | 78/80 | 0/216 |
+| [修订后](deepseek-flash/eval_report.md) | 56/72（77.78%） | 58/72（80.56%） | 72/72（100%） | 80/80 | 0/216 |
+
+每版的8条设备控制请求由规则提前拦截。模型单独决策只统计其余72条，经`validate_decision`校验后，工具及所需参数都对才得分。v2门槛为85%，72次决策至少需要62次正确。两轮均满足该门槛，同时满足多轮20/20、权限20/20、混合检索Top-5不低于80%且不低于纯向量基线，原脚本均返回0。
+
+两份报告中12个输入指纹有11个相同，唯一差异是`prompts/v2_final.json`。问题、标准答案、工具参数定义、评分脚本和阈值保持一致。首轮使用[修改前的提示词](https://github.com/ymx-coder/petro-alarm-agent/blob/9f5b76f/prompts/v2_final.json)。两次运行中v0和v1各自也有一题的波动，单次结果不足以估计未来请求的准确率。
+
+### 从错例看改动
+
+首轮的两条路由错误都出现在用户用一句话描述现象时。`REG-62`的“专网老掉线”被理解成查看当前在线状态，`REG-63`的“进料泵电机外壳发烫”被理解成查找同名设备。修订后的[提示词](../prompts/v2_final.json)先区分用户想了解排查方法、当前读数还是历史事件。只描述故障现象时可以先查通用规程，具体设备的读数仍需确认位号。
+
+`MT-08`第4轮询问上游缓冲罐和排气的检查方法。首轮保留了位号和故障码，却调用了设备消歧工具。修订后继续查询当前故障的规程。这个例子说明了逐轮检查工具和引用的必要性。两轮都复用了相同的回归集，独立问询集上的效果为[待补充]。
+
+[HTTP回放](deepseek-flash/http-replay.json)另建20个会话，用原始问句走真实接口。答复里的告警编号来自当前设备和时间窗，找不到对应事件时不补编号。正式批量评测中有1次模型写入了其他事件号，服务端丢弃该段回答，改用查询结果和规程摘录。该次发生在答复生成阶段。表格最后一列统计的是工具选择阶段的降级次数。
+
+### 在本机复现
+
+先按[首页](../README.md#快速开始)启动独立的演示库。以下PowerShell 7命令使用当前终端已配置的`DEEPSEEK_API_KEY`，将它只传给一次性的评测进程。模型服务会收到合成问题、必要的历史上下文与工具返回值，并按服务商规则计费。使用自己的模型时先确认接口支持原生工具调用。
+
+```powershell
+$container = docker compose ps -q api
+if (-not $container) { throw "请先启动API服务" }
+if (-not $env:DEEPSEEK_API_KEY) { throw "当前终端缺少DEEPSEEK_API_KEY" }
+$run = "live-" + (Get-Date -Format yyyyMMdd-HHmmss)
+$previous = $env:LLM_API_KEY
+try {
+    $env:LLM_API_KEY = $env:DEEPSEEK_API_KEY
+    $options = @(
+        "exec", "-e", "LLM_API_KEY", "-e", "LLM_MODE=openai",
+        "-e", "LLM_BASE_URL=https://api.deepseek.com/v1",
+        "-e", "LLM_MODEL=deepseek-flash", "-e", "LLM_TIMEOUT_SECONDS=60",
+        "-e", "LLM_TEMPERATURE=0", "-e", "LLM_TOP_P=0.8",
+        "-e", "LLM_MAX_TOKENS=1024", "-e", "ALARM_FOCUS_MODE=priority"
+    )
+    docker @options $container python scripts/run_eval.py --output-dir "/app/reports/$run"
+    $gate = $LASTEXITCODE
+} finally {
+    $env:LLM_API_KEY = $previous
+}
+docker cp "${container}:/app/reports/$run" "./reports/$run"
+if ($LASTEXITCODE -ne 0) { throw "报告复制失败" }
+if ($gate -ne 0) { throw "原评测未通过，请查看报告和服务输出" }
+python -X utf8 checks/verify_model_run.py "./reports/$run/metrics.json"
+```
+
+[核对脚本](../checks/verify_model_run.py)按每条用例的决策来源重新检查分母和错例数，可以直接读取已提交的报告。它不发起模型请求，也不写入评分结果。
+
+```powershell
+python -X utf8 checks/verify_model_run.py reports/deepseek-flash/metrics.json
+```
+
+上面的`docker exec`只改变这一轮评测的环境，已经运行的网页仍使用启动时的配置。需要复现真实接口回放时，按[接入模型服务](../docs/integration.md#接入模型服务)配置API，确认`/readyz`显示实际模型名，再运行下面的HTTP脚本。
 
 ## 从第2轮看两种选码方式
+
+下面是接入远程模型前的离线对照，两种模式使用同一个PostgreSQL演示库。
 
 每组有5轮，首轮允许用户使用设备简称。从第2轮起，[评分器](../src/petro_alarm_agent/evaluation/conversations.py)要求每轮同时满足设备号正确、故障码正确、对话未中断。任一轮失败，整组就失败。
 
 | 运行记录 | 第2轮查完列表时的状态 | 整组通过 |
 | --- | --- | --- |
 | [旧版本 f637e6e](postgres-f637e6e/metrics.json) | 20组故障码均为空 | 0/20 |
-| [当前镜像，manual](postgres-priority/manual.json) | 等待用户输入，20组故障码均为空 | 0/20 |
-| [当前镜像，priority](postgres-priority/metrics.json) | 15组只有一个码，另5组有唯一最高等级的码 | 20/20 |
+| [离线镜像，manual](postgres-priority/manual.json) | 等待用户输入，20组故障码均为空 | 0/20 |
+| [离线镜像，priority](postgres-priority/metrics.json) | 15组只有一个码，另5组有唯一最高等级的码 | 20/20 |
 
 两个模式的差异在于查完告警列表后能否直接追问主要故障。比较三份JSON中的`input_sha256`可以核对12份输入。两次容器回放使用相同镜像，切换`ALARM_FOCUS_MODE`后运行同一个脚本，评分起点与预期值保持一致。
 
@@ -30,7 +91,7 @@ python -X utf8 checks/docker_flow.py
 
 口令要和容器使用的配置一致。[脚本](../checks/docker_flow.py)先核对同一台泵的两条告警，再对比系统推荐和用户选定后的规程引用。默认分支由主管[直接批准](postgres-f637e6e/review-direct.json)。若容器和运行脚本的终端均提供独立的`ADMIN_DEMO_PASSCODE`，脚本还会验证[主管退回、值班员补交与另一名审批人归档](postgres-priority/docker-flow.json)。退回人尝试批准时应收到403。
 
-## 跑批量回放
+## 使用服务默认配置跑批量回放
 
 在同一个工作目录执行。每次生成独立目录，方便保留改动前后的结果。
 

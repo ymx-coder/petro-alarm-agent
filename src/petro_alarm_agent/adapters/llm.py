@@ -21,6 +21,7 @@ from petro_alarm_agent.adapters.embeddings import is_local_base_url
 from petro_alarm_agent.config import Settings
 from petro_alarm_agent.security import (
     detect_control_intent,
+    extract_alarm_ids,
     extract_device_ids,
     extract_fault_codes,
 )
@@ -515,6 +516,36 @@ class OfflineSchemaRouterLLM(LLMClient):
 MockLLMClient = OfflineSchemaRouterLLM
 
 
+def _attach_sop_evidence(answer: str, payload: dict[str, Any], limit: int) -> str:
+    """事件号取自当前窗口内已授权的查询结果，出处取自同一轮命中的规程。"""
+    citation = str(payload["hits"][0]["citation"])
+    alarm = payload.get("matching_alarm")
+    allowed = {alarm["alarm_id"].upper()} if alarm else set()
+    if extract_alarm_ids(answer) - allowed:
+        # 引用其他事件时整段退回已核对的工具结果，不能只替换编号。
+        raise ValueError("规程答复中的事件编号与本轮告警不一致")
+
+    event = ""
+    if alarm:
+        event = f"关联告警：{alarm['alarm_id']}（{alarm['device_id']}，{alarm['fault_code']}）"
+    notes = []
+    if alarm and not all(alarm[k] in answer for k in ("alarm_id", "fault_code", "device_id")):
+        notes.append(event)
+    if citation not in answer:
+        notes.append(f"依据：{citation}")
+    complete = "\n".join([answer, *notes])
+    if len(complete) <= limit:
+        return complete
+    # 裁剪正文前先为两类证据留出空间，原本位于文末的事件号也必须保留。
+    suffix = "\n".join(filter(None, [event, f"依据：{citation}"]))
+    budget = limit - len(suffix) - 1
+    if budget <= 0:
+        return suffix[:limit]
+    if len(answer) > budget:
+        answer = answer[: budget - 1].rstrip() + "…"
+    return f"{answer}\n{suffix}"
+
+
 class OpenAICompatibleLLMClient(LLMClient):
     """对接 OpenAI-compatible / vLLM（含 Qwen3-14B）`/v1/chat/completions` 接口，异常时自动降级。"""
 
@@ -828,18 +859,7 @@ class OpenAICompatibleLLMClient(LLMClient):
                         "开关阀、复位或清除告警等控制操作；请值班员依据规程与操作票由人工核验执行。"
                     )
                 if tool_name == "search_sop":
-                    evidence = str(tool_payload["hits"][0]["citation"])
-                    if evidence not in answer:
-                        suffix = f"\n依据：{evidence}"
-                        # 追加引用后总长仍不得突破 max_response_chars。
-                        if len(answer) + len(suffix) > self._max_response_chars:
-                            head_budget = self._max_response_chars - len(suffix) - 1
-                            if head_budget > 0:
-                                answer = answer[:head_budget].rstrip() + "…" + suffix
-                            else:
-                                answer = suffix.strip()[: self._max_response_chars]
-                        else:
-                            answer += suffix
+                    answer = _attach_sop_evidence(answer, tool_payload, self._max_response_chars)
                 if len(answer) > self._max_response_chars:
                     logger.warning(
                         "远程模型输出长度 %d 超出上限 %d，已自动截断。",

@@ -396,7 +396,37 @@ $record | Select-Object alarm_id, version, status, ticket_no
 
 ### 接入模型服务
 
-对话模型使用兼容的接口时，在本地`.env`中选择`LLM_MODE=openai`并配置`LLM_BASE_URL`、`LLM_MODEL`和调用所需的`LLM_API_KEY`。例如模型服务运行在Docker Desktop宿主机的8000端口，地址可写成`http://host.docker.internal:8000/v1`。容器里的`127.0.0.1`指容器本身。
+对话模型使用兼容的`/chat/completions`接口。服务端需要支持原生工具调用和`tool_choice=auto`。以本轮Docker实测为例，保留原来的数据库、向量和演示时钟设置，模型参数可在PowerShell 7的当前终端设置。密钥由本机的`DEEPSEEK_API_KEY`提供，避免把值写进命令历史、示例文件或报告。
+
+```powershell
+if (-not $env:DEEPSEEK_API_KEY) { throw "当前终端缺少DEEPSEEK_API_KEY" }
+$env:LLM_MODE = "openai"
+$env:LLM_BASE_URL = "https://api.deepseek.com/v1"
+$env:LLM_MODEL = "deepseek-flash"
+$env:LLM_TIMEOUT_SECONDS = "60"
+$env:LLM_TEMPERATURE = "0"
+$env:LLM_TOP_P = "0.8"
+$env:LLM_MAX_TOKENS = "1024"
+$env:ALARM_FOCUS_MODE = "priority"
+$previous = $env:LLM_API_KEY
+try {
+    $env:LLM_API_KEY = $env:DEEPSEEK_API_KEY
+    docker compose up -d --no-deps --force-recreate --wait api
+    if ($LASTEXITCODE -ne 0) { throw "模型服务启动失败" }
+} finally {
+    $env:LLM_API_KEY = $previous
+}
+$ready = Invoke-RestMethod http://127.0.0.1:8080/readyz
+$ready | Select-Object llm_mode, embedding_mode, alarm_focus_mode
+$env:DEMO_OPERATOR_PASSCODE = Read-Host "普通演示口令" -MaskInput
+python -X utf8 checks/multiturn_evidence.py
+```
+
+这条命令会重建演示API容器。先启动默认演示库，再在单独的终端执行。容器环境中会保留服务运行需要的密钥。只做批量评测时，使用[单次评测命令](../reports/README.md#真实模型评测)即可。回到原终端执行`docker compose up -d --no-deps --force-recreate --wait api`，即可按原配置启动服务。
+
+在本次配置中，`llm_mode`应显示`openai_compatible:deepseek-flash`。就绪状态只能说明服务选用了哪个适配器。查看[工具回归明细](../reports/deepseek-flash/metrics.json)中的`case_modes`和`fallback_count`，才能核实每次决策的来源。设备消歧等场景会用固定模板组织回答，答复生成方式与工具决策来源分开记录。
+
+若模型运行在Docker Desktop宿主机的8000端口，将`LLM_BASE_URL`设为`http://host.docker.internal:8000/v1`并更换模型名及对应凭据。容器内的`127.0.0.1`指向容器本身。
 
 规程向量单独配置。默认使用本地LSA和128维向量。换用本地BGE时，要让导入服务和API都能读到同一套权重，按[环境示例](../.env.example)核对`INSTALL_BGE`、`BGE_MODEL_HOST_PATH`、`EMBEDDING_MODE`和`EMBEDDING_DIM`。更换模型后用独立的数据库卷建立对应索引，避免拿新查询向量比较旧文档向量。
 

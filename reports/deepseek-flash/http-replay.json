@@ -1,0 +1,410 @@
+{
+  "checked_at": "2027-01-01T03:57:24.973672+00:00",
+  "mode": "priority",
+  "sessions_passed": 20,
+  "slots_passed": 80,
+  "evidence_passed": 40,
+  "status_passed": 20,
+  "cases": [
+    {
+      "session": "MT-01",
+      "device": "P-101A",
+      "fault_code": "ALM-PMP-101",
+      "source": "priority",
+      "alarm_id": "ALM-001",
+      "sop": "SOP-PMP-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-02",
+      "device": "RBT-01",
+      "fault_code": "ERR-RBT-502",
+      "source": "priority",
+      "alarm_id": "ALM-007",
+      "sop": "SOP-RBT-02",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-03",
+      "device": "K-101",
+      "fault_code": "ALM-CMP-301",
+      "source": "priority",
+      "alarm_id": "ALM-005",
+      "sop": "SOP-CMP-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-04",
+      "device": "GT-101",
+      "fault_code": "ALM-GAS-401",
+      "source": "single",
+      "alarm_id": "ALM-009",
+      "sop": "SOP-GAS-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-05",
+      "device": "GT-102",
+      "fault_code": "ALM-GAS-402",
+      "source": "single",
+      "alarm_id": "ALM-010",
+      "sop": "SOP-GAS-02",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-06",
+      "device": "FV-101",
+      "fault_code": "ALM-VLV-601",
+      "source": "single",
+      "alarm_id": "ALM-011",
+      "sop": "SOP-VLV-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-07",
+      "device": "P-102A",
+      "fault_code": "ALM-PMP-102",
+      "source": "single",
+      "alarm_id": "ALM-004",
+      "sop": "SOP-PMP-02",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-08",
+      "device": "P-201A",
+      "fault_code": "ALM-PMP-104",
+      "source": "priority",
+      "alarm_id": "ALM-012",
+      "sop": "SOP-PMP-04",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-09",
+      "device": "K-201",
+      "fault_code": "ALM-CMP-302",
+      "source": "single",
+      "alarm_id": "ALM-014",
+      "sop": "SOP-CMP-02",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-10",
+      "device": "RBT-02",
+      "fault_code": "ERR-RBT-503",
+      "source": "single",
+      "alarm_id": "ALM-015",
+      "sop": "SOP-RBT-03",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-11",
+      "device": "GT-201",
+      "fault_code": "ALM-GAS-403",
+      "source": "single",
+      "alarm_id": "ALM-016",
+      "sop": "SOP-GAS-03",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-12",
+      "device": "R-201",
+      "fault_code": "ALM-PRC-801",
+      "source": "single",
+      "alarm_id": "ALM-017",
+      "sop": "SOP-PRC-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-13",
+      "device": "TK-301",
+      "fault_code": "ALM-TNK-701",
+      "source": "single",
+      "alarm_id": "ALM-018",
+      "sop": "SOP-TNK-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-14",
+      "device": "TK-302",
+      "fault_code": "ALM-TNK-704",
+      "source": "single",
+      "alarm_id": "ALM-019",
+      "sop": "SOP-TNK-04",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-15",
+      "device": "RBT-03",
+      "fault_code": "ERR-RBT-504",
+      "source": "priority",
+      "alarm_id": "ALM-020",
+      "sop": "SOP-RBT-04",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-16",
+      "device": "GT-301",
+      "fault_code": "ALM-GAS-401",
+      "source": "single",
+      "alarm_id": "ALM-022",
+      "sop": "SOP-GAS-01",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-17",
+      "device": "FV-301",
+      "fault_code": "ALM-VLV-602",
+      "source": "single",
+      "alarm_id": "ALM-023",
+      "sop": "SOP-VLV-02",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-18",
+      "device": "P-401A",
+      "fault_code": "ALM-PMP-108",
+      "source": "single",
+      "alarm_id": "ALM-024",
+      "sop": "SOP-PMP-08",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-19",
+      "device": "RBT-04",
+      "fault_code": "ERR-RBT-508",
+      "source": "single",
+      "alarm_id": "ALM-025",
+      "sop": "SOP-RBT-08",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    },
+    {
+      "session": "MT-20",
+      "device": "SW-401",
+      "fault_code": "ALM-UTL-904",
+      "source": "single",
+      "alarm_id": "ALM-028",
+      "sop": "SOP-UTL-04",
+      "slots_2_to_5": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "evidence_3_and_4": [
+        true,
+        true
+      ],
+      "status_5": true,
+      "passed": true
+    }
+  ]
+}

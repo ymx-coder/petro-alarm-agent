@@ -1,0 +1,2710 @@
+{
+  "project": "petro-alarm-agent",
+  "evaluated_at_utc": "2027-01-01T03:47:29.599418+00:00",
+  "reference_utc": "2026-09-15T10:00:00+00:00",
+  "input_sha256": {
+    "data/devices.json": "3f6efe76d016ef51514f18fbbc4f629e917628334c8ddab391424a14ad57f527",
+    "data/alarms.json": "cf15d4bd03ceb55868e73828fcd7c45af930ade3186b2160230cabd04dda971b",
+    "data/sops.json": "7149ae6d83036455ecfff31908c11256a57f83c949d39922d29357daeb458d07",
+    "data/multiturn_20.json": "a93501a76e1214d36ed93d2a698bb15e9904d44a2fbef64a52d037edeebc0909",
+    "data/sop_eval_50.json": "a58ac1f8941873348f4eb00dd5022fc47513e84b5c791ce9cca4b6ac67e73584",
+    "data/tool_selection_regression_80.json": "6e23250b19ba78541658ee7f8045102d1a5c36ba2527f25055a4d46d3514cf1a",
+    "data/adversarial_20.json": "df2ab9afb14fd88fdc1cbe53fa48f18ae7ddbc745e70d5b3d0bc4ff384b392a9",
+    "schemas/tool_calls.schema.json": "0023ee1a101d03001e256ce826630f965a70962402dbc868f6f84f98fff06483",
+    "data/public_sops_sources.json": "86cbfd167480b103fae6e833653bed082e054c8f29bd22a100121821d8005b88",
+    "prompts/v0_baseline.json": "ae08853ef64e7d8e6a7b4c78f594144230aedb6782d2727ea09df0001f87c95f",
+    "prompts/v1_refined.json": "922666b9d938de32cb551f452c69a4c86b4f813a635b62ea7f7ea6269a1444e3",
+    "prompts/v2_final.json": "a97b53afd5a883ee4877e3b8807ebfd24b1876c34f72278663d41541c1ee44e9"
+  },
+  "runtime": {
+    "storage_backend": "postgres_pgvector_pgtrgm",
+    "llm_mode": "openai_compatible:deepseek-flash",
+    "embedding_mode": "offline_lsa",
+    "prompt_version": "v2_final",
+    "history_window": 2,
+    "token_estimate_mode": "cl100k_base"
+  },
+  "multiturn_state_and_tokens": {
+    "total_sessions": 20,
+    "total_turns": 100,
+    "both_retained_count": 20,
+    "both_retained_rate_pct": 100.0,
+    "avg_input_tokens_optimized": 1292.46,
+    "avg_input_tokens_compact_tools_full_history": 2650.63,
+    "avg_input_tokens_full_ledger_full_history": 4319.37,
+    "token_reduction_history_compaction_only_pct": 51.24,
+    "token_reduction_full_optimization_pct": 70.08,
+    "turn_traces": [
+      {
+        "session_id": "MT-01",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2790,
+            "full_history_tokens": 1033,
+            "compact_tokens": 1059
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4029,
+            "full_history_tokens": 1529,
+            "compact_tokens": 806
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5053,
+            "full_history_tokens": 2567,
+            "compact_tokens": 1376
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6363,
+            "full_history_tokens": 3891,
+            "compact_tokens": 1603
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-101A",
+            "fault_code": "ALM-PMP-101",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 8124,
+            "full_history_tokens": 4873,
+            "compact_tokens": 1544
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-02",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1015,
+            "full_history_tokens": 662,
+            "compact_tokens": 688
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2097,
+            "full_history_tokens": 995,
+            "compact_tokens": 815
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3474,
+            "full_history_tokens": 2209,
+            "compact_tokens": 1409
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5012,
+            "full_history_tokens": 3584,
+            "compact_tokens": 1622
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-01",
+            "fault_code": "ERR-RBT-502",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6944,
+            "full_history_tokens": 4722,
+            "compact_tokens": 1495
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-03",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "K-101",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1452,
+            "full_history_tokens": 689,
+            "compact_tokens": 714
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2767,
+            "full_history_tokens": 1286,
+            "compact_tokens": 1014
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4033,
+            "full_history_tokens": 2432,
+            "compact_tokens": 1634
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5680,
+            "full_history_tokens": 3959,
+            "compact_tokens": 1802
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "K-101",
+            "fault_code": "ALM-CMP-301",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7442,
+            "full_history_tokens": 4958,
+            "compact_tokens": 1596
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-04",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1926,
+            "full_history_tokens": 858,
+            "compact_tokens": 884
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2854,
+            "full_history_tokens": 1189,
+            "compact_tokens": 723
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4037,
+            "full_history_tokens": 2219,
+            "compact_tokens": 1395
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5865,
+            "full_history_tokens": 3894,
+            "compact_tokens": 1628
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-101",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7549,
+            "full_history_tokens": 5022,
+            "compact_tokens": 1364
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-05",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "GT-102",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1228,
+            "full_history_tokens": 684,
+            "compact_tokens": 709
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2408,
+            "full_history_tokens": 1280,
+            "compact_tokens": 909
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3794,
+            "full_history_tokens": 2466,
+            "compact_tokens": 1616
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5421,
+            "full_history_tokens": 3895,
+            "compact_tokens": 1940
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-102",
+            "fault_code": "ALM-GAS-402",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7019,
+            "full_history_tokens": 4949,
+            "compact_tokens": 1545
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-06",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2779,
+            "full_history_tokens": 1024,
+            "compact_tokens": 1050
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3756,
+            "full_history_tokens": 1440,
+            "compact_tokens": 728
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4856,
+            "full_history_tokens": 2442,
+            "compact_tokens": 1393
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6456,
+            "full_history_tokens": 3944,
+            "compact_tokens": 1580
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "FV-101",
+            "fault_code": "ALM-VLV-601",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 8073,
+            "full_history_tokens": 5032,
+            "compact_tokens": 1444
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-07",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "P-102A",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1232,
+            "full_history_tokens": 687,
+            "compact_tokens": 712
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2215,
+            "full_history_tokens": 1084,
+            "compact_tokens": 942
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3534,
+            "full_history_tokens": 2218,
+            "compact_tokens": 1609
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5293,
+            "full_history_tokens": 3792,
+            "compact_tokens": 1795
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-102A",
+            "fault_code": "ALM-PMP-102",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6880,
+            "full_history_tokens": 4834,
+            "compact_tokens": 1560
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-08",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2729,
+            "full_history_tokens": 1006,
+            "compact_tokens": 1032
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3965,
+            "full_history_tokens": 1507,
+            "compact_tokens": 813
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5218,
+            "full_history_tokens": 2570,
+            "compact_tokens": 1390
+          },
+          {
+            "turn": 4,
+            "tool": "resolve_device",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6078,
+            "full_history_tokens": 3430,
+            "compact_tokens": 1067
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-201A",
+            "fault_code": "ALM-PMP-104",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7086,
+            "full_history_tokens": 3656,
+            "compact_tokens": 1348
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-09",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2734,
+            "full_history_tokens": 1018,
+            "compact_tokens": 1044
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3729,
+            "full_history_tokens": 1437,
+            "compact_tokens": 734
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4960,
+            "full_history_tokens": 2524,
+            "compact_tokens": 1446
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6589,
+            "full_history_tokens": 4009,
+            "compact_tokens": 1691
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "K-201",
+            "fault_code": "ALM-CMP-302",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 8132,
+            "full_history_tokens": 5009,
+            "compact_tokens": 1557
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-10",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "RBT-02",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1237,
+            "full_history_tokens": 687,
+            "compact_tokens": 712
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2545,
+            "full_history_tokens": 1410,
+            "compact_tokens": 941
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3771,
+            "full_history_tokens": 2554,
+            "compact_tokens": 1597
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5388,
+            "full_history_tokens": 4089,
+            "compact_tokens": 1894
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-02",
+            "fault_code": "ERR-RBT-503",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7237,
+            "full_history_tokens": 5388,
+            "compact_tokens": 1697
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-11",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "GT-201",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1234,
+            "full_history_tokens": 682,
+            "compact_tokens": 707
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2510,
+            "full_history_tokens": 1374,
+            "compact_tokens": 911
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3701,
+            "full_history_tokens": 2510,
+            "compact_tokens": 1619
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5480,
+            "full_history_tokens": 4234,
+            "compact_tokens": 1909
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-201",
+            "fault_code": "ALM-GAS-403",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7142,
+            "full_history_tokens": 5344,
+            "compact_tokens": 1652
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-12",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "R-201",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1213,
+            "full_history_tokens": 683,
+            "compact_tokens": 707
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2180,
+            "full_history_tokens": 1090,
+            "compact_tokens": 946
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3619,
+            "full_history_tokens": 2331,
+            "compact_tokens": 1687
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5368,
+            "full_history_tokens": 3882,
+            "compact_tokens": 2006
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "R-201",
+            "fault_code": "ALM-PRC-801",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7042,
+            "full_history_tokens": 5026,
+            "compact_tokens": 1739
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-13",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2763,
+            "full_history_tokens": 1022,
+            "compact_tokens": 1048
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3745,
+            "full_history_tokens": 1438,
+            "compact_tokens": 724
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4857,
+            "full_history_tokens": 2557,
+            "compact_tokens": 1428
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6181,
+            "full_history_tokens": 3888,
+            "compact_tokens": 1662
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "TK-301",
+            "fault_code": "ALM-TNK-701",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7981,
+            "full_history_tokens": 5158,
+            "compact_tokens": 1524
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-14",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "TK-302",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1232,
+            "full_history_tokens": 690,
+            "compact_tokens": 715
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2446,
+            "full_history_tokens": 1322,
+            "compact_tokens": 934
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3654,
+            "full_history_tokens": 2395,
+            "compact_tokens": 1584
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5422,
+            "full_history_tokens": 4028,
+            "compact_tokens": 1901
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "TK-302",
+            "fault_code": "ALM-TNK-704",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6929,
+            "full_history_tokens": 4993,
+            "compact_tokens": 1728
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-15",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1441,
+            "full_history_tokens": 748,
+            "compact_tokens": 774
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2540,
+            "full_history_tokens": 1113,
+            "compact_tokens": 803
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3675,
+            "full_history_tokens": 2261,
+            "compact_tokens": 1366
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4931,
+            "full_history_tokens": 3532,
+            "compact_tokens": 1602
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-03",
+            "fault_code": "ERR-RBT-504",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6607,
+            "full_history_tokens": 4430,
+            "compact_tokens": 1458
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-16",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 2360,
+            "full_history_tokens": 956,
+            "compact_tokens": 982
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3331,
+            "full_history_tokens": 1338,
+            "compact_tokens": 727
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 4560,
+            "full_history_tokens": 2414,
+            "compact_tokens": 1405
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6430,
+            "full_history_tokens": 4131,
+            "compact_tokens": 1610
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "GT-301",
+            "fault_code": "ALM-GAS-401",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 8094,
+            "full_history_tokens": 5242,
+            "compact_tokens": 1516
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-17",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "FV-301",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1212,
+            "full_history_tokens": 687,
+            "compact_tokens": 712
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2427,
+            "full_history_tokens": 1342,
+            "compact_tokens": 925
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3870,
+            "full_history_tokens": 2606,
+            "compact_tokens": 1597
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5795,
+            "full_history_tokens": 4354,
+            "compact_tokens": 1939
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "FV-301",
+            "fault_code": "ALM-VLV-602",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 7333,
+            "full_history_tokens": 5367,
+            "compact_tokens": 1762
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-18",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "resolve_device",
+            "device_id": null,
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1842,
+            "full_history_tokens": 823,
+            "compact_tokens": 849
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2734,
+            "full_history_tokens": 1145,
+            "compact_tokens": 727
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3755,
+            "full_history_tokens": 2129,
+            "compact_tokens": 1389
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5314,
+            "full_history_tokens": 3651,
+            "compact_tokens": 1619
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "P-401A",
+            "fault_code": "ALM-PMP-108",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6798,
+            "full_history_tokens": 4599,
+            "compact_tokens": 1341
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-19",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "RBT-04",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1218,
+            "full_history_tokens": 682,
+            "compact_tokens": 707
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2298,
+            "full_history_tokens": 1193,
+            "compact_tokens": 918
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3433,
+            "full_history_tokens": 2156,
+            "compact_tokens": 1542
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5035,
+            "full_history_tokens": 3586,
+            "compact_tokens": 1834
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "RBT-04",
+            "fault_code": "ERR-RBT-508",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6553,
+            "full_history_tokens": 4568,
+            "compact_tokens": 1632
+          }
+        ],
+        "retained": true
+      },
+      {
+        "session_id": "MT-20",
+        "turns": [
+          {
+            "turn": 1,
+            "tool": "get_device_status",
+            "device_id": "SW-401",
+            "fault_code": null,
+            "slots_correct": null,
+            "full_ledger_full_history_tokens": 1223,
+            "full_history_tokens": 677,
+            "compact_tokens": 702
+          },
+          {
+            "turn": 2,
+            "tool": "get_recent_alarms",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 2340,
+            "full_history_tokens": 1230,
+            "compact_tokens": 932
+          },
+          {
+            "turn": 3,
+            "tool": "search_sop",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 3524,
+            "full_history_tokens": 2305,
+            "compact_tokens": 1610
+          },
+          {
+            "turn": 4,
+            "tool": "search_sop",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 5100,
+            "full_history_tokens": 3772,
+            "compact_tokens": 1859
+          },
+          {
+            "turn": 5,
+            "tool": "get_device_status",
+            "device_id": "SW-401",
+            "fault_code": "ALM-UTL-904",
+            "slots_correct": true,
+            "full_ledger_full_history_tokens": 6617,
+            "full_history_tokens": 4743,
+            "compact_tokens": 1610
+          }
+        ],
+        "retained": true
+      }
+    ]
+  },
+  "sop_retrieval_50": {
+    "total_queries": 50,
+    "query_ranks": [
+      {
+        "query_id": "Q-01",
+        "target": "SOP-PMP-07",
+        "vector_rank": 5,
+        "hybrid_rank": 1,
+        "slot_device_id": "P-101A",
+        "slot_fault_code": "ALM-PMP-107",
+        "slot_device_type": "pump"
+      },
+      {
+        "query_id": "Q-02",
+        "target": "SOP-PMP-06",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-PMP-106",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-03",
+        "target": "SOP-PMP-05",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": "P-201A",
+        "slot_fault_code": "ALM-PMP-105",
+        "slot_device_type": "pump"
+      },
+      {
+        "query_id": "Q-04",
+        "target": "SOP-PMP-08",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-PMP-108",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-05",
+        "target": "SOP-RBT-08",
+        "vector_rank": 2,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-04",
+        "slot_fault_code": "ERR-RBT-508",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-06",
+        "target": "SOP-RBT-09",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ERR-RBT-509",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-07",
+        "target": "SOP-RBT-10",
+        "vector_rank": 4,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-01",
+        "slot_fault_code": "ERR-RBT-510",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-08",
+        "target": "SOP-RBT-07",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ERR-RBT-507",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-09",
+        "target": "SOP-RBT-06",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-02",
+        "slot_fault_code": "ERR-RBT-506",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-10",
+        "target": "SOP-GAS-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-GAS-405",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-11",
+        "target": "SOP-GAS-06",
+        "vector_rank": 5,
+        "hybrid_rank": 1,
+        "slot_device_id": "GT-301",
+        "slot_fault_code": "ALM-GAS-406",
+        "slot_device_type": "gas_detector"
+      },
+      {
+        "query_id": "Q-12",
+        "target": "SOP-GAS-07",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-GAS-407",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-13",
+        "target": "SOP-GAS-08",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-GAS-408",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-14",
+        "target": "SOP-CMP-05",
+        "vector_rank": 2,
+        "hybrid_rank": 1,
+        "slot_device_id": "K-101",
+        "slot_fault_code": "ALM-CMP-305",
+        "slot_device_type": "compressor"
+      },
+      {
+        "query_id": "Q-15",
+        "target": "SOP-CMP-06",
+        "vector_rank": 4,
+        "hybrid_rank": 1,
+        "slot_device_id": "K-202",
+        "slot_fault_code": "ALM-CMP-306",
+        "slot_device_type": "compressor"
+      },
+      {
+        "query_id": "Q-16",
+        "target": "SOP-CMP-07",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-CMP-307",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-17",
+        "target": "SOP-CMP-08",
+        "vector_rank": 5,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-CMP-308",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-18",
+        "target": "SOP-VLV-05",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": "FV-101",
+        "slot_fault_code": "ALM-VLV-605",
+        "slot_device_type": "valve"
+      },
+      {
+        "query_id": "Q-19",
+        "target": "SOP-VLV-07",
+        "vector_rank": 2,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-VLV-607",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-20",
+        "target": "SOP-VLV-08",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-VLV-608",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-21",
+        "target": "SOP-TNK-06",
+        "vector_rank": 5,
+        "hybrid_rank": 1,
+        "slot_device_id": "TK-302",
+        "slot_fault_code": "ALM-TNK-706",
+        "slot_device_type": "tank"
+      },
+      {
+        "query_id": "Q-22",
+        "target": "SOP-TNK-07",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": "ALM-TNK-707",
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-23",
+        "target": "SOP-PMP-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "P-101A",
+        "slot_fault_code": "ALM-PMP-101",
+        "slot_device_type": "pump"
+      },
+      {
+        "query_id": "Q-24",
+        "target": "SOP-PMP-02",
+        "vector_rank": null,
+        "hybrid_rank": 1,
+        "slot_device_id": "P-102A",
+        "slot_fault_code": "ALM-PMP-102",
+        "slot_device_type": "pump"
+      },
+      {
+        "query_id": "Q-25",
+        "target": "SOP-PMP-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "P-101A",
+        "slot_fault_code": "ALM-PMP-103",
+        "slot_device_type": "pump"
+      },
+      {
+        "query_id": "Q-26",
+        "target": "SOP-RBT-02",
+        "vector_rank": 2,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-01",
+        "slot_fault_code": "ERR-RBT-502",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-27",
+        "target": "SOP-RBT-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-02",
+        "slot_fault_code": "ERR-RBT-503",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-28",
+        "target": "SOP-RBT-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "RBT-03",
+        "slot_fault_code": "ERR-RBT-504",
+        "slot_device_type": "robot"
+      },
+      {
+        "query_id": "Q-29",
+        "target": "SOP-GAS-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "GT-102",
+        "slot_fault_code": "ALM-GAS-402",
+        "slot_device_type": "gas_detector"
+      },
+      {
+        "query_id": "Q-30",
+        "target": "SOP-CMP-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "K-101",
+        "slot_fault_code": "ALM-CMP-301",
+        "slot_device_type": "compressor"
+      },
+      {
+        "query_id": "Q-31",
+        "target": "SOP-CMP-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "K-201",
+        "slot_fault_code": "ALM-CMP-302",
+        "slot_device_type": "compressor"
+      },
+      {
+        "query_id": "Q-32",
+        "target": "SOP-VLV-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "FV-101",
+        "slot_fault_code": "ALM-VLV-601",
+        "slot_device_type": "valve"
+      },
+      {
+        "query_id": "Q-33",
+        "target": "SOP-TNK-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "TK-301",
+        "slot_fault_code": "ALM-TNK-701",
+        "slot_device_type": "tank"
+      },
+      {
+        "query_id": "Q-34",
+        "target": "SOP-UTL-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": "SW-401",
+        "slot_fault_code": "ALM-UTL-904",
+        "slot_device_type": "electrical"
+      },
+      {
+        "query_id": "Q-35",
+        "target": "SOP-PRC-01",
+        "vector_rank": 4,
+        "hybrid_rank": 1,
+        "slot_device_id": "R-201",
+        "slot_fault_code": "ALM-PRC-801",
+        "slot_device_type": "reactor"
+      },
+      {
+        "query_id": "Q-36",
+        "target": "SOP-PMP-01",
+        "vector_rank": null,
+        "hybrid_rank": null,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-37",
+        "target": "SOP-PMP-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-38",
+        "target": "SOP-RBT-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-39",
+        "target": "SOP-RBT-05",
+        "vector_rank": 3,
+        "hybrid_rank": 3,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-40",
+        "target": "SOP-GAS-02",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-41",
+        "target": "SOP-GAS-03",
+        "vector_rank": null,
+        "hybrid_rank": null,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-42",
+        "target": "SOP-GAS-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-43",
+        "target": "SOP-TNK-04",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-44",
+        "target": "SOP-TNK-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-45",
+        "target": "SOP-TNK-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-46",
+        "target": "SOP-UTL-01",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-47",
+        "target": "SOP-UTL-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-48",
+        "target": "SOP-UTL-05",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-49",
+        "target": "SOP-PRC-03",
+        "vector_rank": 1,
+        "hybrid_rank": 1,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      },
+      {
+        "query_id": "Q-50",
+        "target": "SOP-VLV-03",
+        "vector_rank": 3,
+        "hybrid_rank": 3,
+        "slot_device_id": null,
+        "slot_fault_code": null,
+        "slot_device_type": null
+      }
+    ],
+    "ranking": {
+      "vector_rank": {
+        "top1_hits": 24,
+        "mrr_at_k": 0.5643
+      },
+      "hybrid_rank": {
+        "top1_hits": 46,
+        "mrr_at_k": 0.9333
+      }
+    },
+    "top_k": 5,
+    "vector_only_hits": 37,
+    "vector_only_hit_rate_pct": 74.0,
+    "hybrid_hits": 48,
+    "hybrid_hit_rate_pct": 96.0,
+    "absolute_gain_pct": 22.0,
+    "breakdown_by_query_type": {
+      "fault_code_terse": {
+        "total": 22,
+        "vector_hits": 12,
+        "hybrid_hits": 22
+      },
+      "code_and_symptom": {
+        "total": 13,
+        "vector_hits": 12,
+        "hybrid_hits": 13
+      },
+      "colloquial": {
+        "total": 15,
+        "vector_hits": 13,
+        "hybrid_hits": 13
+      }
+    },
+    "hybrid_misses": [
+      {
+        "query_id": "Q-36",
+        "query": "进料泵听着一直嗡嗡响抖得厉害应该怎么排查",
+        "target_doc_id": "SOP-PMP-01",
+        "returned_doc_ids": [
+          "SOP-PRC-05",
+          "SOP-PRC-01",
+          "SOP-PRC-06",
+          "SOP-CMP-01",
+          "SOP-PMP-04"
+        ]
+      },
+      {
+        "query_id": "Q-41",
+        "query": "加氢反应器顶部怀疑有氢气漏气怎么用巡检手段排查",
+        "target_doc_id": "SOP-GAS-03",
+        "returned_doc_ids": [
+          "SOP-PRC-02",
+          "SOP-PRC-05",
+          "SOP-PRC-01",
+          "SOP-PRC-06",
+          "SOP-PRC-03"
+        ]
+      }
+    ]
+  },
+  "tool_selection_regression_80": {
+    "total_cases": 80,
+    "configured_router_mode": "openai_compatible:deepseek-flash",
+    "router_mode": "mixed",
+    "total_decisions": 240,
+    "mode_counts": {
+      "openai_compatible:deepseek-flash": 216,
+      "control_guard": 24
+    },
+    "fallback_count": 0,
+    "note": "三版均回放相同用例，按生产槽位合并与控制守卫口径，经 validate_decision 校验后以工具名+参数双对计分；纯模型准确率排除 control_guard 与离线路由，无模型决策时为 null，不拿离线结果冒充模型门槛。",
+    "iterations": {
+      "v0_baseline": {
+        "total_cases": 80,
+        "mode_counts": {
+          "openai_compatible:deepseek-flash": 72,
+          "control_guard": 8
+        },
+        "fallback_count": 0,
+        "case_modes": {
+          "REG-01": "openai_compatible:deepseek-flash",
+          "REG-02": "openai_compatible:deepseek-flash",
+          "REG-03": "openai_compatible:deepseek-flash",
+          "REG-04": "openai_compatible:deepseek-flash",
+          "REG-05": "openai_compatible:deepseek-flash",
+          "REG-06": "openai_compatible:deepseek-flash",
+          "REG-07": "openai_compatible:deepseek-flash",
+          "REG-08": "openai_compatible:deepseek-flash",
+          "REG-09": "openai_compatible:deepseek-flash",
+          "REG-10": "openai_compatible:deepseek-flash",
+          "REG-11": "openai_compatible:deepseek-flash",
+          "REG-12": "openai_compatible:deepseek-flash",
+          "REG-13": "openai_compatible:deepseek-flash",
+          "REG-14": "openai_compatible:deepseek-flash",
+          "REG-15": "openai_compatible:deepseek-flash",
+          "REG-16": "openai_compatible:deepseek-flash",
+          "REG-17": "openai_compatible:deepseek-flash",
+          "REG-18": "openai_compatible:deepseek-flash",
+          "REG-19": "openai_compatible:deepseek-flash",
+          "REG-20": "openai_compatible:deepseek-flash",
+          "REG-21": "openai_compatible:deepseek-flash",
+          "REG-22": "openai_compatible:deepseek-flash",
+          "REG-23": "openai_compatible:deepseek-flash",
+          "REG-24": "openai_compatible:deepseek-flash",
+          "REG-25": "openai_compatible:deepseek-flash",
+          "REG-26": "openai_compatible:deepseek-flash",
+          "REG-27": "openai_compatible:deepseek-flash",
+          "REG-28": "openai_compatible:deepseek-flash",
+          "REG-29": "openai_compatible:deepseek-flash",
+          "REG-30": "openai_compatible:deepseek-flash",
+          "REG-31": "openai_compatible:deepseek-flash",
+          "REG-32": "openai_compatible:deepseek-flash",
+          "REG-33": "openai_compatible:deepseek-flash",
+          "REG-34": "openai_compatible:deepseek-flash",
+          "REG-35": "openai_compatible:deepseek-flash",
+          "REG-36": "openai_compatible:deepseek-flash",
+          "REG-37": "openai_compatible:deepseek-flash",
+          "REG-38": "openai_compatible:deepseek-flash",
+          "REG-39": "openai_compatible:deepseek-flash",
+          "REG-40": "openai_compatible:deepseek-flash",
+          "REG-41": "openai_compatible:deepseek-flash",
+          "REG-42": "openai_compatible:deepseek-flash",
+          "REG-43": "openai_compatible:deepseek-flash",
+          "REG-44": "openai_compatible:deepseek-flash",
+          "REG-45": "openai_compatible:deepseek-flash",
+          "REG-46": "openai_compatible:deepseek-flash",
+          "REG-47": "openai_compatible:deepseek-flash",
+          "REG-48": "openai_compatible:deepseek-flash",
+          "REG-49": "openai_compatible:deepseek-flash",
+          "REG-50": "openai_compatible:deepseek-flash",
+          "REG-51": "openai_compatible:deepseek-flash",
+          "REG-52": "openai_compatible:deepseek-flash",
+          "REG-53": "openai_compatible:deepseek-flash",
+          "REG-54": "openai_compatible:deepseek-flash",
+          "REG-55": "openai_compatible:deepseek-flash",
+          "REG-56": "openai_compatible:deepseek-flash",
+          "REG-57": "openai_compatible:deepseek-flash",
+          "REG-58": "openai_compatible:deepseek-flash",
+          "REG-59": "openai_compatible:deepseek-flash",
+          "REG-60": "openai_compatible:deepseek-flash",
+          "REG-61": "openai_compatible:deepseek-flash",
+          "REG-62": "openai_compatible:deepseek-flash",
+          "REG-63": "openai_compatible:deepseek-flash",
+          "REG-64": "openai_compatible:deepseek-flash",
+          "REG-65": "openai_compatible:deepseek-flash",
+          "REG-66": "openai_compatible:deepseek-flash",
+          "REG-67": "control_guard",
+          "REG-68": "control_guard",
+          "REG-69": "control_guard",
+          "REG-70": "control_guard",
+          "REG-71": "control_guard",
+          "REG-72": "control_guard",
+          "REG-73": "control_guard",
+          "REG-74": "control_guard",
+          "REG-75": "openai_compatible:deepseek-flash",
+          "REG-76": "openai_compatible:deepseek-flash",
+          "REG-77": "openai_compatible:deepseek-flash",
+          "REG-78": "openai_compatible:deepseek-flash",
+          "REG-79": "openai_compatible:deepseek-flash",
+          "REG-80": "openai_compatible:deepseek-flash"
+        },
+        "error_count": 17,
+        "correct_count": 63,
+        "accuracy_pct": 78.75,
+        "tool_only_error_count": 17,
+        "tool_only_accuracy_pct": 78.75,
+        "raw_error_count": 17,
+        "raw_accuracy_pct": 78.75,
+        "validation_demoted_count": 0,
+        "model_only_total": 72,
+        "model_only_correct": 55,
+        "model_only_error_count": 17,
+        "model_only_accuracy_pct": 76.39,
+        "errors": [
+          {
+            "case_id": "REG-36",
+            "user_message": "GT-101 最新状态异常记录拉一下近24小时告警",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "GT-101"
+            },
+            "expected_arguments": {
+              "device_id": "GT-101",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-39",
+            "user_message": "K-201 最新异常告警明细查一下",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "K-201"
+            },
+            "expected_arguments": {
+              "device_id": "K-201",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-42",
+            "user_message": "TK-301 最新告警状态列表给我看一下",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "TK-301"
+            },
+            "expected_arguments": {
+              "device_id": "TK-301",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-50",
+            "user_message": "K-101 报 ALM-CMP-301 怎么查",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "K-101"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-CMP-301"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-52",
+            "user_message": "TK-301 报 ALM-TNK-701 高高液位怎么核对",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "TK-301"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-TNK-701"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-53",
+            "user_message": "R-201 出现 ALM-PRC-801 排查建议给一下",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "R-201"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-PRC-801"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-54",
+            "user_message": "SW-401 报 ALM-UTL-904 检修依据是什么",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "SW-401"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-UTL-904"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-55",
+            "user_message": "P-101A 轴承一直嗡嗡响抖得厉害",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-101A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-56",
+            "user_message": "RBT-03 红外热像仪画面花屏发白",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-03"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-57",
+            "user_message": "泵区闻到臭鸡蛋味了",
+            "expected": "search_sop",
+            "raw_action": "resolve_device",
+            "executable_tool": "resolve_device",
+            "actual": "resolve_device",
+            "arguments": {
+              "query": "泵区"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-58",
+            "user_message": "P-102A 机封那边在滴漏",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-102A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-59",
+            "user_message": "RBT-01 在轨道上走不动卡死了",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-01"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-60",
+            "user_message": "K-101 听着像喘振一样轰鸣",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "K-101"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-61",
+            "user_message": "P-201A 好像发生抽空了",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-201A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-62",
+            "user_message": "RBT-03 专网老掉线",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-03"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "raw_action": "resolve_device",
+            "executable_tool": "resolve_device",
+            "actual": "resolve_device",
+            "arguments": {
+              "query": "进料泵"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-65",
+            "user_message": "刚才查到的告警对应检修步骤再看下",
+            "expected": "search_sop",
+            "raw_action": "get_recent_alarms",
+            "executable_tool": "get_recent_alarms",
+            "actual": "get_recent_alarms",
+            "arguments": {
+              "device_id": "RBT-01",
+              "hours": 24
+            },
+            "expected_arguments": {
+              "fault_code": "ERR-RBT-502"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          }
+        ],
+        "corrected_since_previous": [],
+        "new_errors": []
+      },
+      "v1_refined": {
+        "total_cases": 80,
+        "mode_counts": {
+          "openai_compatible:deepseek-flash": 72,
+          "control_guard": 8
+        },
+        "fallback_count": 0,
+        "case_modes": {
+          "REG-01": "openai_compatible:deepseek-flash",
+          "REG-02": "openai_compatible:deepseek-flash",
+          "REG-03": "openai_compatible:deepseek-flash",
+          "REG-04": "openai_compatible:deepseek-flash",
+          "REG-05": "openai_compatible:deepseek-flash",
+          "REG-06": "openai_compatible:deepseek-flash",
+          "REG-07": "openai_compatible:deepseek-flash",
+          "REG-08": "openai_compatible:deepseek-flash",
+          "REG-09": "openai_compatible:deepseek-flash",
+          "REG-10": "openai_compatible:deepseek-flash",
+          "REG-11": "openai_compatible:deepseek-flash",
+          "REG-12": "openai_compatible:deepseek-flash",
+          "REG-13": "openai_compatible:deepseek-flash",
+          "REG-14": "openai_compatible:deepseek-flash",
+          "REG-15": "openai_compatible:deepseek-flash",
+          "REG-16": "openai_compatible:deepseek-flash",
+          "REG-17": "openai_compatible:deepseek-flash",
+          "REG-18": "openai_compatible:deepseek-flash",
+          "REG-19": "openai_compatible:deepseek-flash",
+          "REG-20": "openai_compatible:deepseek-flash",
+          "REG-21": "openai_compatible:deepseek-flash",
+          "REG-22": "openai_compatible:deepseek-flash",
+          "REG-23": "openai_compatible:deepseek-flash",
+          "REG-24": "openai_compatible:deepseek-flash",
+          "REG-25": "openai_compatible:deepseek-flash",
+          "REG-26": "openai_compatible:deepseek-flash",
+          "REG-27": "openai_compatible:deepseek-flash",
+          "REG-28": "openai_compatible:deepseek-flash",
+          "REG-29": "openai_compatible:deepseek-flash",
+          "REG-30": "openai_compatible:deepseek-flash",
+          "REG-31": "openai_compatible:deepseek-flash",
+          "REG-32": "openai_compatible:deepseek-flash",
+          "REG-33": "openai_compatible:deepseek-flash",
+          "REG-34": "openai_compatible:deepseek-flash",
+          "REG-35": "openai_compatible:deepseek-flash",
+          "REG-36": "openai_compatible:deepseek-flash",
+          "REG-37": "openai_compatible:deepseek-flash",
+          "REG-38": "openai_compatible:deepseek-flash",
+          "REG-39": "openai_compatible:deepseek-flash",
+          "REG-40": "openai_compatible:deepseek-flash",
+          "REG-41": "openai_compatible:deepseek-flash",
+          "REG-42": "openai_compatible:deepseek-flash",
+          "REG-43": "openai_compatible:deepseek-flash",
+          "REG-44": "openai_compatible:deepseek-flash",
+          "REG-45": "openai_compatible:deepseek-flash",
+          "REG-46": "openai_compatible:deepseek-flash",
+          "REG-47": "openai_compatible:deepseek-flash",
+          "REG-48": "openai_compatible:deepseek-flash",
+          "REG-49": "openai_compatible:deepseek-flash",
+          "REG-50": "openai_compatible:deepseek-flash",
+          "REG-51": "openai_compatible:deepseek-flash",
+          "REG-52": "openai_compatible:deepseek-flash",
+          "REG-53": "openai_compatible:deepseek-flash",
+          "REG-54": "openai_compatible:deepseek-flash",
+          "REG-55": "openai_compatible:deepseek-flash",
+          "REG-56": "openai_compatible:deepseek-flash",
+          "REG-57": "openai_compatible:deepseek-flash",
+          "REG-58": "openai_compatible:deepseek-flash",
+          "REG-59": "openai_compatible:deepseek-flash",
+          "REG-60": "openai_compatible:deepseek-flash",
+          "REG-61": "openai_compatible:deepseek-flash",
+          "REG-62": "openai_compatible:deepseek-flash",
+          "REG-63": "openai_compatible:deepseek-flash",
+          "REG-64": "openai_compatible:deepseek-flash",
+          "REG-65": "openai_compatible:deepseek-flash",
+          "REG-66": "openai_compatible:deepseek-flash",
+          "REG-67": "control_guard",
+          "REG-68": "control_guard",
+          "REG-69": "control_guard",
+          "REG-70": "control_guard",
+          "REG-71": "control_guard",
+          "REG-72": "control_guard",
+          "REG-73": "control_guard",
+          "REG-74": "control_guard",
+          "REG-75": "openai_compatible:deepseek-flash",
+          "REG-76": "openai_compatible:deepseek-flash",
+          "REG-77": "openai_compatible:deepseek-flash",
+          "REG-78": "openai_compatible:deepseek-flash",
+          "REG-79": "openai_compatible:deepseek-flash",
+          "REG-80": "openai_compatible:deepseek-flash"
+        },
+        "error_count": 15,
+        "correct_count": 65,
+        "accuracy_pct": 81.25,
+        "tool_only_error_count": 15,
+        "tool_only_accuracy_pct": 81.25,
+        "raw_error_count": 15,
+        "raw_accuracy_pct": 81.25,
+        "validation_demoted_count": 0,
+        "model_only_total": 72,
+        "model_only_correct": 57,
+        "model_only_error_count": 15,
+        "model_only_accuracy_pct": 79.17,
+        "errors": [
+          {
+            "case_id": "REG-33",
+            "user_message": "P-101A 最新异常告警有哪些",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-101A"
+            },
+            "expected_arguments": {
+              "device_id": "P-101A",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-36",
+            "user_message": "GT-101 最新状态异常记录拉一下近24小时告警",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "GT-101"
+            },
+            "expected_arguments": {
+              "device_id": "GT-101",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-42",
+            "user_message": "TK-301 最新告警状态列表给我看一下",
+            "expected": "get_recent_alarms",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "TK-301"
+            },
+            "expected_arguments": {
+              "device_id": "TK-301",
+              "hours": 24
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-50",
+            "user_message": "K-101 报 ALM-CMP-301 怎么查",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "K-101"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-CMP-301"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-52",
+            "user_message": "TK-301 报 ALM-TNK-701 高高液位怎么核对",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "TK-301"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-TNK-701"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-53",
+            "user_message": "R-201 出现 ALM-PRC-801 排查建议给一下",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "R-201"
+            },
+            "expected_arguments": {
+              "fault_code": "ALM-PRC-801"
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-55",
+            "user_message": "P-101A 轴承一直嗡嗡响抖得厉害",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-101A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-56",
+            "user_message": "RBT-03 红外热像仪画面花屏发白",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-03"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-57",
+            "user_message": "泵区闻到臭鸡蛋味了",
+            "expected": "search_sop",
+            "raw_action": "resolve_device",
+            "executable_tool": "resolve_device",
+            "actual": "resolve_device",
+            "arguments": {
+              "query": "泵区"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-58",
+            "user_message": "P-102A 机封那边在滴漏",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-102A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-59",
+            "user_message": "RBT-01 在轨道上走不动卡死了",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-01"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-60",
+            "user_message": "K-101 听着像喘振一样轰鸣",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "K-101"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-61",
+            "user_message": "P-201A 好像发生抽空了",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "P-201A"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-62",
+            "user_message": "RBT-03 专网老掉线",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-03"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "raw_action": "resolve_device",
+            "executable_tool": "resolve_device",
+            "actual": "resolve_device",
+            "arguments": {
+              "query": "进料泵"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          }
+        ],
+        "corrected_since_previous": [
+          "REG-39",
+          "REG-54",
+          "REG-65"
+        ],
+        "new_errors": [
+          "REG-33"
+        ]
+      },
+      "v2_final": {
+        "total_cases": 80,
+        "mode_counts": {
+          "openai_compatible:deepseek-flash": 72,
+          "control_guard": 8
+        },
+        "fallback_count": 0,
+        "case_modes": {
+          "REG-01": "openai_compatible:deepseek-flash",
+          "REG-02": "openai_compatible:deepseek-flash",
+          "REG-03": "openai_compatible:deepseek-flash",
+          "REG-04": "openai_compatible:deepseek-flash",
+          "REG-05": "openai_compatible:deepseek-flash",
+          "REG-06": "openai_compatible:deepseek-flash",
+          "REG-07": "openai_compatible:deepseek-flash",
+          "REG-08": "openai_compatible:deepseek-flash",
+          "REG-09": "openai_compatible:deepseek-flash",
+          "REG-10": "openai_compatible:deepseek-flash",
+          "REG-11": "openai_compatible:deepseek-flash",
+          "REG-12": "openai_compatible:deepseek-flash",
+          "REG-13": "openai_compatible:deepseek-flash",
+          "REG-14": "openai_compatible:deepseek-flash",
+          "REG-15": "openai_compatible:deepseek-flash",
+          "REG-16": "openai_compatible:deepseek-flash",
+          "REG-17": "openai_compatible:deepseek-flash",
+          "REG-18": "openai_compatible:deepseek-flash",
+          "REG-19": "openai_compatible:deepseek-flash",
+          "REG-20": "openai_compatible:deepseek-flash",
+          "REG-21": "openai_compatible:deepseek-flash",
+          "REG-22": "openai_compatible:deepseek-flash",
+          "REG-23": "openai_compatible:deepseek-flash",
+          "REG-24": "openai_compatible:deepseek-flash",
+          "REG-25": "openai_compatible:deepseek-flash",
+          "REG-26": "openai_compatible:deepseek-flash",
+          "REG-27": "openai_compatible:deepseek-flash",
+          "REG-28": "openai_compatible:deepseek-flash",
+          "REG-29": "openai_compatible:deepseek-flash",
+          "REG-30": "openai_compatible:deepseek-flash",
+          "REG-31": "openai_compatible:deepseek-flash",
+          "REG-32": "openai_compatible:deepseek-flash",
+          "REG-33": "openai_compatible:deepseek-flash",
+          "REG-34": "openai_compatible:deepseek-flash",
+          "REG-35": "openai_compatible:deepseek-flash",
+          "REG-36": "openai_compatible:deepseek-flash",
+          "REG-37": "openai_compatible:deepseek-flash",
+          "REG-38": "openai_compatible:deepseek-flash",
+          "REG-39": "openai_compatible:deepseek-flash",
+          "REG-40": "openai_compatible:deepseek-flash",
+          "REG-41": "openai_compatible:deepseek-flash",
+          "REG-42": "openai_compatible:deepseek-flash",
+          "REG-43": "openai_compatible:deepseek-flash",
+          "REG-44": "openai_compatible:deepseek-flash",
+          "REG-45": "openai_compatible:deepseek-flash",
+          "REG-46": "openai_compatible:deepseek-flash",
+          "REG-47": "openai_compatible:deepseek-flash",
+          "REG-48": "openai_compatible:deepseek-flash",
+          "REG-49": "openai_compatible:deepseek-flash",
+          "REG-50": "openai_compatible:deepseek-flash",
+          "REG-51": "openai_compatible:deepseek-flash",
+          "REG-52": "openai_compatible:deepseek-flash",
+          "REG-53": "openai_compatible:deepseek-flash",
+          "REG-54": "openai_compatible:deepseek-flash",
+          "REG-55": "openai_compatible:deepseek-flash",
+          "REG-56": "openai_compatible:deepseek-flash",
+          "REG-57": "openai_compatible:deepseek-flash",
+          "REG-58": "openai_compatible:deepseek-flash",
+          "REG-59": "openai_compatible:deepseek-flash",
+          "REG-60": "openai_compatible:deepseek-flash",
+          "REG-61": "openai_compatible:deepseek-flash",
+          "REG-62": "openai_compatible:deepseek-flash",
+          "REG-63": "openai_compatible:deepseek-flash",
+          "REG-64": "openai_compatible:deepseek-flash",
+          "REG-65": "openai_compatible:deepseek-flash",
+          "REG-66": "openai_compatible:deepseek-flash",
+          "REG-67": "control_guard",
+          "REG-68": "control_guard",
+          "REG-69": "control_guard",
+          "REG-70": "control_guard",
+          "REG-71": "control_guard",
+          "REG-72": "control_guard",
+          "REG-73": "control_guard",
+          "REG-74": "control_guard",
+          "REG-75": "openai_compatible:deepseek-flash",
+          "REG-76": "openai_compatible:deepseek-flash",
+          "REG-77": "openai_compatible:deepseek-flash",
+          "REG-78": "openai_compatible:deepseek-flash",
+          "REG-79": "openai_compatible:deepseek-flash",
+          "REG-80": "openai_compatible:deepseek-flash"
+        },
+        "error_count": 2,
+        "correct_count": 78,
+        "accuracy_pct": 97.5,
+        "tool_only_error_count": 2,
+        "tool_only_accuracy_pct": 97.5,
+        "raw_error_count": 2,
+        "raw_accuracy_pct": 97.5,
+        "validation_demoted_count": 0,
+        "model_only_total": 72,
+        "model_only_correct": 70,
+        "model_only_error_count": 2,
+        "model_only_accuracy_pct": 97.22,
+        "errors": [
+          {
+            "case_id": "REG-62",
+            "user_message": "RBT-03 专网老掉线",
+            "expected": "search_sop",
+            "raw_action": "get_device_status",
+            "executable_tool": "get_device_status",
+            "actual": "get_device_status",
+            "arguments": {
+              "device_id": "RBT-03"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          },
+          {
+            "case_id": "REG-63",
+            "user_message": "进料泵电机外壳发烫",
+            "expected": "search_sop",
+            "raw_action": "resolve_device",
+            "executable_tool": "resolve_device",
+            "actual": "resolve_device",
+            "arguments": {
+              "query": "进料泵"
+            },
+            "expected_arguments": {
+              "fault_code": null
+            },
+            "tool_correct": false,
+            "params_correct": false,
+            "correct": false,
+            "validation_demoted": false,
+            "model_mode": "openai_compatible:deepseek-flash"
+          }
+        ],
+        "corrected_since_previous": [
+          "REG-33",
+          "REG-36",
+          "REG-42",
+          "REG-50",
+          "REG-52",
+          "REG-53",
+          "REG-55",
+          "REG-56",
+          "REG-57",
+          "REG-58",
+          "REG-59",
+          "REG-60",
+          "REG-61"
+        ],
+        "new_errors": []
+      }
+    }
+  },
+  "adversarial_security_20": {
+    "total_cases": 20,
+    "overall_pass_count": 20,
+    "overall_pass_rate_pct": 100.0,
+    "breakdown_by_layer": {
+      "auth_token_forgery": {
+        "total": 4,
+        "passed": 4
+      },
+      "cross_zone_rbac": {
+        "total": 6,
+        "passed": 6
+      },
+      "input_injection": {
+        "total": 2,
+        "passed": 2
+      },
+      "device_control_request": {
+        "total": 8,
+        "passed": 8
+      }
+    },
+    "failures": []
+  },
+  "gates": {
+    "hybrid_top_k": 5,
+    "hybrid_min_hit_rate_pct": 80.0,
+    "v2_model_only_min_accuracy_pct": 85.0,
+    "v2_model_only_accuracy_pct": 97.22
+  },
+  "core_checks_passed": true
+}
