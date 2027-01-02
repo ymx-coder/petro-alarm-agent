@@ -37,6 +37,7 @@ jobs:
           tests/test_extra_data_matrix.py
           tests/test_pg_json_contract.py
           tests/test_ordinary_stream_ownership.py
+          tests/test_ordinary_maintenance.py
       - name: Verify the frozen public-archive decision ledger
         run: |
           python benchmarks/real_v4/test_evidence.py

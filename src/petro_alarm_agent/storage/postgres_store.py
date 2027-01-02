@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from threading import Lock
 from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from petro_alarm_agent.adapters.embeddings import EmbeddingClient
 from petro_alarm_agent.exceptions import StorageError
@@ -54,21 +58,76 @@ class PostgresRepository(PetroRepository):
     def __init__(self, database_url: str, embedding_client: EmbeddingClient) -> None:
         self.database_url = database_url
         self._index = SOPIndex(embedding_client)
+        self._pool_lock = Lock()
+        self._pool: ConnectionPool | None = None
+        self._closed = False
 
-    def _connect(self, *, seed: bool = False, long: bool = False) -> psycopg.Connection[dict[str, Any]]:
+    def _read_pool(self) -> ConnectionPool:
+        with self._pool_lock:
+            if self._closed:
+                raise StorageError("PostgreSQL repository is closed")
+            if self._pool is None:
+                pool = ConnectionPool(
+                    self.database_url,
+                    kwargs={
+                        "row_factory": dict_row,
+                        "connect_timeout": 3,
+                        "options": "-c statement_timeout=5000 -c default_transaction_read_only=on",
+                    },
+                    min_size=0,
+                    max_size=8,
+                    timeout=3,
+                    open=False,
+                )
+                try:
+                    pool.open()
+                except BaseException:
+                    pool.close()
+                    raise
+                self._pool = pool
+            return self._pool
+
+    def close(self) -> None:
+        """Release idle sessions; borrowed sessions are discarded on return."""
+        with self._pool_lock:
+            self._closed = True
+            pool, self._pool = self._pool, None
+        if pool is not None:
+            pool.close()
+
+    @contextmanager
+    def _connect(
+        self, *, seed: bool = False, long: bool = False
+    ) -> Iterator[psycopg.Connection[dict[str, Any]]]:
+        # Bootstrap is infrequent and must never reuse a read-only pooled session.
+        if seed:
+            try:
+                conn = psycopg.connect(
+                    self.database_url,
+                    row_factory=dict_row,
+                    connect_timeout=3,
+                    options=f"-c statement_timeout={30000 if long else 5000}",
+                )
+            except Exception as exc:
+                raise StorageError("无法连接 PostgreSQL 数据库，请检查服务与连接配置。") from exc
+            with conn:
+                yield conn
+            return
+
         try:
-            # 服务请求仅允许读事务。初始化必须在独立入口显式选择写连接。
-            options = f"-c statement_timeout={30000 if long else 5000}"
-            if not seed:
-                options += " -c default_transaction_read_only=on"
-            return psycopg.connect(
-                self.database_url,
-                row_factory=dict_row,
-                connect_timeout=3,
-                options=options,
-            )
+            pool = self._read_pool()
+            conn = pool.getconn()
         except Exception as exc:
             raise StorageError("无法连接 PostgreSQL 数据库，请检查服务与连接配置。") from exc
+        try:
+            # Connection context commits/rolls back; pool.putconn() returns the
+            # idle session. SET LOCAL expires with the current transaction.
+            with conn:
+                if long:
+                    conn.execute("SET LOCAL statement_timeout = 30000")
+                yield conn
+        finally:
+            pool.putconn(conn)
 
     def ping(self) -> bool:
         try:

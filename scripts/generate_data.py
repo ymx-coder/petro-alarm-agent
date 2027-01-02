@@ -157,7 +157,10 @@ def generate_all(output_dir: Path, *, load_postgres: bool = False) -> dict[str, 
         repo = PostgresRepository(settings.database_url, embedding)
     else:
         repo = OfflineSQLiteRepository(output_dir / "petro_alarm.sqlite3", embedding)
-    repo.seed_data(devices=devices, alarms=alarms, sops=sops)
+    try:
+        repo.seed_data(devices=devices, alarms=alarms, sops=sops)
+    finally:
+        repo.close()
     return {name: len(rows) for name, rows in fixtures.items()}
 
 

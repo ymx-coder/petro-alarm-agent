@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+_MAX_EVENTS = 200000
+
 
 def _safe_details(raw: Any) -> dict[str, Any]:
     try:
@@ -31,7 +33,6 @@ class AuditStore:
         conn = sqlite3.connect(self.db_path)
         try:
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
         except BaseException:
             # A failed or interrupted setup must close the connection.
@@ -41,6 +42,8 @@ class AuditStore:
 
     def _init_schema(self) -> None:
         with closing(self._connect()) as conn, conn:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("BEGIN IMMEDIATE")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS audit_events (
@@ -64,6 +67,29 @@ class AuditStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_audit_type ON audit_events(event_type, created_at DESC)"
             )
+            # The first migration counts existing rows once. Subsequent inserts
+            # and deletes maintain the singleton in the same write transaction.
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_order ON audit_events(created_at, event_id)")
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS audit_retention (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    event_count INTEGER NOT NULL CHECK (event_count >= 0)
+                )
+            """)
+            if conn.execute("SELECT 1 FROM audit_retention WHERE singleton = 1").fetchone() is None:
+                conn.execute("INSERT INTO audit_retention SELECT 1, COUNT(*) FROM audit_events")
+            conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS audit_retention_insert AFTER INSERT ON audit_events
+                BEGIN
+                    UPDATE audit_retention SET event_count = event_count + 1 WHERE singleton = 1;
+                END
+            """)
+            conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS audit_retention_delete AFTER DELETE ON audit_events
+                BEGIN
+                    UPDATE audit_retention SET event_count = event_count - 1 WHERE singleton = 1;
+                END
+            """)
 
     def record(
         self,
@@ -109,11 +135,16 @@ class AuditStore:
                         ),
                     )
                     # 保留上限：超出 200k 行时删最旧（批量小删，避免长锁）
-                    conn.execute(
-                        "DELETE FROM audit_events WHERE event_id IN "
-                        "(SELECT event_id FROM audit_events ORDER BY created_at ASC LIMIT "
-                        "max(0, (SELECT COUNT(*) FROM audit_events) - 200000))"
-                    )
+                    excess = conn.execute(
+                        "SELECT event_count - ? FROM audit_retention WHERE singleton = 1",
+                        (_MAX_EVENTS,),
+                    ).fetchone()[0]
+                    if excess > 0:
+                        conn.execute(
+                            "DELETE FROM audit_events WHERE event_id IN "
+                            "(SELECT event_id FROM audit_events ORDER BY created_at, event_id LIMIT ?)",
+                            (excess,),
+                        )
                 return event_id
             except sqlite3.IntegrityError as exc:
                 last_exc = exc
