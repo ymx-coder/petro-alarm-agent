@@ -51,10 +51,14 @@ def verify(*, readme_path: Path | None = None) -> None:
     _req(len(rows) == 300, f"heldout 应为 300 题，实际 {len(rows)}")
     raw_pos_hits = 0
     raw_neg_z = 0
+    correct_reasons: dict[str, int] = {}
     for row in rows:
         reply = row["v4"]["reply"]
         order = row["v4"]["order"]
         if row["id"] in pos_ids:
+            if row["v4"]["selected"] == row["id"]:
+                reason = row["v4"]["reason"]
+                correct_reasons[reason] = correct_reasons.get(reason, 0) + 1
             if reply in "ABCDE" and order["ABCDE".index(reply)] == row["id"]:
                 raw_pos_hits += 1
         elif row["id"] in neg_ids:
@@ -64,6 +68,11 @@ def verify(*, readme_path: Path | None = None) -> None:
             raise AssertionError(f"未知题号不在 manifest 中: {row['id']}")
     _req(raw_pos_hits == 100, f"Qwen3-8B 裸盲选正例应为 100/150，实际 {raw_pos_hits}")
     _req(raw_neg_z == 52, f"Qwen3-8B 裸盲选负例弃答应为 52/150，实际 {raw_neg_z}")
+
+    _req(
+        correct_reasons == {"agreement": 100, "independent_support": 43},
+        f"v4 correct-positive reason counts differ: {correct_reasons}",
+    )
 
     for token, label in (
         (f"{s2['correct']}/{s2['positive']}", "real-v4 v2 正例"),
@@ -78,6 +87,10 @@ def verify(*, readme_path: Path | None = None) -> None:
         (f"{s4['top1']} / {s4['top5']}", "real-v4 v4 Top1/Top5"),
         (f"{raw_pos_hits}/{s4['positive']}", "real-v4 裸盲选正例"),
         (f"{raw_neg_z}/{s4['negative']}", "real-v4 裸盲选负例"),
+        (
+            f"{correct_reasons['agreement']} 条为模型与证据一致、{correct_reasons['independent_support']} 条为证据独立支持",
+            "real-v4 正例归因拆分",
+        ),
     ):
         _req_in_readme(readme_text, token, label)
 

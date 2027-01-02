@@ -51,7 +51,6 @@ class OfflineSQLiteRepository(PetroRepository):
         try:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON")
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
         except BaseException:
             # A failed or interrupted setup must close the connection.
@@ -97,6 +96,7 @@ class OfflineSQLiteRepository(PetroRepository):
 
     def _init_schema(self) -> None:
         with closing(self._connect()) as conn, conn:
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS devices (

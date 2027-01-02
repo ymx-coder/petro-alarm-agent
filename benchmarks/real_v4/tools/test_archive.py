@@ -5,18 +5,33 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR.parent))
 sys.path.insert(0, str(TOOLS_DIR))
 
 import policy  # noqa: E402
-from archive import Archive, _topk_1d_exact, _topk_exact, invariant  # noqa: E402
+from archive import Archive, _finalize_channel, _topk_1d_exact, _topk_exact, invariant  # noqa: E402
 from evidence import Index, topk  # noqa: E402
 from run import blind  # noqa: E402
 
 
 class ArchiveFastPathContract(unittest.TestCase):
+    def test_channel_norm_handles_empty_rows_at_any_position(self):
+        for rows in (
+            [[0, 0], [1, 2], [0, 0], [1, 0], [0, 0]],
+            [[0, 0], [0, 0]],
+            [[1, 1], [2, 0]],
+        ):
+            dense = np.asarray(rows, dtype=np.float32)
+            idf, _, norm, *_ = _finalize_channel(csr_matrix(dense), len(rows))
+            expected = np.asarray([
+                1.0 / np.sqrt(np.sum(idf[row != 0] ** 2)) if np.any(row) else 0.0
+                for row in dense
+            ])
+            np.testing.assert_allclose(norm, expected, rtol=1e-6)
+
     def test_topk_exact_matches_stable_argsort_on_ties_and_negatives(self):
         rng = np.random.default_rng(2027)
         for n in (1, 5, 16, 128):

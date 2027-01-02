@@ -275,8 +275,8 @@ def test_failed_fdopen_releases_raw_descriptor(monkeypatch, tmp_path, writer, pa
 
 
 @pytest.mark.parametrize("error", [OSError("ordinary setup failure"), KeyboardInterrupt()])
-@pytest.mark.parametrize("first", [True, False])
-def test_incident_repository_closes_failed_connection(monkeypatch, tmp_path, error, first):
+@pytest.mark.parametrize("phase", ["connect", "init"])
+def test_incident_repository_closes_failed_connection(monkeypatch, tmp_path, error, phase):
     from petro_alarm_agent import incidents
 
     class Connection:
@@ -284,9 +284,17 @@ def test_incident_repository_closes_failed_connection(monkeypatch, tmp_path, err
             self.calls = 0
             self.closed = False
 
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
         def execute(self, sql):
             self.calls += 1
-            if (self.calls == 1) == first:
+            if phase == "connect" and self.calls == 1:
+                raise error
+            if phase == "init" and "journal_mode" in sql.lower():
                 raise error
 
         def close(self):
@@ -294,8 +302,12 @@ def test_incident_repository_closes_failed_connection(monkeypatch, tmp_path, err
 
     connection = Connection()
     monkeypatch.setattr(incidents.sqlite3, "connect", lambda path: connection)
-    repository = incidents.IncidentLog.__new__(incidents.IncidentLog)
-    repository.path = tmp_path / "fixture.sqlite3"
-    with pytest.raises(type(error)):
-        repository._connect()
+    if phase == "connect":
+        repository = incidents.IncidentLog.__new__(incidents.IncidentLog)
+        repository.path = tmp_path / "fixture.sqlite3"
+        with pytest.raises(type(error)):
+            repository._connect()
+    else:
+        with pytest.raises(type(error)):
+            incidents.IncidentLog(tmp_path / "fixture.sqlite3", object())
     assert connection.closed

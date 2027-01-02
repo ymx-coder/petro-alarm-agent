@@ -113,6 +113,8 @@ def _finalize_channel(
     empty = row_nnz == 0
     w_sq = np.ones(n_docs, dtype=np.float32)
     if len(mat.indices):
+        # reduceat only receives non-empty row starts: a trailing empty row
+        # points beyond the collected values and cannot be reduced.
         non_empty = ~empty
         if non_empty.any():
             w_sq[non_empty] = np.add.reduceat(idf_sq[mat.indices], mat.indptr[:-1][non_empty])

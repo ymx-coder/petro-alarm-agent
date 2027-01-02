@@ -126,7 +126,6 @@ class SessionStore:
         assert self._db_path is not None
         conn = sqlite3.connect(self._db_path)
         try:
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
         except BaseException:
             conn.close()
@@ -137,6 +136,7 @@ class SessionStore:
         assert self._db_path is not None
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as conn, conn:
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS session_snapshots (
