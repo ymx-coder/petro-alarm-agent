@@ -42,3 +42,4 @@ jobs:
           python benchmarks/real_v4/test_evidence.py
           python benchmarks/real_v4/tools/test_archive.py
           python benchmarks/real_v4/tools/verify.py reports/real-v4/heldout.json
+          python checks/verify_readme_metrics.py
