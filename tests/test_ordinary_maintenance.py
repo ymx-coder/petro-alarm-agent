@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from petro_alarm_agent.adapters.embeddings import OfflineLSAEmbeddingClient
 from petro_alarm_agent.agent.sessions import SessionStore
-from petro_alarm_agent.api.app import create_app
+from petro_alarm_agent.api.app import _read_limited_body, create_app
 from petro_alarm_agent.auth import AuthService
 from petro_alarm_agent.config import Settings
 from petro_alarm_agent.incidents import IncidentLog
@@ -67,6 +67,17 @@ def test_sqlite_repositories_set_wal_at_initialization_not_every_checkout(tmp_pa
     assert not any("journal_mode =" in sql.lower() for sql in statements)
 
 
+@pytest.mark.asyncio
+async def test_limited_body_collects_small_chunks_in_order():
+    async def chunks(*values: bytes):
+        for value in values:
+            yield value
+
+    assert await _read_limited_body(chunks(), 4) == b""
+    assert await _read_limited_body(chunks(b"a", b"bc", b"", b"d"), 4) == b"abcd"
+    assert await _read_limited_body(chunks(b"ab", b"cd"), 3) is None
+
+
 def test_resume_response_counts_as_one_chat_turn_without_running_agent(seeded_repo, tmp_path, monkeypatch):
     cfg = Settings(app_env="development", llm_mode="mock", embedding_mode="offline",
                    storage_backend="offline", data_dir=tmp_path)
@@ -79,8 +90,11 @@ def test_resume_response_counts_as_one_chat_turn_without_running_agent(seeded_re
                          input_tokens_estimate=7))
     headers = {"Authorization": f"Bearer {auth.issue_token_for_operator('op_zone_a')}"}
     with TestClient(app, headers=headers) as client:
-        response = client.post("/api/v1/chat/resume", json={"session_id": "sample", "ticket_no": "TEST-1"})
+        response = client.post("/api/v1/chat/resume", content=iter([
+            b'{"session_id":"sample",', b'"ticket_no":"TEST-1"}',
+        ]), headers={"Content-Type": "application/json"})
         assert response.status_code == 200
+        assert response.json()["session_id"] == "sample"
         metrics = app.state.telemetry.snapshot()
         assert metrics["chat_turns_total"] == 1
         assert metrics["avg_input_tokens_per_turn"] == 7.0

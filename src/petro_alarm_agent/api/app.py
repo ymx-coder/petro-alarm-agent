@@ -764,6 +764,16 @@ def _collect_ready_checks(
     }
 
 
+async def _read_limited_body(chunks: AsyncIterator[bytes], limit: int) -> bytes | None:
+    """Collect ordinary request chunks without copying the growing prefix."""
+    body = bytearray()
+    async for chunk in chunks:
+        if len(body) + len(chunk) > limit:
+            return None
+        body.extend(chunk)
+    return bytes(body)
+
+
 def create_app(
     *,
     settings: Settings | None = None,
@@ -915,11 +925,9 @@ def create_app(
                     too_big = True
             if too_big:
                 return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
-            body = b""
-            async for chunk in request.stream():
-                body += chunk
-                if len(body) > limit:
-                    return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
+            body = await _read_limited_body(request.stream(), limit)
+            if body is None:
+                return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
             request._body = body  # noqa: SLF001 - 已限长缓存供下游解析
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
