@@ -1,0 +1,1291 @@
+{
+  "mode": "all",
+  "setup_ms": 662.1988879996934,
+  "rank_ms": 129.41230799879122,
+  "dispatch_s": 179.42949888999829,
+  "calls": 160,
+  "invariant": 154,
+  "counterfactual_checks": 924,
+  "rows": [
+    {
+      "id": "1262",
+      "selected": "1262",
+      "url": "https://incidentnews.noaa.gov/incident/1262",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7052",
+      "selected": "7052",
+      "url": "https://incidentnews.noaa.gov/incident/7052",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8401",
+      "selected": "8401",
+      "url": "https://incidentnews.noaa.gov/incident/8401",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9325",
+      "selected": "1196",
+      "url": "https://incidentnews.noaa.gov/incident/1196",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7711",
+      "selected": "7711",
+      "url": "https://incidentnews.noaa.gov/incident/7711",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "9916",
+      "selected": "9916",
+      "url": "https://incidentnews.noaa.gov/incident/9916",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "9771",
+      "selected": "9771",
+      "url": "https://incidentnews.noaa.gov/incident/9771",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "6596",
+      "selected": "6596",
+      "url": "https://incidentnews.noaa.gov/incident/6596",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "11110",
+      "selected": "11110",
+      "url": "https://incidentnews.noaa.gov/incident/11110",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "6121",
+      "selected": "6121",
+      "url": "https://incidentnews.noaa.gov/incident/6121",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6406",
+      "selected": "6406",
+      "url": "https://incidentnews.noaa.gov/incident/6406",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "9816",
+      "selected": "9816",
+      "url": "https://incidentnews.noaa.gov/incident/9816",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "9583",
+      "selected": "9583",
+      "url": "https://incidentnews.noaa.gov/incident/9583",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "9983",
+      "selected": "9983",
+      "url": "https://incidentnews.noaa.gov/incident/9983",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": false
+    },
+    {
+      "id": "1046",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9199",
+      "selected": "9199",
+      "url": "https://incidentnews.noaa.gov/incident/9199",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "1224",
+      "selected": "1224",
+      "url": "https://incidentnews.noaa.gov/incident/1224",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10545",
+      "selected": "10545",
+      "url": "https://incidentnews.noaa.gov/incident/10545",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "8458",
+      "selected": "8458",
+      "url": "https://incidentnews.noaa.gov/incident/8458",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7491",
+      "selected": "8911",
+      "url": "https://incidentnews.noaa.gov/incident/8911",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "1263",
+      "selected": "1263",
+      "url": "https://incidentnews.noaa.gov/incident/1263",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "1169",
+      "selected": "1169",
+      "url": "https://incidentnews.noaa.gov/incident/1169",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "7049",
+      "selected": "7049",
+      "url": "https://incidentnews.noaa.gov/incident/7049",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10426",
+      "selected": "10426",
+      "url": "https://incidentnews.noaa.gov/incident/10426",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "11094",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "8099",
+      "selected": "8099",
+      "url": "https://incidentnews.noaa.gov/incident/8099",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "11162",
+      "selected": "11162",
+      "url": "https://incidentnews.noaa.gov/incident/11162",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": false
+    },
+    {
+      "id": "7954",
+      "selected": "7954",
+      "url": "https://incidentnews.noaa.gov/incident/7954",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "5091",
+      "selected": "5091",
+      "url": "https://incidentnews.noaa.gov/incident/5091",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8683",
+      "selected": "9327",
+      "url": "https://incidentnews.noaa.gov/incident/9327",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6689",
+      "selected": "6689",
+      "url": "https://incidentnews.noaa.gov/incident/6689",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": false
+    },
+    {
+      "id": "6473",
+      "selected": "6473",
+      "url": "https://incidentnews.noaa.gov/incident/6473",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9434",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "11217",
+      "selected": "11217",
+      "url": "https://incidentnews.noaa.gov/incident/11217",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "1170",
+      "selected": "1170",
+      "url": "https://incidentnews.noaa.gov/incident/1170",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7470",
+      "selected": "7470",
+      "url": "https://incidentnews.noaa.gov/incident/7470",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "1280",
+      "selected": "1280",
+      "url": "https://incidentnews.noaa.gov/incident/1280",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10773",
+      "selected": "10773",
+      "url": "https://incidentnews.noaa.gov/incident/10773",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8872",
+      "selected": "8872",
+      "url": "https://incidentnews.noaa.gov/incident/8872",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "7564",
+      "selected": "7564",
+      "url": "https://incidentnews.noaa.gov/incident/7564",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7914",
+      "selected": "7914",
+      "url": "https://incidentnews.noaa.gov/incident/7914",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7572",
+      "selected": "7572",
+      "url": "https://incidentnews.noaa.gov/incident/7572",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8686",
+      "selected": "8686",
+      "url": "https://incidentnews.noaa.gov/incident/8686",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "11044",
+      "selected": "11044",
+      "url": "https://incidentnews.noaa.gov/incident/11044",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "10289",
+      "selected": "10289",
+      "url": "https://incidentnews.noaa.gov/incident/10289",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "8942",
+      "selected": "8942",
+      "url": "https://incidentnews.noaa.gov/incident/8942",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9049",
+      "selected": "9049",
+      "url": "https://incidentnews.noaa.gov/incident/9049",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6767",
+      "selected": "6767",
+      "url": "https://incidentnews.noaa.gov/incident/6767",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "6844",
+      "selected": "6844",
+      "url": "https://incidentnews.noaa.gov/incident/6844",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "7556",
+      "selected": "7556",
+      "url": "https://incidentnews.noaa.gov/incident/7556",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9593",
+      "selected": "9593",
+      "url": "https://incidentnews.noaa.gov/incident/9593",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6566",
+      "selected": "6566",
+      "url": "https://incidentnews.noaa.gov/incident/6566",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "7023",
+      "selected": "7023",
+      "url": "https://incidentnews.noaa.gov/incident/7023",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "8213",
+      "selected": "8213",
+      "url": "https://incidentnews.noaa.gov/incident/8213",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "7656",
+      "selected": "7656",
+      "url": "https://incidentnews.noaa.gov/incident/7656",
+      "status": "selected",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "6395",
+      "selected": "6395",
+      "url": "https://incidentnews.noaa.gov/incident/6395",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6371",
+      "selected": "6371",
+      "url": "https://incidentnews.noaa.gov/incident/6371",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8409",
+      "selected": "8409",
+      "url": "https://incidentnews.noaa.gov/incident/8409",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6670",
+      "selected": "6670",
+      "url": "https://incidentnews.noaa.gov/incident/6670",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "10235",
+      "selected": "10235",
+      "url": "https://incidentnews.noaa.gov/incident/10235",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7136",
+      "selected": "7136",
+      "url": "https://incidentnews.noaa.gov/incident/7136",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10733",
+      "selected": "10733",
+      "url": "https://incidentnews.noaa.gov/incident/10733",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "10058",
+      "selected": "10058",
+      "url": "https://incidentnews.noaa.gov/incident/10058",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8851",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "8797",
+      "selected": "8797",
+      "url": "https://incidentnews.noaa.gov/incident/8797",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7315",
+      "selected": "7315",
+      "url": "https://incidentnews.noaa.gov/incident/7315",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "8164",
+      "selected": "8164",
+      "url": "https://incidentnews.noaa.gov/incident/8164",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8905",
+      "selected": "8905",
+      "url": "https://incidentnews.noaa.gov/incident/8905",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7657",
+      "selected": "7657",
+      "url": "https://incidentnews.noaa.gov/incident/7657",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "6103",
+      "selected": "6103",
+      "url": "https://incidentnews.noaa.gov/incident/6103",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "6585",
+      "selected": "6585",
+      "url": "https://incidentnews.noaa.gov/incident/6585",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "9654",
+      "selected": "9654",
+      "url": "https://incidentnews.noaa.gov/incident/9654",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "10685",
+      "selected": "10685",
+      "url": "https://incidentnews.noaa.gov/incident/10685",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "1201",
+      "selected": "1201",
+      "url": "https://incidentnews.noaa.gov/incident/1201",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "8721",
+      "selected": "8721",
+      "url": "https://incidentnews.noaa.gov/incident/8721",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "8010",
+      "selected": "8010",
+      "url": "https://incidentnews.noaa.gov/incident/8010",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "9943",
+      "selected": "9943",
+      "url": "https://incidentnews.noaa.gov/incident/9943",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "6450",
+      "selected": "6450",
+      "url": "https://incidentnews.noaa.gov/incident/6450",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "10732",
+      "selected": "10732",
+      "url": "https://incidentnews.noaa.gov/incident/10732",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "1162",
+      "selected": "1162",
+      "url": "https://incidentnews.noaa.gov/incident/1162",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9102",
+      "selected": "9102",
+      "url": "https://incidentnews.noaa.gov/incident/9102",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "11215",
+      "selected": "11215",
+      "url": "https://incidentnews.noaa.gov/incident/11215",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": false
+    },
+    {
+      "id": "11067",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "10421",
+      "selected": "10421",
+      "url": "https://incidentnews.noaa.gov/incident/10421",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "6725",
+      "selected": "6725",
+      "url": "https://incidentnews.noaa.gov/incident/6725",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "10770",
+      "selected": "10770",
+      "url": "https://incidentnews.noaa.gov/incident/10770",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "1156",
+      "selected": "1156",
+      "url": "https://incidentnews.noaa.gov/incident/1156",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "7290",
+      "selected": "7290",
+      "url": "https://incidentnews.noaa.gov/incident/7290",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6738",
+      "selected": "6738",
+      "url": "https://incidentnews.noaa.gov/incident/6738",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "10627",
+      "selected": "10627",
+      "url": "https://incidentnews.noaa.gov/incident/10627",
+      "status": "selected",
+      "model_reply": "B",
+      "invariant": true
+    },
+    {
+      "id": "9454",
+      "selected": "9454",
+      "url": "https://incidentnews.noaa.gov/incident/9454",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "9233",
+      "selected": "9233",
+      "url": "https://incidentnews.noaa.gov/incident/9233",
+      "status": "selected",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "6590",
+      "selected": "6590",
+      "url": "https://incidentnews.noaa.gov/incident/6590",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "7661",
+      "selected": "7661",
+      "url": "https://incidentnews.noaa.gov/incident/7661",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": false
+    },
+    {
+      "id": "10454",
+      "selected": "10454",
+      "url": "https://incidentnews.noaa.gov/incident/10454",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "11190",
+      "selected": "11190",
+      "url": "https://incidentnews.noaa.gov/incident/11190",
+      "status": "selected",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "10807",
+      "selected": "10807",
+      "url": "https://incidentnews.noaa.gov/incident/10807",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "8346",
+      "selected": "8346",
+      "url": "https://incidentnews.noaa.gov/incident/8346",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8339",
+      "selected": "8339",
+      "url": "https://incidentnews.noaa.gov/incident/8339",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8129",
+      "selected": "8129",
+      "url": "https://incidentnews.noaa.gov/incident/8129",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "10525",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "9312",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "7960",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "9698",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6746",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7631",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10852",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "1288",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "8298",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6058",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9458",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "9405",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "10223",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "D",
+      "invariant": true
+    },
+    {
+      "id": "6490",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10989",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "10800",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "6839",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8079",
+      "selected": "10009",
+      "url": "https://incidentnews.noaa.gov/incident/10009",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10554",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8014",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7463",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": false
+    },
+    {
+      "id": "9091",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8582",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10242",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "10499",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "1154",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7060",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "9392",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "1180",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9478",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7347",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "E",
+      "invariant": true
+    },
+    {
+      "id": "7906",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "11081",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9241",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7046",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "8795",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7021",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9992",
+      "selected": "10177",
+      "url": "https://incidentnews.noaa.gov/incident/10177",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9179",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7321",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "8785",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "10086",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "8929",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "10727",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6581",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7227",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7979",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10631",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "10484",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "6306",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6139",
+      "selected": "10483",
+      "url": "https://incidentnews.noaa.gov/incident/10483",
+      "status": "selected",
+      "model_reply": "C",
+      "invariant": true
+    },
+    {
+      "id": "7845",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7952",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "10715",
+      "selected": "10610",
+      "url": "https://incidentnews.noaa.gov/incident/10610",
+      "status": "selected",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "7142",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6453",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "6751",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9542",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    },
+    {
+      "id": "9833",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "Z",
+      "invariant": true
+    },
+    {
+      "id": "6055",
+      "selected": null,
+      "url": null,
+      "status": "insufficient_evidence",
+      "model_reply": "A",
+      "invariant": true
+    }
+  ]
+}

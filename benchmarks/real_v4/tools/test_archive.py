@@ -1,0 +1,80 @@
+"""Equivalence and edge-case tests for FastIndex / Archive vs frozen evidence.Index."""
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+TOOLS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS_DIR.parent))
+sys.path.insert(0, str(TOOLS_DIR))
+
+import policy  # noqa: E402
+from archive import Archive, _topk_1d_exact, _topk_exact, invariant  # noqa: E402
+from evidence import Index, topk  # noqa: E402
+from run import blind  # noqa: E402
+
+
+class ArchiveFastPathContract(unittest.TestCase):
+    def test_topk_exact_matches_stable_argsort_on_ties_and_negatives(self):
+        rng = np.random.default_rng(2027)
+        for n in (1, 5, 16, 128):
+            a = rng.integers(-3, 4, size=(40, n)).astype(np.float32)
+            a[a == 0] = 0.0
+            for k in (1, 5, 8, 32):
+                expected = np.argsort(-a, axis=1, kind="stable")[:, : min(k, n)]
+                np.testing.assert_array_equal(_topk_exact(a, k), expected)
+                np.testing.assert_array_equal(_topk_1d_exact(a[0], k), expected[0])
+
+    def test_archive_fast_index_matches_frozen_index_batch_and_single(self):
+        rng = np.random.default_rng(7)
+        docs = {
+            f"ID-{i}": {
+                "name": f"Incident {i}; Port {i % 5}",
+                "description": (
+                    f"Vessel Alpha{i} spilled diesel fuel near harbor {i % 7} channel. "
+                    f"Coast Guard deployed boom {i * 3} meters."
+                ),
+                "location": f"Port {i % 5}, Gulf Coast {i % 3}",
+                "commodity": "diesel fuel" if i % 2 == 0 else "crude oil",
+                "open_date": f"2020-0{(i % 9) + 1}-15",
+            }
+            for i in range(40)
+        }
+        dv = rng.standard_normal((len(docs), 1024)).astype(np.float32)
+        dv /= np.linalg.norm(dv, axis=1, keepdims=True)
+        titles = [
+            "Vessel Alpha3 diesel; Port 3",
+            "Unknown mystery sheen; Offshore Texas",
+            "Alpha12 crude oil",
+            "a b",
+        ]
+        qv = rng.standard_normal((len(titles), 1024)).astype(np.float32)
+        qv /= np.linalg.norm(qv, axis=1, keepdims=True)
+
+        w = policy.load()
+        ref_idx = Index(docs, dv)
+        ref_logits = policy.score(ref_idx.search(titles, qv), w)
+        ref_top5 = topk(ref_logits, 5)
+        ids = list(docs)
+        pos = {k: n for n, k in enumerate(ids)}
+
+        arch = Archive(docs, dv)
+        batch_items = list(arch.prepare(titles, qv))
+        for qi, (title, order, ev) in enumerate(batch_items):
+            ranked = [ids[j] for j in ref_top5[qi]]
+            expected_order = blind(title, docs, ranked)
+            expected_ev = [float(ref_logits[qi, pos[k]]) for k in expected_order]
+            self.assertEqual(order, expected_order)
+            np.testing.assert_allclose(ev, expected_ev, atol=1e-5)
+            # Single-query path must also match bit-for-bit order and logits
+            s_title, s_order, s_ev = next(arch.prepare([title], qv[qi : qi + 1]))
+            self.assertEqual(s_title, title)
+            self.assertEqual(s_order, expected_order)
+            np.testing.assert_allclose(s_ev, expected_ev, atol=1e-5)
+            self.assertEqual(invariant(ev, w), invariant(expected_ev, w))
+
+
+if __name__ == "__main__":
+    unittest.main()
