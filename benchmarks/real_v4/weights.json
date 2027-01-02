@@ -1,0 +1,53 @@
+{
+  "features": [
+    "dense",
+    "word_bm",
+    "word_support",
+    "word_cos",
+    "pair_bm",
+    "pair_support",
+    "pair_cos",
+    "char_bm",
+    "char_support",
+    "char_cos",
+    "place_bm",
+    "place_support",
+    "place_cos",
+    "event_bm",
+    "event_support",
+    "event_cos"
+  ],
+  "coefficients": [
+    5.542908184567563,
+    0.31274477469552486,
+    2.51504768003335,
+    0.4037379323040858,
+    -0.5038463186082651,
+    -0.2824959548676423,
+    23.91308193261052,
+    0.20494972842661652,
+    6.014524591746564,
+    -3.6988267183897094,
+    -0.3954056267634311,
+    -1.495115195068359,
+    5.982609295731221,
+    0.806416761202766,
+    -1.3208349321084405,
+    -0.44215598341555984
+  ],
+  "intercept": -15.146669721570316,
+  "training_queries": 858,
+  "training_pairs": 23312,
+  "matches": 856,
+  "model_vote": 0,
+  "abstention_cost": 1,
+  "threshold": -1.125,
+  "calibration": {
+    "correct": 92,
+    "refused": 56,
+    "positives": 100,
+    "negatives": 60,
+    "top1": 95,
+    "top5": 100
+  }
+}
