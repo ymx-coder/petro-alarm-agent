@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 
 
 def _ensure_aware_utc(value: datetime) -> datetime:
-    """将无时区 naive datetime 明确按 UTC 规范化，避免时区比较异常。"""
+    """将无时区 naive 或非 UTC 时区 datetime 统一规范化为 UTC aware datetime。"""
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
-    return value
+    return value.astimezone(UTC)
 
 
 class OperatorContext(BaseModel):

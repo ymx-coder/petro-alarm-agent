@@ -163,6 +163,7 @@
 let jwtToken = "";
 let authenticatedOperator = "";
 let currentIncident = null;
+let operatorEpoch = 0;
 
 // SSE 流式并发控制状态
 let streamAbortController = null;
@@ -195,7 +196,9 @@ let actSeq = 0;
 const el = (id) => document.getElementById(id);
 
 function setActButtonsDisabled(disabled) {
-  document.querySelectorAll(".act-btn").forEach((b) => { b.disabled = disabled; });
+  if (typeof document.querySelectorAll === "function") {
+    document.querySelectorAll(".act-btn").forEach((b) => { b.disabled = disabled; });
+  }
 }
 
 // 统一解析响应：非 JSON（如网关 HTML 错误页）不抛 SyntaxError 吞掉状态码（见 88）
@@ -265,6 +268,7 @@ function clearDraftFor(alarmId) {
 
 // 切换操作员 / 登录失败时清掉上一身份的全部状态（见 76、78）
 function clearOperatorState() {
+  operatorEpoch++;
   abortActiveStream();
   streamSeq++;
   incidentLoadSeq++;
@@ -297,7 +301,13 @@ function clearOperatorState() {
   // 换一个全新会话号，避免沿用上一操作员的服务端会话（见 78）
   el("sessionId").value = "web-" + ((typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
   loginInflight = false;
+  openInflight = false;
+  actInflight = false;
+  resumeInflight = false;
   el("loginBtn").disabled = false;
+  el("openBtn").disabled = false;
+  el("resumeBtn").disabled = false;
+  setActButtonsDisabled(false);
   el("sendBtn").disabled = false;
   el("stopBtn").disabled = true;
   el("refreshStreamBtn").disabled = true;
@@ -324,6 +334,7 @@ async function login() {
   el("loginBtn").disabled = true;
   const opId = el("operatorId").value;
   const passcode = el("passcode").value;
+  const myEpoch = operatorEpoch;
   const mySeq = ++loginSeq;
   try {
     const res = await fetchWithTimeout("/api/v1/auth/token", {
@@ -331,8 +342,9 @@ async function login() {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({operator_id: opId, passcode})
     });
+    if (myEpoch !== operatorEpoch || mySeq !== loginSeq) return;
     const {data, parseError} = await readJsonSafe(res);
-    if (mySeq !== loginSeq || el("operatorId").value !== opId) return; // 期间已切换操作员
+    if (myEpoch !== operatorEpoch || mySeq !== loginSeq || el("operatorId").value !== opId) return; // 期间已切换操作员
     if (!res.ok || parseError || !data.access_token) {
       // 登录失败必须清掉旧 JWT 及上一身份状态，禁止继续用旧令牌操作（见 76）
       const msg = errorMessage(data, res, parseError);
@@ -347,12 +359,14 @@ async function login() {
     el("authStatus").textContent = `已认证：${opId} (Bearer JWT)`;
     loadPending(0);
   } catch (err) {
-    if (mySeq !== loginSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== loginSeq) return;
     clearOperatorState();
     el("authStatus").textContent = `网络错误：${err.message || err}（旧令牌已清除）`;
   } finally {
-    loginInflight = false;
-    el("loginBtn").disabled = false;
+    if (myEpoch === operatorEpoch) {
+      loginInflight = false;
+      el("loginBtn").disabled = false;
+    }
   }
 }
 
@@ -498,7 +512,8 @@ async function sendStream() {
 
 async function resumeInterrupt() {
   if (resumeInflight) return;
-  // 捕获发送/中断时的会话号，不读可被改动的输入框现值（见 80）
+  // 捕获发送/中断时的会话号与操作员代际，不读可被改动的输入框现值（见 80）
+  const myEpoch = operatorEpoch;
   const targetSessionId = interruptSessionId || el("sessionId").value;
   const ticketNo = el("ticketNo").value;
   resumeInflight = true;
@@ -509,7 +524,9 @@ async function resumeInterrupt() {
       headers: authHeaders({"Content-Type": "application/json"}),
       body: JSON.stringify({session_id: targetSessionId, ticket_no: ticketNo})
     });
+    if (myEpoch !== operatorEpoch) return;
     const {data, parseError} = await readJsonSafe(res);
+    if (myEpoch !== operatorEpoch) return;
     el("streamLog").textContent += "\n[人工接管回执] " +
       (parseError ? errorMessage(data, res, true) : (data.answer || data.message || `HTTP ${res.status}`));
     // 只隐藏本次回执对应的中断；期间新产生的中断不能被误藏（见 80）
@@ -518,10 +535,13 @@ async function resumeInterrupt() {
       interruptSessionId = "";
     }
   } catch (err) {
+    if (myEpoch !== operatorEpoch) return;
     el("streamLog").textContent += `\n[回执提交异常] ${err.message || err}（中断框保留，可重试）`;
   } finally {
-    resumeInflight = false;
-    el("resumeBtn").disabled = false;
+    if (myEpoch === operatorEpoch) {
+      resumeInflight = false;
+      el("resumeBtn").disabled = false;
+    }
   }
 }
 
@@ -547,6 +567,7 @@ function renderIncident(rec, {preserveDraft = false} = {}) {
 
 async function openIncident() {
   if (openInflight) return;
+  const myEpoch = operatorEpoch;
   openInflight = true;
   el("openBtn").disabled = true;
   el("incNotice").textContent = "";
@@ -559,7 +580,9 @@ async function openIncident() {
         alarm_id: el("incAlarm").value.trim()
       })
     });
+    if (myEpoch !== operatorEpoch) return;
     const {data, parseError} = await readJsonSafe(res);
+    if (myEpoch !== operatorEpoch) return;
     if (!res.ok || parseError) {
       el("incNotice").textContent =
         `[登记失败 HTTP ${res.status}] ${errorMessage(data, res, parseError)}（当前显示为旧数据，可能已过期）`;
@@ -568,10 +591,13 @@ async function openIncident() {
     renderIncident(data);
     loadPending(0);
   } catch (err) {
+    if (myEpoch !== operatorEpoch) return;
     el("incNotice").textContent = `[登记异常] ${err.message || err}（当前显示为旧数据，可能已过期）`;
   } finally {
-    openInflight = false;
-    el("openBtn").disabled = false;
+    if (myEpoch === operatorEpoch) {
+      openInflight = false;
+      el("openBtn").disabled = false;
+    }
   }
 }
 
@@ -583,6 +609,7 @@ function changePendingPage(delta) {
 
 async function loadPending(offsetOverride = null) {
   if (!jwtToken) return;
+  const myEpoch = operatorEpoch;
   const targetOffset = offsetOverride !== null
     ? Math.max(0, offsetOverride)
     : pendingOffset;
@@ -599,9 +626,9 @@ async function loadPending(offsetOverride = null) {
       headers: authHeaders(),
       signal: controller.signal
     });
-    if (mySeq !== pendingSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== pendingSeq) return;
     const {data, parseError} = await readJsonSafe(res);
-    if (mySeq !== pendingSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== pendingSeq) return;
     if (!res.ok || parseError || !Array.isArray(data)) {
       // 失败保留旧队列并标注，offset 不提交（见 79、88）
       summary.textContent =
@@ -619,6 +646,7 @@ async function loadPending(offsetOverride = null) {
     if (!data.length && targetOffset > 0 && total > 0) {
       const lastOffset = Math.floor((total - 1) / pendingLimit) * pendingLimit;
       await loadPending(Math.max(0, Math.min(lastOffset, targetOffset - pendingLimit)));
+      if (myEpoch !== operatorEpoch) return;
       return;
     }
     // 成功后才提交分页状态（见 79）
@@ -651,7 +679,7 @@ async function loadPending(offsetOverride = null) {
       list.appendChild(row);
     }
   } catch (err) {
-    if (mySeq !== pendingSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== pendingSeq) return;
     if (err && err.name === "AbortError") return;
     summary.textContent = `[队列刷新异常] ${err.message || err}（以下为旧数据，可能已过期）`;
     prevBtn.disabled = pendingOffset <= 0;
@@ -662,6 +690,7 @@ async function loadPending(offsetOverride = null) {
 }
 
 async function loadIncident(alarmId, {preserveDraft = false} = {}) {
+  const myEpoch = operatorEpoch;
   if (!preserveDraft) {
     saveCurrentDraft();
     el("incNotice").textContent = "";
@@ -675,9 +704,9 @@ async function loadIncident(alarmId, {preserveDraft = false} = {}) {
       headers: authHeaders(),
       signal: controller.signal
     });
-    if (mySeq !== incidentLoadSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== incidentLoadSeq) return;
     const {data, parseError} = await readJsonSafe(res);
-    if (mySeq !== incidentLoadSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== incidentLoadSeq) return;
     if (!res.ok || parseError) {
       el("incNotice").textContent =
         `[读取失败 HTTP ${res.status}] ${errorMessage(data, res, parseError)}（当前显示为旧数据，可能已过期）`;
@@ -685,7 +714,7 @@ async function loadIncident(alarmId, {preserveDraft = false} = {}) {
     }
     renderIncident(data, {preserveDraft});
   } catch (err) {
-    if (mySeq !== incidentLoadSeq) return;
+    if (myEpoch !== operatorEpoch || mySeq !== incidentLoadSeq) return;
     if (err && err.name === "AbortError") return;
     el("incNotice").textContent = `[读取异常] ${err.message || err}（当前显示为旧数据，可能已过期）`;
   } finally {
@@ -695,6 +724,7 @@ async function loadIncident(alarmId, {preserveDraft = false} = {}) {
 
 async function actIncident(action) {
   if (actInflight) return;
+  const myEpoch = operatorEpoch;
   const notice = el("incNotice");
   notice.textContent = "";
   if (!currentIncident) {
@@ -728,12 +758,15 @@ async function actIncident(action) {
       headers: authHeaders({"Content-Type": "application/json"}),
       body: JSON.stringify(payload)
     });
+    if (myEpoch !== operatorEpoch) return;
     const {data, parseError} = await readJsonSafe(res);
+    if (myEpoch !== operatorEpoch) return;
     const stillSelected = currentIncident && currentIncident.alarm_id === targetAlarmId;
     if (res.status === 409 && !parseError) {
       notice.textContent = `[冲突] ${data.message || "记录已被更新"}，已保留您的当前草稿，请核对最新版本后重新提交。`;
       if (mySeq === actSeq && stillSelected) {
         await loadIncident(targetAlarmId, {preserveDraft: true});
+        if (myEpoch !== operatorEpoch) return;
       }
       loadPending();
       return;
@@ -752,10 +785,13 @@ async function actIncident(action) {
     }
     loadPending();
   } catch (err) {
+    if (myEpoch !== operatorEpoch) return;
     notice.textContent = `[提交异常] ${err.message || err}（草稿已保留，当前显示为旧数据，可能已过期）`;
   } finally {
-    actInflight = false;
-    setActButtonsDisabled(false);
+    if (myEpoch === operatorEpoch) {
+      actInflight = false;
+      setActButtonsDisabled(false);
+    }
   }
 }
 </script>

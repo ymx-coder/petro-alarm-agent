@@ -609,7 +609,8 @@ class OpenAICompatibleLLMClient(LLMClient):
     @last_synthesis_mode.setter
     def last_synthesis_mode(self, value: str) -> None:
         self._last_synthesis_mode_var.set(value)
-        self._readiness_synthesis_mode = value
+        if value != "offline_deterministic_template":
+            self._readiness_synthesis_mode = value
 
     @property
     def readiness_synthesis_mode(self) -> str:
@@ -780,6 +781,7 @@ class OpenAICompatibleLLMClient(LLMClient):
 
         try:
             body = self._chat_completion(messages=messages, tools=prompt_bundle.get("tools", []))
+            self._readiness_synthesis_mode = self.mode
             choice = body["choices"][0]["message"]
             tool_calls = choice.get("tool_calls") or []
             if tool_calls:
@@ -803,6 +805,7 @@ class OpenAICompatibleLLMClient(LLMClient):
             )
         except Exception as exc:
             logger.warning("外部 LLM 调用失败，自动降级为离线 Schema 路由器: %s", exc)
+            self._readiness_synthesis_mode = "offline_schema_router_fallback"
             # 同一客户端可能同时处理多条回放，单次失败不能改变其他请求的来源。
             decision = self._fallback.decide_tool(
                 prompt_bundle=prompt_bundle,
@@ -832,12 +835,12 @@ class OpenAICompatibleLLMClient(LLMClient):
             {"role": "user", "content": user_message},
             {"role": "user", "content": json.dumps(tool_payload, ensure_ascii=False)},
         ]
-        # 没有可引用的规程、需确认设备或工具调用无效时，直接给出确定性澄清。
-        # 回答实际由离线模板产出，标注必须如实写降级，不能仍标远程模型。
+        # 没有可引用的规程、需确认设备或工具调用无效时，直接给出设计内确定性模板回复；
+        # 该分支不是远程异常降级，不能污染 /readyz 就绪健康状态。
         if tool_name in {"ask_clarification", "resolve_device"} or (
             tool_name == "search_sop" and not tool_payload.get("hits")
         ):
-            self.last_synthesis_mode = "offline_schema_router_fallback"
+            self.last_synthesis_mode = "offline_deterministic_template"
             return self._fallback.synthesize_answer(
                 prompt_bundle=prompt_bundle,
                 user_message=user_message,

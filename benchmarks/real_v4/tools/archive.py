@@ -115,7 +115,9 @@ def _finalize_channel(
     if len(mat.indices):
         # reduceat only receives non-empty row starts: a trailing empty row
         # points beyond the collected values and cannot be reduced.
-        w_sq[~empty] = np.add.reduceat(idf_sq[mat.indices], mat.indptr[:-1][~empty])
+        non_empty = ~empty
+        if non_empty.any():
+            w_sq[non_empty] = np.add.reduceat(idf_sq[mat.indices], mat.indptr[:-1][non_empty])
     inv_doc_norm = (1.0 / np.sqrt(np.maximum(w_sq, 1e-12))).astype(np.float32)
     if empty.any():
         inv_doc_norm[empty] = 0.0
@@ -661,6 +663,8 @@ class Archive:
         }
 
     def lookup(self, titles, *, force_model=False, max_workers: int = 2):
+        if not titles or any(not isinstance(title, str) or not title.strip() for title in titles):
+            raise ValueError("Provide nonempty titles")
         qv = np.asarray(self._get_embed_client().embed_texts(titles), dtype=np.float32)
         items = list(self.prepare(titles, qv))
         if len(items) == 1 or max_workers <= 1:

@@ -90,6 +90,73 @@ class ArchiveFastPathContract(unittest.TestCase):
             np.testing.assert_allclose(s_ev, expected_ev, atol=1e-5)
             self.assertEqual(invariant(ev, w), invariant(expected_ev, w))
 
+    def test_finalize_channel_handles_empty_last_doc_and_preserves_prev_doc_norm(self):
+        rng = np.random.default_rng(123)
+        # 末文档全空、倒数第二文档含多个词，且中间也有空通道文档
+        docs = {
+            f"ID-{i}": {
+                "name": f"Incident {i}",
+                "description": (
+                    ""
+                    if i in (2, 7)
+                    else f"Vessel Bravo{i} leaked crude oil near channel {i} terminal alpha beta."
+                ),
+                "location": "" if i in (2, 5, 7) else f"Harbor {i}, Coastline",
+                "commodity": "" if i == 7 else "crude oil",
+                "open_date": "" if i == 7 else f"2021-0{(i % 9) + 1}-10",
+            }
+            for i in range(8)
+        }
+        dv = rng.standard_normal((len(docs), 1024)).astype(np.float32)
+        dv /= np.linalg.norm(dv, axis=1, keepdims=True)
+        titles = [
+            "Vessel Bravo6 leaked crude oil; Harbor 6",
+            "Bravo1 channel terminal",
+        ]
+        qv = rng.standard_normal((len(titles), 1024)).astype(np.float32)
+        qv /= np.linalg.norm(qv, axis=1, keepdims=True)
+
+        w = policy.load()
+        ref_idx = Index(docs, dv)
+        ref_logits = policy.score(ref_idx.search(titles, qv), w)
+        ref_top5 = topk(ref_logits, 5)
+        ids = list(docs)
+        pos = {k: n for n, k in enumerate(ids)}
+
+        arch = Archive(docs, dv)
+        for qi, (title, order, ev) in enumerate(arch.prepare(titles, qv)):
+            ranked = [ids[j] for j in ref_top5[qi]]
+            expected_order = blind(title, docs, ranked)
+            expected_ev = [float(ref_logits[qi, pos[k]]) for k in expected_order]
+            self.assertEqual(order, expected_order)
+            np.testing.assert_allclose(ev, expected_ev, atol=1e-5)
+
+    def test_lookup_rejects_empty_or_blank_titles_before_remote_embed(self):
+        rng = np.random.default_rng(9)
+        docs = {
+            f"ID-{i}": {
+                "name": f"Incident {i}",
+                "description": f"Tanker {i} diesel spill offshore.",
+                "location": f"Port {i}",
+                "commodity": "diesel",
+                "open_date": "2022-01-01",
+            }
+            for i in range(6)
+        }
+        dv = rng.standard_normal((len(docs), 1024)).astype(np.float32)
+        dv /= np.linalg.norm(dv, axis=1, keepdims=True)
+        arch = Archive(docs, dv)
+
+        class _BoomEmbedClient:
+            def embed_texts(self, _titles):
+                raise AssertionError("空或空白标题不应发起远程 embedding 请求")
+
+        arch._embed_client = _BoomEmbedClient()
+        with self.assertRaises(ValueError):
+            arch.lookup([])
+        with self.assertRaises(ValueError):
+            arch.lookup(["   "])
+
 
 if __name__ == "__main__":
     unittest.main()

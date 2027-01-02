@@ -47,7 +47,7 @@ def _json_object(value: Any, field: str) -> dict[str, Any]:
 
 
 def _normalize_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
 
 class PostgresRepository(PetroRepository):
@@ -97,7 +97,7 @@ class PostgresRepository(PetroRepository):
 
     @contextmanager
     def _connect(
-        self, *, seed: bool = False, long: bool = False
+        self, *, seed: bool = False, long: bool = False, repeatable_read: bool = False
     ) -> Iterator[psycopg.Connection[dict[str, Any]]]:
         # Bootstrap is infrequent and must never reuse a read-only pooled session.
         if seed:
@@ -121,8 +121,12 @@ class PostgresRepository(PetroRepository):
             raise StorageError("无法连接 PostgreSQL 数据库，请检查服务与连接配置。") from exc
         try:
             # Connection context commits/rolls back; pool.putconn() returns the
-            # idle session. SET LOCAL expires with the current transaction.
+            # idle session. SET TRANSACTION MUST precede SET LOCAL to avoid ActiveSqlTransaction.
             with conn:
+                if repeatable_read:
+                    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                if long:
+                    conn.execute("SET LOCAL statement_timeout = 30000")
                 yield conn
         finally:
             pool.putconn(conn)
@@ -148,8 +152,13 @@ class PostgresRepository(PetroRepository):
         return bool(cur.fetchone()["empty"])
 
     def is_empty(self) -> bool:
-        with self._connect() as conn, conn.cursor() as cur:
-            return self._tables_empty(cur)
+        try:
+            with self._connect() as conn, conn.cursor() as cur:
+                return self._tables_empty(cur)
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 状态查询失败，请稍后重试。") from exc
 
     def seed_data(
         self,
@@ -291,9 +300,14 @@ class PostgresRepository(PetroRepository):
             ORDER BY sim DESC, device_id ASC
             LIMIT %(limit)s
         """
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(sql, {"q": query.strip(), "zones": normalized_zones, "limit": limit})
-            rows = cur.fetchall()
+        try:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(sql, {"q": query.strip(), "zones": normalized_zones, "limit": limit})
+                rows = cur.fetchall()
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 设备消歧查询失败，请稍后重试。") from exc
         return [
             DeviceCandidate(
                 device_id=str(row["device_id"]).strip().upper(),
@@ -310,18 +324,23 @@ class PostgresRepository(PetroRepository):
 
     def get_device(self, device_id: str) -> DeviceRecord | None:
         normalized_id = device_id.strip().upper()
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT * FROM devices WHERE UPPER(device_id) = %s", (normalized_id,)
-            )
-            row = cur.fetchone()
-            if not row:
-                return None
-            cur.execute(
-                "SELECT alias FROM device_aliases WHERE UPPER(device_id) = %s",
-                (normalized_id,),
-            )
-            aliases = [r["alias"] for r in cur.fetchall()]
+        try:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT * FROM devices WHERE UPPER(device_id) = %s", (normalized_id,)
+                )
+                row = cur.fetchone()
+                if not row:
+                    return None
+                cur.execute(
+                    "SELECT alias FROM device_aliases WHERE UPPER(device_id) = %s",
+                    (normalized_id,),
+                )
+                aliases = [r["alias"] for r in cur.fetchall()]
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 设备查询失败，请稍后重试。") from exc
         return DeviceRecord(
             device_id=row["device_id"],
             name=row["name"],
@@ -348,16 +367,21 @@ class PostgresRepository(PetroRepository):
         normalized_id = device_id.strip().upper()
         ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT * FROM alarms
-                WHERE UPPER(device_id) = %s AND triggered_at BETWEEN %s AND %s
-                ORDER BY triggered_at DESC, alarm_id ASC
-                """,
-                (normalized_id, cutoff, ref),
-            )
-            rows = cur.fetchall()
+        try:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT * FROM alarms
+                    WHERE UPPER(device_id) = %s AND triggered_at BETWEEN %s AND %s
+                    ORDER BY triggered_at DESC, alarm_id ASC
+                    """,
+                    (normalized_id, cutoff, ref),
+                )
+                rows = cur.fetchall()
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 告警查询失败，请稍后重试。") from exc
         return [
             AlarmRecord(
                 alarm_id=row["alarm_id"],
@@ -387,9 +411,13 @@ class PostgresRepository(PetroRepository):
         )
 
     def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
-        with self._connect(long=True) as conn, conn.cursor() as cur:
-            cur.execute("SET LOCAL statement_timeout = 30000")
-            return self._fetch_sops(cur)
+        try:
+            with self._connect(long=True) as conn, conn.cursor() as cur:
+                return self._fetch_sops(cur)
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 规程读取失败，请稍后重试。") from exc
 
     def _sop_manifest_matches(
         self, actual: list[SOPDocument], vectors: list[list[float]], expected: list[SOPDocument]
@@ -417,17 +445,22 @@ class PostgresRepository(PetroRepository):
         四张表在同一 REPEATABLE READ 只读事务里读取，避免核对途中并发写入
         造成跨表拼接出一个从未存在过的清单状态。
         """
-        with self._connect() as conn, conn.cursor() as cur:
-            # 事务内第一条语句即定隔离级别，之后四表读取同属一个快照。
-            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            actual_sops, vectors = self._fetch_sops(cur)
-            cur.execute("SELECT * FROM devices ORDER BY device_id")
-            dev_rows = cur.fetchall()
-            cur.execute("SELECT device_id, alias FROM device_aliases ORDER BY device_id, alias")
-            alias_rows = cur.fetchall()
-            cur.execute("SELECT * FROM alarms ORDER BY alarm_id")
-            alarm_rows = cur.fetchall()
-            conn.rollback()
+        try:
+            with self._connect() as conn, conn.cursor() as cur:
+                # 事务内第一条语句即定隔离级别，之后四表读取同属一个快照。
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                actual_sops, vectors = self._fetch_sops(cur)
+                cur.execute("SELECT * FROM devices ORDER BY device_id")
+                dev_rows = cur.fetchall()
+                cur.execute("SELECT device_id, alias FROM device_aliases ORDER BY device_id, alias")
+                alias_rows = cur.fetchall()
+                cur.execute("SELECT * FROM alarms ORDER BY alarm_id")
+                alarm_rows = cur.fetchall()
+                conn.rollback()
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 清单核对失败，请稍后重试。") from exc
 
         if not self._sop_manifest_matches(actual_sops, vectors, sops):
             return False
@@ -503,21 +536,33 @@ class PostgresRepository(PetroRepository):
         validate_top_k(top_k)
         validate_search_mode(mode)
         clean_type = device_type.strip().lower() if device_type and device_type.strip() else None
-        # 只校验过滤集向量（69），与离线后端同一口径。
-        with self._connect(long=True) as conn, conn.cursor() as cur:
-            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            cur.execute("SET LOCAL statement_timeout = 30000")
-            snapshot = self._fetch_sops(cur)
-            vector = self._index.query(
-                query,
-                lambda: snapshot,
-                include=(lambda doc: doc.device_type.strip().lower() == clean_type)
-                if clean_type
-                else None,
-            )
-            if vector is None:
-                return []
-            return self._search_sops_sql(cur, query, vector, fault_code, clean_type, top_k, mode)
+        # 先在短只读事务内读取规程快照后立即释放连接，避免在事务内阻塞等待远程 Embedding。
+        try:
+            with self._connect(long=True, repeatable_read=True) as conn, conn.cursor() as cur:
+                snapshot = self._fetch_sops(cur)
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 规程快照读取失败，请稍后重试。") from exc
+
+        # 在数据库连接外完成 Embedding 向量计算与过滤集一致性校验（69）
+        vector = self._index.query(
+            query,
+            lambda: snapshot,
+            include=(lambda doc: doc.device_type.strip().lower() == clean_type)
+            if clean_type
+            else None,
+        )
+        if vector is None:
+            return []
+
+        try:
+            with self._connect(long=True) as conn, conn.cursor() as cur:
+                return self._search_sops_sql(cur, query, vector, fault_code, clean_type, top_k, mode)
+        except StorageError:
+            raise
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL 规程检索失败，请稍后重试。") from exc
 
     def _search_sops_sql(self, cur, query, vector, fault_code, clean_type, top_k, mode):
         codes = set(extract_fault_codes(query))

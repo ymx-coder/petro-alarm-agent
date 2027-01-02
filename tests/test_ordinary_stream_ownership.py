@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 
 from petro_alarm_agent.api.streaming import OwnedStreamingResponse
 
-
 SCOPE = {"type": "http", "asgi": {"spec_version": "2.4"}}
 
 

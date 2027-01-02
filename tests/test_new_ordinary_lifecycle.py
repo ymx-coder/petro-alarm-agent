@@ -56,10 +56,9 @@ def test_interrupted_ordinary_transaction_restores_committed_snapshot(tmp_path):
     store = SessionStore(ttl_seconds=100, max_sessions=10, discard=lambda _: None, db_path=db)
     with store.locked(operator, "ordinary") as snap:
         snap.active_device_id = "X-101"
-    with pytest.raises(KeyboardInterrupt):
-        with store.locked(operator, "ordinary") as snap:
-            snap.active_device_id = "X-102"
-            raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt), store.locked(operator, "ordinary") as snap:
+        snap.active_device_id = "X-102"
+        raise KeyboardInterrupt
     restarted = SessionStore(ttl_seconds=100, max_sessions=10, discard=lambda _: None, db_path=db)
     assert restarted.inspect("ordinary", operator).active_device_id == "X-101"
     assert store.inspect("ordinary", operator).active_device_id == "X-101"

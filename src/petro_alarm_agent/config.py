@@ -51,6 +51,19 @@ def running_from_source_tree(package_dir: Path | None = None) -> bool:
     return (root / "pyproject.toml").is_file() and (root / "src" / pkg.name) == pkg
 
 
+def _is_abs_for_platform(raw: str, expanded: Path, plat: str) -> bool:
+    """按目标平台判断配置路径是否为绝对路径（兼容 Windows 宿主上处理 POSIX 绝对路径）。"""
+    if expanded.is_absolute() or raw.startswith("/"):
+        return True
+    return bool(
+        plat.startswith("win")
+        and (
+            raw.startswith("\\\\")
+            or (len(raw) >= 3 and raw[0].isalpha() and raw[1] == ":" and raw[2] in ("/", "\\"))
+        )
+    )
+
+
 def user_data_dir(
     *,
     environ: Mapping[str, str] | None = None,
@@ -66,7 +79,7 @@ def user_data_dir(
         expanded = Path(local_app_data).expanduser() if local_app_data else None
         base = (
             expanded
-            if expanded is not None and expanded.is_absolute()
+            if expanded is not None and _is_abs_for_platform(local_app_data, expanded, plat)
             else home_dir / "AppData" / "Local"
         )
         return base / _APP_DIR_NAME
@@ -76,7 +89,7 @@ def user_data_dir(
     expanded = Path(xdg_data_home).expanduser() if xdg_data_home else None
     base = (
         expanded
-        if expanded is not None and expanded.is_absolute()
+        if expanded is not None and _is_abs_for_platform(xdg_data_home, expanded, plat)
         else home_dir / ".local" / "share"
     )
     return base / _APP_DIR_NAME
@@ -401,7 +414,7 @@ def _read_dev_key_file(dev_key_file: Path) -> str | None:
         fst = os.fstat(fd)
         if not stat.S_ISREG(fst.st_mode):
             raise ValueError(f"开发密钥路径不是普通文件，拒绝读取: {dev_key_file}")
-        if fst.st_mode & 0o077:
+        if fst.st_mode & 0o077 and hasattr(os, "fchmod"):
             with contextlib.suppress(OSError):
                 os.fchmod(fd, 0o600)
         raw = os.read(fd, 4096)
@@ -426,8 +439,12 @@ def _atomic_write_dev_key(dev_key_file: Path, *, replace: bool) -> str:
         dir=dev_key_file.parent, prefix=".dev_jwt_secret.", suffix=".tmp"
     )
     tmp_path = Path(tmp_name)
+    fd_owned = True
     try:
-        os.fchmod(fd, 0o600)
+        if hasattr(os, "fchmod"):
+            with contextlib.suppress(OSError):
+                os.fchmod(fd, 0o600)
+        fd_owned = False
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(generated)
             handle.flush()
@@ -444,6 +461,9 @@ def _atomic_write_dev_key(dev_key_file: Path, *, replace: bool) -> str:
                 raise
         _fsync_dir(dev_key_file.parent)
     finally:
+        if fd_owned:
+            with contextlib.suppress(OSError):
+                os.close(fd)
         with contextlib.suppress(OSError):
             tmp_path.unlink(missing_ok=True)
     logger.warning(

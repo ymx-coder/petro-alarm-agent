@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import functools
 import importlib.resources as importlib_resources
 import ipaddress
 import json
@@ -28,6 +30,9 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.datastructures import Headers as StarletteHeaders
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from petro_alarm_agent.adapters import (
     LLMClient,
@@ -220,22 +225,23 @@ class _LoginLockoutTracker:
         with self._lock:
             return len(self._states)
 
+    def _evict_reclaimable(self, now: float) -> None:
+        reclaimable: list[str] = []
+        for k, st in self._states.items():
+            self._refresh(st, now)
+            if st.inflight == 0 and st.locked_until <= now and st.failures == 0:
+                reclaimable.append(k)
+        for k in reclaimable:
+            del self._states[k]
+
     def _state_for(self, key: str, now: float) -> _LockoutState:
         state = self._states.get(key)
         if state is not None:
             self._states.move_to_end(key)
             return state
         if len(self._states) >= self._max_keys:
-            # 先淘汰过期且未锁定/无在途的键，仍满淘汰最久未活跃键，保证有界
-            stale = [
-                k
-                for k, st in self._states.items()
-                if st.inflight == 0
-                and st.locked_until <= now
-                and now - st.last_seen > self._failure_ttl
-            ]
-            for stale_key in stale:
-                del self._states[stale_key]
+            # 优先回收所有无在途、未锁定且无失败计数的空壳/已过期条目
+            self._evict_reclaimable(now)
             if len(self._states) >= self._max_keys:
                 # 不淘汰锁定/在途/未过期失败状态（极限#3）；新键 fail-closed
                 raise RateLimitExceededError(
@@ -260,30 +266,56 @@ class _LoginLockoutTracker:
     def begin_attempt(
         self, specs: list[tuple[str, int, bool]]
     ) -> _LoginReservation:
-        """锁内判定并预占：失败数+在途数达到阈值即拒绝，并发尝试无法全部穿过。"""
+        """锁内先只读检查全部维度，确认均未锁定且有容量后才原子创建与预占。"""
         active_specs = tuple(spec for spec in specs if spec[1] > 0)
         if not active_specs:
             return _LoginReservation(specs=())
         now = self._clock()
         with self._lock:
-            states = []
+            missing_keys: list[str] = []
+            seen_missing: set[str] = set()
+            planned_inflight: dict[str, int] = {}
             for key, threshold, _clear in active_specs:
-                state = self._state_for(key, now)
-                self._refresh(state, now)
-                if state.locked_until > now:
+                planned = planned_inflight.get(key, 0)
+                state = self._states.get(key)
+                if state is not None:
+                    self._refresh(state, now)
+                    if state.locked_until > now:
+                        raise RateLimitExceededError(
+                            "连续登录失败次数过多，账号登录已被临时锁定，请稍后再试。",
+                            details={
+                                "retry_after_seconds": max(1, int(state.locked_until - now) + 1)
+                            },
+                        )
+                    if state.failures + state.inflight + planned >= threshold:
+                        raise RateLimitExceededError(
+                            "登录尝试过于频繁，账号登录已被临时锁定，请稍后再试。",
+                            details={"retry_after_seconds": 1},
+                        )
+                else:
+                    if planned >= threshold:
+                        raise RateLimitExceededError(
+                            "登录尝试过于频繁，账号登录已被临时锁定，请稍后再试。",
+                            details={"retry_after_seconds": 1},
+                        )
+                    if key not in seen_missing:
+                        seen_missing.add(key)
+                        missing_keys.append(key)
+                planned_inflight[key] = planned + 1
+
+            if missing_keys and len(self._states) + len(missing_keys) > self._max_keys:
+                self._evict_reclaimable(now)
+                if len(self._states) + len(missing_keys) > self._max_keys:
                     raise RateLimitExceededError(
-                        "连续登录失败次数过多，账号登录已被临时锁定，请稍后再试。",
-                        details={
-                            "retry_after_seconds": max(1, int(state.locked_until - now) + 1)
-                        },
-                    )
-                if state.failures + state.inflight >= threshold:
-                    raise RateLimitExceededError(
-                        "登录尝试过于频繁，账号登录已被临时锁定，请稍后再试。",
+                        "登录尝试过于频繁，请稍后再试。",
                         details={"retry_after_seconds": 1},
                     )
-                states.append(state)
-            for state in states:
+
+            for key in missing_keys:
+                self._states[key] = _LockoutState(last_seen=now)
+            for key, _threshold, _clear in active_specs:
+                state = self._states[key]
+                self._states.move_to_end(key)
                 state.inflight += 1
                 state.last_seen = now
         return _LoginReservation(specs=active_specs)
@@ -301,6 +333,8 @@ class _LoginLockoutTracker:
                     if clear_on_success:
                         state.failures = 0
                         state.locked_until = 0.0
+                    if state.inflight == 0 and state.failures == 0 and state.locked_until <= now:
+                        self._states.pop(key, None)
                 else:
                     state.failures += 1
                     if state.failures >= threshold:
@@ -308,12 +342,15 @@ class _LoginLockoutTracker:
                         state.failures = 0
 
     def release_attempt(self, reservation: _LoginReservation) -> None:
-        """非认证类异常时仅释放预占，不计失败。"""
+        """非认证类异常时仅释放预占，不计失败；空壳条目立即回收。"""
+        now = self._clock()
         with self._lock:
             for key, _threshold, _clear in reservation.specs:
                 state = self._states.get(key)
                 if state is not None:
                     state.inflight = max(0, state.inflight - 1)
+                    if state.inflight == 0 and state.failures == 0 and state.locked_until <= now:
+                        self._states.pop(key, None)
 
     # 兼容旧单键接口
     def ensure_not_locked(self, key: str) -> None:
@@ -423,24 +460,37 @@ def _client_ip(request: Request, trusted_networks: tuple[Any, ...] = ()) -> str:
 
     if not is_trusted(peer_ip):
         return peer
-    forwarded = request.headers.get("x-forwarded-for", "")
-    chain: list[Any] = []
-    for item in forwarded.split(","):
-        item = item.strip()
+    getlist = getattr(request.headers, "getlist", None)
+    if callable(getlist):
+        forwarded = ",".join(v for v in getlist("x-forwarded-for") if v is not None)
+    else:
+        forwarded = request.headers.get("x-forwarded-for", "")
+    if not forwarded or not forwarded.strip():
+        return str(peer_ip)
+
+    current: Any = peer_ip
+    for raw_item in reversed(forwarded.split(",")):
+        if not is_trusted(current):
+            break
+        item = raw_item.strip()
         if not item:
-            continue
+            # 不可信边界（空项）：停止向左回溯，绝不采信左侧伪造 IP
+            return str(peer_ip)
         candidate = item
         if candidate.startswith("[") and "]" in candidate:
-            candidate = candidate[1:candidate.index("]")]
+            host_part, _, rest = candidate[1:].partition("]")
+            if not rest or (rest.startswith(":") and rest[1:].isdigit()):
+                candidate = host_part
         elif candidate.count(":") == 1 and "." in candidate:
-            candidate = candidate.rsplit(":", 1)[0]
+            host_part, port_part = candidate.rsplit(":", 1)
+            if port_part.isdigit():
+                candidate = host_part
         try:
-            chain.append(_norm(ipaddress.ip_address(candidate)))
+            parsed = _norm(ipaddress.ip_address(candidate))
         except ValueError:
-            continue  # 单个畸形元素不使整链失效（极限#52）
-    current: Any = peer_ip
-    while chain and is_trusted(current):
-        current = chain.pop()
+            # 不可信边界（畸形项/unknown）：立即停止向左回溯，绝不跳过采信左侧伪造地址
+            return str(peer_ip)
+        current = parsed
     return str(current)
 
 
@@ -774,6 +824,122 @@ async def _read_limited_body(chunks: AsyncIterator[bytes], limit: int) -> bytes 
     return bytes(body)
 
 
+def _run_in_chat_executor(
+    executor: ThreadPoolExecutor, func: Callable[..., Any], /, *args: Any, **kwargs: Any
+) -> asyncio.Future[Any]:
+    """在专用 chat 线程池中运行同步任务（保留 ContextVar 上下文，不占用事件循环默认线程池）。"""
+    loop = asyncio.get_running_loop()
+    ctx = contextvars.copy_context()
+    call = functools.partial(ctx.run, func, *args, **kwargs)
+    return loop.run_in_executor(executor, call)
+
+
+class _TraceAndMetricsMiddleware:
+    """纯 ASGI 请求追踪、体积上限、安全响应头与指标统计中间件（避免 BaseHTTPMiddleware 干扰流式响应 CancelScope）。"""
+
+    def __init__(self, app: ASGIApp, telemetry: RuntimeTelemetry) -> None:
+        self._app = app
+        self._telemetry = telemetry
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        request_id = f"req-{uuid.uuid4().hex}"
+        scope.setdefault("state", {})["request_id"] = request_id
+        self._telemetry.inc("requests_total")
+        start = time.perf_counter()
+
+        downstream_receive = receive
+        if scope.get("method", "").upper() in {"POST", "PUT", "PATCH"}:
+            limit = 262144
+            req_headers = StarletteHeaders(scope=scope)
+            declared = req_headers.get("content-length")
+            too_big = False
+            if declared is not None:
+                try:
+                    too_big = int(declared) > limit
+                except ValueError:
+                    too_big = True
+            if too_big:
+                resp = JSONResponse(
+                    status_code=413,
+                    content={
+                        "error_code": "PAYLOAD_TOO_LARGE",
+                        "message": "请求体超过大小上限。",
+                        "request_id": request_id,
+                    },
+                )
+                await resp(scope, receive, send)
+                return
+
+            chunks: list[bytes] = []
+            total = 0
+            disconnected = False
+            while True:
+                message = await receive()
+                msg_type = message.get("type")
+                if msg_type == "http.disconnect":
+                    disconnected = True
+                    break
+                if msg_type == "http.request":
+                    chunk = message.get("body", b"")
+                    total += len(chunk)
+                    if total > limit:
+                        resp = JSONResponse(
+                            status_code=413,
+                            content={
+                                "error_code": "PAYLOAD_TOO_LARGE",
+                                "message": "请求体超过大小上限。",
+                                "request_id": request_id,
+                            },
+                        )
+                        await resp(scope, receive, send)
+                        return
+                    chunks.append(chunk)
+                    if not message.get("more_body", False):
+                        break
+
+            body_bytes = b"".join(chunks)
+            body_sent = False
+
+            async def replay_receive() -> Message:
+                nonlocal body_sent
+                if not body_sent:
+                    body_sent = True
+                    return {
+                        "type": "http.request",
+                        "body": body_bytes,
+                        "more_body": False,
+                    }
+                if disconnected:
+                    return {"type": "http.disconnect"}
+                return await receive()
+
+            downstream_receive = replay_receive
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                elapsed_ms = (time.perf_counter() - start) * 1000.0
+                headers = MutableHeaders(scope=message)
+                content_type = headers.get("content-type", "")
+                # SSE 响应耗时在流式生成器内按首包与完整结束分别统计，避免污染非流 HTTP 平均耗时
+                if "text/event-stream" not in content_type:
+                    self._telemetry.record_latency(elapsed_ms)
+                headers["X-Request-ID"] = request_id
+                headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("X-Frame-Options", "DENY")
+                headers.setdefault(
+                    "Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'"
+                )
+                headers.setdefault("Referrer-Policy", "no-referrer")
+            await send(message)
+
+        await self._app(scope, downstream_receive, send_with_headers)
+
+
 def create_app(
     *,
     settings: Settings | None = None,
@@ -854,8 +1020,6 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
-        loop = asyncio.get_running_loop()
-        loop.set_default_executor(chat_executor)
         try:
             import anyio
 
@@ -905,45 +1069,11 @@ def create_app(
     app.state.trusted_proxy_networks = trusted_proxy_networks
     app.state.unauth_audit_limiter = unauth_audit_limiter
     app.state.chat_gate = chat_gate
+    app.state.chat_executor = chat_executor
     app.state.api_semaphore = api_semaphore
     app.state.login_lockout = login_lockout
 
-    @app.middleware("http")
-    async def trace_and_metrics_middleware(request: Request, call_next: Any) -> Any:
-        request_id = f"req-{uuid.uuid4().hex}"
-        request.state.request_id = request_id
-        telemetry.inc("requests_total")
-        start = time.perf_counter()
-        if request.method in {"POST", "PUT", "PATCH"}:
-            limit = 262144
-            declared = request.headers.get("content-length")
-            too_big = False
-            if declared is not None:
-                try:
-                    too_big = int(declared) > limit
-                except ValueError:
-                    too_big = True
-            if too_big:
-                return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
-            body = await _read_limited_body(request.stream(), limit)
-            if body is None:
-                return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
-            request._body = body  # noqa: SLF001 - 已限长缓存供下游解析
-        response = await call_next(request)
-        elapsed_ms = (time.perf_counter() - start) * 1000.0
-        content_type = response.headers.get("content-type", "")
-        # SSE 响应耗时在流式生成器内按首包与完整结束分别统计，避免污染非流 HTTP 平均耗时
-        if "text/event-stream" not in content_type:
-            telemetry.record_latency(elapsed_ms)
-        response.headers["X-Request-ID"] = request_id
-        response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault(
-            "Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'"
-        )
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        return response
+    app.add_middleware(_TraceAndMetricsMiddleware, telemetry=telemetry)
 
     _SENSITIVE_FIELD_NAMES = {
         "passcode",
@@ -1258,7 +1388,8 @@ def create_app(
         # 排队超时返回 429；名额按实际线程工作计数，客户端断开不提前释放
         await chat_gate.acquire()
         worker = asyncio.ensure_future(
-            asyncio.to_thread(
+            _run_in_chat_executor(
+                chat_executor,
                 agent.invoke_turn,
                 session_id=body.session_id,
                 user_message=body.message,
@@ -1314,6 +1445,7 @@ def create_app(
                     device_id_hint=body.device_id_hint,
                     fault_code_hint=body.fault_code_hint,
                     request_id=request.state.request_id,
+                    executor=chat_executor,
                 )) as events:
                     async for event_name, payload in events:
                         if not first_byte_recorded:
@@ -1362,7 +1494,8 @@ def create_app(
         client_ip = _client_ip(request, trusted_proxy_networks)
         _record_pair(chat_rate_limiter, f"chat:op:{operator.operator_id}", chat_ip_rate_limiter, f"chat:ip:{client_ip}")
         await chat_gate.acquire()
-        worker = asyncio.ensure_future(asyncio.to_thread(
+        worker = asyncio.ensure_future(_run_in_chat_executor(
+            chat_executor,
             agent.resume_interrupted_session,
             session_id=body.session_id,
             operator=operator,

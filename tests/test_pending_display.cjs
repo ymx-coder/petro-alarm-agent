@@ -19,10 +19,15 @@ function makeUi() {
   };
   const sandbox = vm.createContext({
     AbortController,
-    document: { getElementById: get, createElement, createTextNode: text => ({ text }) },
-    fetch: url => {
-      if (url === "/readyz") return Promise.resolve({ json: async () => ({}) });
-      return new Promise((resolve, reject) => requests.push({ url, resolve, reject }));
+    document: {
+      getElementById: get,
+      createElement,
+      createTextNode: text => ({ text }),
+      querySelectorAll: () => [],
+    },
+    fetch: (url, options) => {
+      if (url === "/readyz") return Promise.resolve({ ok: true, text: async () => "{}", json: async () => ({}), headers: { get: () => null } });
+      return new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
     }
   });
   vm.runInContext(code, sandbox);
@@ -67,4 +72,58 @@ test("empty obsolete page jumps directly to the last available page", async () =
   ui.requests[1].resolve(response([row("B")], 11));
   await pending;
   assert.match(ui.get("queueSummary").textContent, /11-11/);
+});
+
+test("switching operator discards in-flight slow responses across all incident and resume calls", async () => {
+  const ui = makeUi();
+  const incPayload = {
+    alarm_id: "ALM-OLD-1",
+    device_id: "P-101A",
+    status: "pending_verification",
+    version: 1,
+    history: [],
+  };
+
+  // 1) openIncident 在途时切换操作员
+  ui.get("incDevice").value = "P-101A";
+  ui.get("incAlarm").value = "ALM-OLD-1";
+  const openP = ui.run("openIncident()");
+  ui.run("clearOperatorState()");
+  ui.requests[0].resolve(response(incPayload, 1));
+  await openP;
+  assert.equal(ui.run("currentIncident"), null);
+  assert.equal(ui.get("incDetail").textContent, "未选中跟踪记录…");
+
+  // 2) actIncident 在途时切换操作员
+  ui.run('jwtToken = "op-a-token"');
+  ui.run(`currentIncident = ${JSON.stringify(incPayload)}`);
+  ui.get("actNote").value = "现场核实完毕";
+  const actP = ui.run("actIncident('false_alarm')");
+  ui.run("clearOperatorState()");
+  ui.requests[1].resolve(response({ ...incPayload, status: "closed_false_alarm", version: 2 }, 1));
+  await actP;
+  assert.equal(ui.run("currentIncident"), null);
+  assert.equal(ui.get("incNotice").textContent, "");
+
+  // 3) resumeInterrupt 在途时切换操作员
+  ui.run('jwtToken = "op-a-token"');
+  ui.run('interruptSessionId = "sess-old"');
+  ui.get("ticketNo").value = "WO-999";
+  const resumeP = ui.run("resumeInterrupt()");
+  ui.run("clearOperatorState()");
+  ui.requests[2].resolve(response({ answer: "旧身份人工回执" }, 1));
+  await resumeP;
+  assert.equal(ui.get("streamLog").textContent, "等待提问…");
+
+  // 4) loadPending 与 loadIncident 在途时切换操作员
+  ui.run('jwtToken = "op-a-token"');
+  const pendP = ui.run("loadPending(0)");
+  const loadP = ui.run("loadIncident('ALM-OLD-1')");
+  ui.run("clearOperatorState()");
+  ui.requests[3].resolve(response([row("ALM-OLD-1")], 1));
+  ui.requests[4].resolve(response(incPayload, 1));
+  await Promise.all([pendP, loadP]);
+  assert.equal(ui.run("currentIncident"), null);
+  assert.equal(ui.get("incDetail").textContent, "未选中跟踪记录…");
+  assert.match(ui.get("queueSummary").textContent, /刷新交接队列/);
 });

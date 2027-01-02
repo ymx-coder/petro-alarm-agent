@@ -345,6 +345,94 @@ class SessionStore:
         entry.version = new_version
         entry.persisted = True
 
+    @staticmethod
+    def _decode_persisted_snapshot(raw_payload: str) -> SessionSlotSnapshot:
+        data = json.loads(raw_payload)
+        if not isinstance(data, dict):
+            raise ValueError("payload_json 非对象")
+        raw_recent = data.get("recent_messages", [])
+        safe_recent = (
+            filter_recent_messages(raw_recent[-40:]) if isinstance(raw_recent, list) else []
+        )
+        raw_entries = data.get("summary_entries", [])
+        safe_entries = (
+            [
+                {
+                    str(k)[:64]: (
+                        [str(x)[:200] for x in v[:3]]
+                        if isinstance(v, list)
+                        else str(v)[:1000]
+                    )
+                    for k, v in e.items()
+                }
+                for e in raw_entries[-3:]
+                if isinstance(e, dict)
+            ]
+            if isinstance(raw_entries, list)
+            else []
+        )
+        raw_summary = data.get("rolling_summary", "")
+        raw_turn_count = data.get("turn_count", 0)
+        source, hours = restore_focus(data)
+        return SessionSlotSnapshot(
+            fault_code_source=source,
+            alarm_window_hours=hours,
+            active_device_id=_validated_slot(
+                data.get("active_device_id"), _DEVICE_SLOT_PATTERN
+            ),
+            active_fault_code=_validated_slot(
+                data.get("active_fault_code"), _FAULT_SLOT_PATTERN
+            ),
+            rolling_summary=raw_summary[:8000] if isinstance(raw_summary, str) else "",
+            summary_entries=safe_entries,
+            recent_messages=safe_recent,
+            last_tool_payload=None,
+            turn_count=(
+                max(0, raw_turn_count)
+                if isinstance(raw_turn_count, int)
+                and not isinstance(raw_turn_count, bool)
+                else 0
+            ),
+            # MemorySaver 的检查点只在当前进程有效。旧进程保存的线程号不能继续使用。
+            pending_interrupt_thread_id=None,
+            pending_interrupt_operator_id=None,
+            interrupted_before_restart=bool(
+                data.get("pending_interrupt_thread_id")
+                or data.get("interrupted_before_restart")
+            ),
+        )
+
+    def _load_persisted_entry(
+        self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry
+    ) -> None:
+        """内存未命中时从 SQLite 加载其他实例已提交的有效会话快照。"""
+        if self._db_path is None:
+            return
+        now = time.time()
+        try:
+            with closing(self._connect()) as conn:
+                row = conn.execute(
+                    "SELECT payload_json, version, updated_at FROM session_snapshots "
+                    "WHERE session_key = ? AND updated_at >= ? AND updated_at <= ? "
+                    "AND length(payload_json) <= 262144",
+                    (_key_str(key), now - self._ttl, now + 60),
+                ).fetchone()
+        except sqlite3.Error as exc:
+            raise StorageError("读取持久化会话状态失败，请稍后重试。") from exc
+        if row is None:
+            return
+        try:
+            snap = self._decode_persisted_snapshot(row[0])
+            row_ver = max(1, int(row[1] or 1))
+            row_updated = float(row[2])
+        except Exception as exc:
+            logger.warning("忽略损坏的持久化会话记录: %s", exc)
+            return
+        entry.snapshot = snap
+        entry.version = row_ver
+        entry.last_used = time.monotonic() - max(0.0, time.time() - row_updated)
+        entry.persisted = True
+
     def _refresh_ordinary_snapshot(
         self, key: tuple[str, str, tuple[str, ...], str], entry: _Entry
     ) -> None:
@@ -444,6 +532,8 @@ class SessionStore:
         succeeded = False
         try:
             with entry.lock:
+                if self._db_path is not None and not entry.persisted:
+                    self._load_persisted_entry(key, entry)
                 _s = entry.snapshot
                 backup_snapshot = _dc_replace(
                     _s,

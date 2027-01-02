@@ -49,9 +49,11 @@ def test_unicode_summary_roundtrip_and_serialization_failure_preserve_committed_
 
     with monkeypatch.context() as scoped:
         scoped.setattr(sessions.json, "dumps", failing_serializer)
-        with pytest.raises(UnicodeError, match="synthetic serializer failure"):
-            with store.locked(operator, "ordinary") as snap:
-                snap.rolling_summary = changed
+        with (
+            pytest.raises(UnicodeError, match="synthetic serializer failure"),
+            store.locked(operator, "ordinary") as snap,
+        ):
+            snap.rolling_summary = changed
     assert store.inspect("ordinary", operator).rolling_summary == before
     restored = SessionStore(ttl_seconds=100, max_sessions=10, discard=lambda _: None, db_path=path)
     assert restored.inspect("ordinary", operator).rolling_summary == before

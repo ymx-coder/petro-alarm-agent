@@ -343,8 +343,8 @@ def process_stdio_stream(
     """
 
     write_lock = threading.Lock()
-    executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mcp-tool")
-    futures: list[Any] = []
+    in_flight_lock = threading.Lock()
+    in_flight: set[Any] = set()
 
     def write_payload(payload: dict[str, Any]) -> bool:
         with write_lock:
@@ -355,81 +355,95 @@ def process_stdio_stream(
                 return False
         return True
 
-    while True:
-        # 多读 1 字符以区分“恰好上限+换行”（合法）与“超过上限”（超限）
-        chunk = stdin.readline(max_line_chars + 2)
-        if not chunk:
-            break
-        content_len = len(chunk) - 1 if chunk.endswith("\n") else len(chunk)
-        if content_len > max_line_chars:
-            if not write_payload(
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {
-                        "code": -32600,
-                        "message": f"Request line exceeds maximum length ({max_line_chars} chars)",
-                    },
-                }
-            ):
-                return
-            if chunk.endswith("\n"):
+    def _discard_done(fut: Any) -> None:
+        with in_flight_lock:
+            in_flight.discard(fut)
+
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="mcp-tool") as executor:
+        while True:
+            # 多读 1 字符以区分“恰好上限+换行”（合法）与“超过上限”（超限）
+            chunk = stdin.readline(max_line_chars + 2)
+            if not chunk:
+                break
+            content_len = len(chunk) - 1 if chunk.endswith("\n") else len(chunk)
+            if content_len > max_line_chars:
+                if not write_payload(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {
+                            "code": -32600,
+                            "message": f"Request line exceeds maximum length ({max_line_chars} chars)",
+                        },
+                    }
+                ):
+                    return
+                if chunk.endswith("\n"):
+                    continue
+                discarded = len(chunk)
+                while True:
+                    if discarded > max_discard_chars:
+                        # 丢弃超限仍未见换行：无法再同步，终止流
+                        return
+                    rest = stdin.readline(max_line_chars + 2)
+                    if not rest:
+                        return
+                    discarded += len(rest)
+                    if rest.endswith("\n"):
+                        break
                 continue
-            discarded = len(chunk)
-            while True:
-                if discarded > max_discard_chars:
-                    # 丢弃超限仍未见换行：无法再同步，终止流
-                    return
-                rest = stdin.readline(max_line_chars + 2)
-                if not rest:
-                    return
-                discarded += len(rest)
-                if rest.endswith("\n"):
-                    break
-            continue
 
-        line = chunk.strip()
-        if not line:
-            continue
-        try:
-            payload = json.loads(line)
-        except json.JSONDecodeError as exc:
-            if not write_payload(
-                {
+            line = chunk.strip()
+            if not line:
+                continue
+            try:
+                payload = json.loads(line)
+            except (json.JSONDecodeError, RecursionError) as exc:
+                err_msg = (
+                    exc.msg
+                    if isinstance(exc, json.JSONDecodeError)
+                    else "JSON nesting depth exceeded"
+                )
+                if not write_payload(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32700, "message": f"Parse error: {err_msg}"},
+                    }
+                ):
+                    return
+                continue
+
+            if isinstance(payload, dict) and payload.get("method") == "tools/call" and "id" in payload:
+                def _run(req: Any = payload) -> None:
+                    try:
+                        resp = server.handle_jsonrpc(req)
+                    except Exception:
+                        resp = {
+                            "jsonrpc": "2.0",
+                            "id": req.get("id"),
+                            "error": {"code": -32603, "message": "Internal server error"},
+                        }
+                    if resp is not None:
+                        write_payload(resp)
+
+                fut = executor.submit(_run)
+                with in_flight_lock:
+                    in_flight.add(fut)
+                fut.add_done_callback(_discard_done)
+                continue
+            try:
+                response = server.handle_jsonrpc(payload)
+            except Exception as exc:
+                logger.exception("MCP stdio 处理未捕获异常: %s", exc)
+                req_id = payload.get("id") if isinstance(payload, dict) else None
+                response = {
                     "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {"code": -32700, "message": f"Parse error: {exc.msg}"},
+                    "id": req_id,
+                    "error": {"code": -32603, "message": "Internal server error"},
                 }
-            ):
+            if response is not None and not write_payload(response):
                 return
-            continue
-
-        if isinstance(payload, dict) and payload.get("method") == "tools/call" and "id" in payload:
-            def _run(req: Any = payload) -> None:
-                try:
-                    resp = server.handle_jsonrpc(req)
-                except Exception:
-                    resp = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32603, "message": "Internal server error"}}
-                if resp is not None:
-                    write_payload(resp)
-            futures.append(executor.submit(_run))
-            continue
-        try:
-            response = server.handle_jsonrpc(payload)
-        except Exception as exc:
-            logger.exception("MCP stdio 处理未捕获异常: %s", exc)
-            req_id = payload.get("id") if isinstance(payload, dict) else None
-            response = {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "error": {"code": -32603, "message": "Internal server error"},
-            }
-        if response is not None and not write_payload(response):
-            executor.shutdown(wait=False)
-            return
-    for fut in futures:
-        fut.result()
-    executor.shutdown(wait=True)
 
 
 def serve_stdio() -> None:

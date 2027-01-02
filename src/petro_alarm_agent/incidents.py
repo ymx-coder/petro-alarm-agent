@@ -284,14 +284,28 @@ class IncidentLog:
             "citation": citation,
             "idempotency_key": body.idempotency_key,
         }
-        return self._append(
-            record,
-            operator,
-            action="open",
-            status="pending_verification",
-            note="已核对源告警，待值班员现场核实。",
-            idempotency_key=body.idempotency_key,
-        )
+        try:
+            return self._append(
+                record,
+                operator,
+                action="open",
+                status="pending_verification",
+                note="已核对源告警，待值班员现场核实。",
+                idempotency_key=body.idempotency_key,
+            )
+        except IncidentConflict as exc:
+            if body.idempotency_key and isinstance(exc.__cause__, sqlite3.IntegrityError):
+                latest = self.get(body.alarm_id, operator)
+                first_op = latest["history"][0].get("operator_id") if latest.get("history") else None
+                if (
+                    latest.get("idempotency_key") == body.idempotency_key
+                    and str(latest.get("device_id", "")).upper() == device.device_id.upper()
+                    and first_op == operator.operator_id
+                ):
+                    return latest
+                if latest.get("idempotency_key") == body.idempotency_key:
+                    raise IncidentConflict("幂等键已用于不同参数的跟踪单登记，请核对后重试。") from exc
+            raise
 
     def get(self, alarm_id: str, operator: OperatorContext) -> dict[str, Any]:
         try:
@@ -363,8 +377,11 @@ class IncidentLog:
             if device not in visible:
                 try:
                     self.tools.authorized_device(operator, device)
-                except (AuthorizationError, DeviceNotFoundError):
+                except AuthorizationError:
                     visible[device] = False
+                except DeviceNotFoundError:
+                    # 与 get() 保持一致：已过原告警分区检查，下线设备待办不隐身
+                    visible[device] = True
                 else:
                     visible[device] = True
             if visible[device]:
@@ -393,16 +410,32 @@ class IncidentLog:
         page, _, _ = self.pending_page(operator, limit=limit, offset=offset)
         return page
 
-    def act(self, alarm_id: str, body: IncidentAction, operator: OperatorContext) -> dict[str, Any]:
-        record = self.get(alarm_id, operator)
-        if body.idempotency_key and record["history"]:
-            last = record["history"][-1]
+    @staticmethod
+    def _match_act_idempotency(
+        record: dict[str, Any], body: IncidentAction, operator: OperatorContext
+    ) -> dict[str, Any] | None:
+        if not body.idempotency_key or not record.get("history"):
+            return None
+        last = record["history"][-1]
+        if last.get("idempotency_key") == body.idempotency_key:
             if (
-                last.get("idempotency_key") == body.idempotency_key
-                and last.get("action") == body.action
+                last.get("action") == body.action
                 and last.get("operator_id") == operator.operator_id
+                and body.version == record["version"] - 1
+                and body.note == last.get("note")
+                and body.ticket_no == last.get("ticket_no")
             ):
                 return record
+            raise IncidentConflict("幂等键已用于不同参数或版本的操作，请核对后重试。")
+        if any(e.get("idempotency_key") == body.idempotency_key for e in record["history"][:-1]):
+            raise IncidentConflict("该幂等键已被更早版本使用，请核对后重试。")
+        return None
+
+    def act(self, alarm_id: str, body: IncidentAction, operator: OperatorContext) -> dict[str, Any]:
+        record = self.get(alarm_id, operator)
+        matched = self._match_act_idempotency(record, body, operator)
+        if matched is not None:
+            return matched
         target = _TRANSITIONS.get((record["status"], body.action))
         if body.version != record["version"] or not target:
             raise IncidentConflict("版本已变化或当前状态不允许此操作。")
@@ -418,12 +451,20 @@ class IncidentLog:
                 or operator.operator_id in handlers
             ):
                 raise AuthorizationError("请由未参与登记、核实或处置的授权主管复查。")
-        return self._append(
-            record,
-            operator,
-            action=body.action,
-            status=target,
-            note=body.note,
-            ticket_no=body.ticket_no,
-            idempotency_key=body.idempotency_key,
-        )
+        try:
+            return self._append(
+                record,
+                operator,
+                action=body.action,
+                status=target,
+                note=body.note,
+                ticket_no=body.ticket_no,
+                idempotency_key=body.idempotency_key,
+            )
+        except IncidentConflict as exc:
+            if body.idempotency_key and isinstance(exc.__cause__, sqlite3.IntegrityError):
+                latest = self.get(alarm_id, operator)
+                matched = self._match_act_idempotency(latest, body, operator)
+                if matched is not None:
+                    return matched
+            raise
