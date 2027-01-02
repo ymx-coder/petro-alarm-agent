@@ -110,15 +110,12 @@ def _finalize_channel(
     maximum = float(np.log((n_docs + 1.0) / 0.5))
 
     row_nnz = np.diff(mat.indptr)
+    empty = row_nnz == 0
+    w_sq = np.ones(n_docs, dtype=np.float32)
     if len(mat.indices):
-        w_sq = np.add.reduceat(idf_sq[mat.indices], mat.indptr[:-1])
-        empty = row_nnz == 0
-        if empty.any():
-            w_sq = w_sq.copy()
-            w_sq[empty] = 1.0
-    else:
-        w_sq = np.ones(n_docs, dtype=np.float32)
-        empty = np.ones(n_docs, dtype=bool)
+        non_empty = ~empty
+        if non_empty.any():
+            w_sq[non_empty] = np.add.reduceat(idf_sq[mat.indices], mat.indptr[:-1][non_empty])
     inv_doc_norm = (1.0 / np.sqrt(np.maximum(w_sq, 1e-12))).astype(np.float32)
     if empty.any():
         inv_doc_norm[empty] = 0.0
@@ -664,6 +661,8 @@ class Archive:
         }
 
     def lookup(self, titles, *, force_model=False, max_workers: int = 2):
+        if not titles or any(not isinstance(title, str) or not title.strip() for title in titles):
+            raise ValueError("Provide nonempty titles")
         qv = np.asarray(self._get_embed_client().embed_texts(titles), dtype=np.float32)
         items = list(self.prepare(titles, qv))
         if len(items) == 1 or max_workers <= 1:

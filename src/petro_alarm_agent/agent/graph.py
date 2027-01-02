@@ -5,10 +5,14 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import threading
 import uuid
+from collections import OrderedDict
 from collections.abc import AsyncIterator
+from concurrent.futures import Executor
 from typing import Any
 
+import anyio
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
@@ -77,9 +81,10 @@ class AlarmTroubleshootingAgent:
         )
         # 中断审计失败登记（thread_id -> 审计明细），恢复时先重试审计再继续；
         # 已恢复/已审计的 handoff 留墓碑，防止持久化失败后重试造成重复登记。
-        self._pending_interrupt_audits: dict[str, dict[str, Any]] = {}
-        self._resumed_handoffs: dict[str, dict[str, Any]] = {}
-        self._handoff_audited: set[str] = set()
+        self._handoff_lock = threading.Lock()
+        self._pending_interrupt_audits: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._resumed_handoffs: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._handoff_audited: OrderedDict[str, None] = OrderedDict()
         self._turn_bundle: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
             f"prompt_bundle_{id(self)}", default=None
         )
@@ -416,11 +421,17 @@ class AlarmTroubleshootingAgent:
                 u_text = oldest_user["content"]
                 a_text = oldest_answer["content"]
                 oldest_tool = oldest_answer.get("tool")
+                oldest_citations = list(oldest_answer.get("citations") or [])
             else:
                 dropped = updated_recent.pop(0)
                 u_text = dropped["content"] if dropped["role"] == "user" else ""
                 a_text = dropped["content"] if dropped["role"] == "assistant" else ""
                 oldest_tool = dropped.get("tool")
+                oldest_citations = (
+                    list(dropped.get("citations") or [])
+                    if dropped.get("role") == "assistant"
+                    else []
+                )
 
             llm_summary = None
             if remote_summaries < 1:
@@ -438,7 +449,7 @@ class AlarmTroubleshootingAgent:
                 user_message=u_text,
                 answer=llm_summary or a_text,
                 # 模型摘要可能改掉出处，引用从原回答提取并显式保留。
-                citations=list(oldest_answer.get("citations") or []),
+                citations=oldest_citations,
             )
             summary_entries.append(entry)
             summary_entries = summary_entries[-3:]
@@ -600,17 +611,16 @@ class AlarmTroubleshootingAgent:
                             details={"category": payload.get("category")},
                         )
                     except Exception:
-                        while len(self._pending_interrupt_audits) >= 256:
-                            self._pending_interrupt_audits.pop(
-                                next(iter(self._pending_interrupt_audits))
-                            )
-                        self._pending_interrupt_audits[turn_thread_id] = {
-                            "operator_id": operator.operator_id,
-                            "resource_id": payload.get("device_id") or "unknown",
-                            "session_id": session_id,
-                            "request_id": request_id,
-                            "category": payload.get("category"),
-                        }
+                        with self._handoff_lock:
+                            while len(self._pending_interrupt_audits) >= 256:
+                                self._pending_interrupt_audits.popitem(last=False)
+                            self._pending_interrupt_audits[turn_thread_id] = {
+                                "operator_id": operator.operator_id,
+                                "resource_id": payload.get("device_id") or "unknown",
+                                "session_id": session_id,
+                                "request_id": request_id,
+                                "category": payload.get("category"),
+                            }
                         raise
         finally:
             if snapshot.pending_interrupt_thread_id != turn_thread_id:
@@ -646,6 +656,7 @@ class AlarmTroubleshootingAgent:
         snapshot.summary_entries = list(result.get("summary_entries", []))
         snapshot.recent_messages = list(result.get("recent_messages", []))
         snapshot.turn_count = int(result.get("turn_count", snapshot.turn_count + 1))
+        snapshot.interrupted_before_restart = False
 
         candidates = [
             DeviceCandidate.model_validate(item) for item in result.get("candidate_devices", [])
@@ -722,7 +733,8 @@ class AlarmTroubleshootingAgent:
             "note": note,
         }
         # 中断时审计失败的登记先重试；失败则保留 pending 与 checkpoint，可再次恢复。
-        pending_audit = self._pending_interrupt_audits.get(pending)
+        with self._handoff_lock:
+            pending_audit = self._pending_interrupt_audits.get(pending)
         if pending_audit is not None and self._audit is not None:
             self._audit.record(
                 event_type="CONTROL_INTERRUPTED",
@@ -732,26 +744,32 @@ class AlarmTroubleshootingAgent:
                 request_id=str(pending_audit["request_id"]),
                 details={"category": pending_audit.get("category")},
             )
-            del self._pending_interrupt_audits[pending]
+            with self._handoff_lock:
+                self._pending_interrupt_audits.pop(pending, None)
         # 已恢复过的线程不重复 invoke 图（审计/持久化失败后重试走墓碑缓存）。
-        resumed = self._resumed_handoffs.get(pending)
+        with self._handoff_lock:
+            resumed = self._resumed_handoffs.get(pending)
         if resumed is None and snapshot.completed_handoff_thread_id == pending:
             resumed = {"answer": "人工接管回执已记录。", "active_device_id": snapshot.active_device_id}
         if resumed is None:
-            resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
-            self._resumed_handoffs[pending] = {
-                "answer": resumed.get("answer", "人工接管回执已记录。"),
-                "active_device_id": resumed.get("active_device_id"),
+            raw_resumed = self._graph.invoke(Command(resume=ack_payload), config=config)
+            resumed = {
+                "answer": raw_resumed.get("answer", "人工接管回执已记录。"),
+                "active_device_id": raw_resumed.get("active_device_id"),
             }
-            resumed = self._resumed_handoffs[pending]
+            with self._handoff_lock:
+                self._resumed_handoffs[pending] = resumed
+                self._resumed_handoffs.move_to_end(pending)
+                while len(self._resumed_handoffs) > 128:
+                    self._resumed_handoffs.popitem(last=False)
             snapshot.completed_handoff_thread_id = pending
-            while len(self._resumed_handoffs) > 128:
-                self._resumed_handoffs.pop(next(iter(self._resumed_handoffs)))
         # 先写审计、成功后才清 pending 并删 checkpoint；审计失败时两者都保留可重试，
         # 已审计的墓碑防止重试重复登记 HUMAN_HANDOFF。
+        with self._handoff_lock:
+            already_audited = pending in self._handoff_audited
         if (
             self._audit is not None
-            and pending not in self._handoff_audited
+            and not already_audited
             and snapshot.handoff_audited_thread_id != pending
         ):
             self._audit.record(
@@ -761,10 +779,12 @@ class AlarmTroubleshootingAgent:
                 session_id=session_id,
                 details=ack_payload,
             )
-            self._handoff_audited.add(pending)
+            with self._handoff_lock:
+                self._handoff_audited[pending] = None
+                self._handoff_audited.move_to_end(pending)
+                while len(self._handoff_audited) > 256:
+                    self._handoff_audited.popitem(last=False)
             snapshot.handoff_audited_thread_id = pending
-            if len(self._handoff_audited) > 256:
-                self._handoff_audited = set(list(self._handoff_audited)[-128:])
         snapshot.pending_interrupt_thread_id = None
         snapshot.pending_interrupt_operator_id = None
         self._checkpointer.delete_thread(pending)
@@ -789,12 +809,13 @@ class AlarmTroubleshootingAgent:
         fault_code_hint: str | None = None,
         request_id: str = "",
         cleanup_done: asyncio.Event | None = None,
+        executor: Executor | None = None,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         """以 SSE 事件流形式推送排查过程、人工中断提示与最终引用，覆盖全生命周期取消与异常安全清理。"""
         completed = False
         cancelled = False
         request_id = request_id or f"req-{uuid.uuid4().hex[:8]}"
-        worker_task: asyncio.Task[ChatTurnResponse] | None = None
+        worker_task: asyncio.Future[ChatTurnResponse] | None = None
         worker_started = False
         worker_thread_done = asyncio.Event()
         loop = asyncio.get_running_loop()
@@ -824,7 +845,13 @@ class AlarmTroubleshootingAgent:
             try:
                 # LangGraph 以及同步数据库/模型客户端在线程池运行，保持 SSE 事件循环可响应。
                 worker_started = True
-                worker_task = asyncio.create_task(asyncio.to_thread(_invoke_in_thread))
+                if executor is not None:
+                    ctx = contextvars.copy_context()
+                    worker_task = asyncio.ensure_future(
+                        loop.run_in_executor(executor, ctx.run, _invoke_in_thread)
+                    )
+                else:
+                    worker_task = asyncio.create_task(asyncio.to_thread(_invoke_in_thread))
                 # 断连不能取消已排队的同步调用，否则线程不会启动，也无法通知清理完成。
                 turn = await asyncio.shield(worker_task)
             except asyncio.CancelledError:
@@ -877,6 +904,7 @@ class AlarmTroubleshootingAgent:
                         "manual_action_guidance": turn.manual_action_guidance,
                     },
                 )
+                completed = True
                 yield (
                     "done",
                     {
@@ -886,7 +914,6 @@ class AlarmTroubleshootingAgent:
                         "model_mode": turn.model_mode,
                     },
                 )
-                completed = True
                 return
 
             if turn.selected_tool:
@@ -965,7 +992,8 @@ class AlarmTroubleshootingAgent:
                         if cleanup_done is not None:
                             cleanup_done.set()
 
-                await asyncio.shield(_finalize_incomplete_stream())
+                with anyio.CancelScope(shield=True):
+                    await asyncio.shield(_finalize_incomplete_stream())
 
 
 def count_tokens_safe(text: str) -> int:

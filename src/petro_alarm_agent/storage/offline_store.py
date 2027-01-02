@@ -32,7 +32,7 @@ from petro_alarm_agent.storage.sop_index import SOPIndex
 
 
 def _normalize_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
 
 class OfflineSQLiteRepository(PetroRepository):
@@ -458,12 +458,16 @@ class OfflineSQLiteRepository(PetroRepository):
         normalized_id = device_id.strip().upper()
         ref = _normalize_utc(reference_time) if reference_time is not None else datetime.now(UTC)
         cutoff = ref - timedelta(hours=hours)
+        # SQL 粗筛窗口左右各放宽 14 小时，覆盖全时区偏移与 Z/+00:00 字典序差异，
+        # 再由 Python 按真实 UTC 时间戳精确过滤 cutoff <= ts <= ref。
+        sql_cutoff = (cutoff - timedelta(hours=14)).isoformat()
+        sql_ref = (ref + timedelta(hours=14)).isoformat()
         with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM alarms WHERE UPPER(device_id) = ? "
                 "AND triggered_at >= ? AND triggered_at <= ? "
                 "ORDER BY triggered_at DESC, alarm_id ASC LIMIT 5000",
-                (normalized_id, cutoff.isoformat(), ref.isoformat()),
+                (normalized_id, sql_cutoff, sql_ref),
             ).fetchall()
         results: list[AlarmRecord] = []
         for row in rows:

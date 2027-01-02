@@ -217,8 +217,13 @@ class OfflineLSAEmbeddingClient(EmbeddingClient):
         elif dense.shape[1] > self.dimension:
             dense = dense[:, : self.dimension]
         norms = np.linalg.norm(dense, axis=1, keepdims=True)
-        norms = np.where(norms > 1e-8, norms, 1.0)
-        return dense / norms
+        oov_mask = norms[:, 0] <= 1e-8
+        safe_norms = np.where(norms > 1e-8, norms, 1.0)
+        normalized = dense / safe_norms
+        if oov_mask.any():
+            for idx in np.flatnonzero(oov_mask):
+                normalized[idx] = self._hash_fallback(texts[idx])
+        return normalized
 
 
 class OpenAICompatibleEmbeddingClient(EmbeddingClient):
@@ -313,10 +318,13 @@ class OpenAICompatibleEmbeddingClient(EmbeddingClient):
     ) -> tuple[int, Any, bytes]:
         chunks: list[bytes] = []
         total = 0
+        deadline = time.monotonic() + float(self._timeout)
         with client.stream(
             "POST", f"{self._base_url}/embeddings", headers=headers, json=payload
         ) as resp:
             for chunk in resp.iter_bytes():
+                if time.monotonic() > deadline:
+                    raise TimeoutError("向量接口响应超过总截止时间，已中止读取。")
                 total += len(chunk)
                 if total > self._max_response_bytes:
                     raise ValueError(

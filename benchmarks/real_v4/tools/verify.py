@@ -82,7 +82,15 @@ def verify(report, src=None):
             if label == "v4":
                 a = np.asarray(r["logits"])
                 require(a.shape == (5,) and np.isfinite(a).all(), "invalid logits")
-                require([order[i] for i in np.argsort(-a)] == r["rank"], "logit order")
+                logit_by_id = dict(zip(order, a.tolist(), strict=True))
+                ranked_logits = [logit_by_id[doc_id] for doc_id in r["rank"]]
+                require(
+                    all(
+                        ranked_logits[i] >= ranked_logits[i + 1]
+                        for i in range(len(ranked_logits) - 1)
+                    ),
+                    "logit order",
+                )
                 ix, why = policy.decide(a, token, params)
                 choice = order[ix] if ix is not None else None
             else:

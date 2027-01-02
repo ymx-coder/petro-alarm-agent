@@ -243,16 +243,24 @@ class AuthService:
             signing_input = f"{h_b64}.{p_b64}".encode("ascii")
             expected_sig = hmac.new(self._secret, signing_input, hashlib.sha256).digest()
             actual_sig = _b64url_decode(sig_b64)
+        except (UnicodeEncodeError, ValueError, binascii.Error) as exc:
+            raise AuthenticationError("JWT 解码失败。") from exc
+
+        # 严格 Verify-Then-Parse：必须先完成恒定时间验签，再解码和 JSON 解析未信任载荷
+        if not hmac.compare_digest(expected_sig, actual_sig):
+            raise AuthenticationError("JWT 签名无效，疑似伪造或已被篡改。")
+
+        try:
             header = json.loads(_b64url_decode(h_b64).decode("utf-8"))
             payload = json.loads(_b64url_decode(p_b64).decode("utf-8"))
         except (
-            UnicodeEncodeError,
             UnicodeDecodeError,
             AttributeError,
             TypeError,
             ValueError,
             binascii.Error,
             json.JSONDecodeError,
+            RecursionError,
         ) as exc:
             raise AuthenticationError("JWT 解码失败。") from exc
 
@@ -262,8 +270,6 @@ class AuthService:
             raise AuthenticationError("不支持的 JWT 签名算法。")
         if header.get("typ") not in (None, "JWT"):
             raise AuthenticationError("不支持的 JWT 类型。")
-        if not hmac.compare_digest(expected_sig, actual_sig):
-            raise AuthenticationError("JWT 签名无效，疑似伪造或已被篡改。")
 
         now = time.time()
         exp = _numeric_claim(payload, "exp", required=True)

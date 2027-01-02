@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import hashlib
 import hmac
 import io
@@ -258,10 +259,8 @@ def test_rate_limiter_ttl_and_key_cap() -> None:
         max_requests=2, window_seconds=60, max_keys=3, clock=lambda: now[0]
     )
     for i in range(10):
-        try:
-            limiter.check_and_record(f"key-{i}")
-        except Exception:
-            pass  # 活跃桶不淘汰、新键 fail-closed（极限#4）
+        with contextlib.suppress(Exception):
+            limiter.check_and_record(f"key-{i}")  # 活跃桶不淘汰、新键 fail-closed（极限#4）
     assert len(limiter) <= 3
     now[0] += 3600
     limiter.check_and_record("fresh")

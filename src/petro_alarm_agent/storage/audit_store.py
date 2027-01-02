@@ -77,10 +77,31 @@ class AuditStore:
     ) -> str:
         now = datetime.now(UTC).isoformat()
         try:
-            details_json = json.dumps(details or {}, ensure_ascii=False, default=str)
+            details_json = json.dumps(
+                details or {}, ensure_ascii=False, default=str, allow_nan=False
+            )
         except (TypeError, ValueError):
-            details_json = json.dumps({"unserializable": True})
-        details_json = details_json.encode("utf-8", "replace").decode("utf-8")[:65536]
+            details_json = json.dumps(
+                {"unserializable": True}, ensure_ascii=False, allow_nan=False
+            )
+        details_json = details_json.encode("utf-8", "replace").decode("utf-8")
+        if len(details_json) > 65536:
+            original_length = len(details_json)
+            preview_limit = 60000
+            while True:
+                candidate = json.dumps(
+                    {
+                        "truncated": True,
+                        "original_length": original_length,
+                        "preview": details_json[:preview_limit],
+                    },
+                    ensure_ascii=False,
+                    allow_nan=False,
+                )
+                if len(candidate) <= 65536 or preview_limit <= 0:
+                    details_json = candidate
+                    break
+                preview_limit = max(0, preview_limit - (len(candidate) - 65536) - 256)
 
         def _cap(v: Any, n: int) -> str:
             return str(v).encode("utf-8", "replace").decode("utf-8")[:n]

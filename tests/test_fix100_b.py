@@ -122,15 +122,15 @@ def remote_llm(**overrides: Any) -> OpenAICompatibleLLMClient:
 
 def test_fix26_new_session_conflict_does_not_overwrite(tmp_path: Path) -> None:
     db = tmp_path / "sessions.sqlite3"
-    # 两实例先都建好（B 尚无 s1 记录），A 先落库，B 再写同 key 应冲突而非覆盖
+    # 两实例并发进入同一尚未落库的新会话：A 先提交落库，B 再提交应冲突而非覆盖
     store_a = SessionStore(ttl_seconds=3600, max_sessions=10, discard=lambda _: None, db_path=db)
     store_b = SessionStore(ttl_seconds=3600, max_sessions=10, discard=lambda _: None, db_path=db)
-    with store_a.locked(OP, "s1") as snap:
-        snap.active_device_id = "P-101A"
-        snap.turn_count = 1
-    with pytest.raises(StorageError), store_b.locked(OP, "s1") as snap:
-        snap.active_device_id = "RBT-01"
-        snap.turn_count = 9
+    with pytest.raises(StorageError), store_b.locked(OP, "s1") as snap_b:
+        with store_a.locked(OP, "s1") as snap_a:
+            snap_a.active_device_id = "P-101A"
+            snap_a.turn_count = 1
+        snap_b.active_device_id = "RBT-01"
+        snap_b.turn_count = 9
     with sqlite3.connect(db) as conn:
         payload = json.loads(conn.execute("SELECT payload_json FROM session_snapshots").fetchone()[0])
     assert payload["active_device_id"] == "P-101A"

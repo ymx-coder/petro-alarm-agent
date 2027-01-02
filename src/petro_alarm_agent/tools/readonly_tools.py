@@ -49,7 +49,7 @@ def _bounded_metrics(metrics: Any) -> dict[str, Any]:
 
 
 def _ensure_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
 
 class ReadonlyToolService:

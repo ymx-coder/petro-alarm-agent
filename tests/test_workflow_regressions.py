@@ -147,10 +147,10 @@ def test_two_new_instances_do_not_overwrite_first_committed_snapshot(tmp_path):
     db = tmp_path / "sessions.db"
     a, b = _store(db), _store(db)
     op = _operator()
-    with a.locked(op, "same") as snap:
-        snap.turn_count = 1
-    with pytest.raises(StorageError), b.locked(op, "same") as snap:
-        snap.turn_count = 7
+    with pytest.raises(StorageError), b.locked(op, "same") as snap_b:
+        with a.locked(op, "same") as snap_a:
+            snap_a.turn_count = 1
+        snap_b.turn_count = 7
     assert _store(db).inspect("same", op).turn_count == 1
 
 
