@@ -156,6 +156,12 @@ POST /api/v1/chat/stream
 
 参见[本地模型实测报告](reports/real-v1/README.md)、[公开事故逐题结果](reports/real-v1/incidents.json)和[Docker复现步骤](benchmarks/real_v1/README.md)。下文的历史结果使用其他模型和配置，便于比较同一组题。
 
+### 工业排障如何落地
+
+[Georgia-Pacific的工厂案例](https://aws.amazon.com/solutions/case-studies/georgia-pacific-optimizes-operator-efficiency-case-study/)展示了操作员和维修人员如何查找设备知识。[Cognizant与AWS的实现](https://aws.amazon.com/blogs/industries/powering-intelligent-factory-operations-with-cognizants-apex-factory-whisperer-and-aws/)把规程和历史传感器记录放进同一次排障。这里沿用这类分工，数据库返回位号与告警，检索返回规程出处，由值班员核实设备和操作条件。企业案例能说明业务需求，模型选型及测试数字来自本仓库。
+
+[逐条复核98个开发错例](reports/real-v2/error-review.md)后，按冻结配置[复跑独立测试](reports/real-v2/README.md#冻结后复跑)。这轮重新调用模型240次，同集基线76/100，混合检索与选证94/100。库外拒答10/20。事故标题选证、规程检索和工具调用分别计分。
+
 ### 独立真实事故档案复评（real-v2）
 
 > 历史 real-v2 94/100 的精确复现使用提交 `3acf08fe0022b8c8ee789f9bfa495d403f64b10b`；后续普通向量一致性、并发与计分契约维护未改动冻结评测脚本或已发布结果，不能将历史模型实测自动视为新版重新运行。 [普通数据一致性维护与回归报告](reports/revision-embedding-20270101.md)。 [来源清单与文件生命周期维护报告](reports/revision-provenance-20270101.md)。
