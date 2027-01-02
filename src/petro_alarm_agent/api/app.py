@@ -764,6 +764,16 @@ def _collect_ready_checks(
     }
 
 
+async def _read_limited_body(chunks: AsyncIterator[bytes], limit: int) -> bytes | None:
+    """Collect ordinary request chunks without copying the growing prefix."""
+    body = bytearray()
+    async for chunk in chunks:
+        if len(body) + len(chunk) > limit:
+            return None
+        body.extend(chunk)
+    return bytes(body)
+
+
 def create_app(
     *,
     settings: Settings | None = None,
@@ -854,20 +864,25 @@ def create_app(
             )
         except Exception:
             pass
-        await asyncio.to_thread(_seed_if_empty, repo, cfg)
-        app_instance.state.ready = True
-        logger.info(
-            "服务启动完成 | env=%s | storage=%s | llm_mode=%s | embedding_mode=%s | prompt=%s",
-            cfg.app_env,
-            repo.backend_name,
-            llm.mode,
-            embedding_client.mode,
-            cfg.prompt_version,
-        )
-        yield
-        chat_executor.shutdown(wait=False)
-        app_instance.state.ready = False
-        logger.info("服务已安全关闭。")
+        try:
+            await asyncio.to_thread(_seed_if_empty, repo, cfg)
+            app_instance.state.ready = True
+            logger.info(
+                "服务启动完成 | env=%s | storage=%s | llm_mode=%s | embedding_mode=%s | prompt=%s",
+                cfg.app_env,
+                repo.backend_name,
+                llm.mode,
+                embedding_client.mode,
+                cfg.prompt_version,
+            )
+            yield
+        finally:
+            app_instance.state.ready = False
+            try:
+                repo.close()
+            finally:
+                chat_executor.shutdown(wait=False)
+            logger.info("服务已安全关闭。")
 
     is_prod = cfg.app_env == "production"
     app = FastAPI(
@@ -910,11 +925,9 @@ def create_app(
                     too_big = True
             if too_big:
                 return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
-            body = b""
-            async for chunk in request.stream():
-                body += chunk
-                if len(body) > limit:
-                    return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
+            body = await _read_limited_body(request.stream(), limit)
+            if body is None:
+                return JSONResponse(status_code=413, content={"error_code": "PAYLOAD_TOO_LARGE", "message": "请求体超过大小上限。", "request_id": request_id})
             request._body = body  # noqa: SLF001 - 已限长缓存供下游解析
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
@@ -1358,14 +1371,18 @@ def create_app(
         ))
         try:
             result = await asyncio.shield(worker)
-            chat_gate.release()
-            return result
         except asyncio.CancelledError:
             worker.add_done_callback(lambda _d: chat_gate.release())
+            telemetry.inc("chat_failures_total")
             raise
         except BaseException:
             chat_gate.release()
+            telemetry.inc("chat_failures_total")
             raise
+        chat_gate.release()
+        telemetry.inc("chat_turns_total")
+        telemetry.inc("total_input_tokens", result.input_tokens_estimate)
+        return result
 
 
     # 人工跟踪簿独立于 Agent、MCP 与源系统，没有设备控制或工单下发接口。

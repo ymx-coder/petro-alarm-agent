@@ -40,10 +40,14 @@ def verify() -> None:
     _req(len(rows) == 300, f"heldout 应为 300 题，实际 {len(rows)}")
     raw_pos_hits = 0
     raw_neg_z = 0
+    correct_reasons: dict[str, int] = {}
     for row in rows:
         reply = row["v4"]["reply"]
         order = row["v4"]["order"]
         if row["id"] in pos_ids:
+            if row["v4"]["selected"] == row["id"]:
+                reason = row["v4"]["reason"]
+                correct_reasons[reason] = correct_reasons.get(reason, 0) + 1
             if reply in "ABCDE" and order["ABCDE".index(reply)] == row["id"]:
                 raw_pos_hits += 1
         elif row["id"] in neg_ids:
@@ -53,6 +57,11 @@ def verify() -> None:
             raise AssertionError(f"未知题号不在 manifest 中: {row['id']}")
     _req(raw_pos_hits == 100, f"Qwen3-8B 裸盲选正例应为 100/150，实际 {raw_pos_hits}")
     _req(raw_neg_z == 52, f"Qwen3-8B 裸盲选负例弃答应为 52/150，实际 {raw_neg_z}")
+
+    _req(
+        correct_reasons == {"agreement": 100, "independent_support": 43},
+        f"v4 correct-positive reason counts differ: {correct_reasons}",
+    )
 
     # 2) 开发集决策不变短路对照
     dev_all = json.loads(V4_DEV_ALL.read_text(encoding="utf-8"))

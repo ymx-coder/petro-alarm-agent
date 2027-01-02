@@ -49,6 +49,10 @@ class PetroRepository(ABC):
 
     backend_name: str = "unknown"
 
+    def close(self) -> None:
+        """Release repository-owned resources (no-op for short-lived handles)."""
+        return None
+
     def is_empty(self) -> bool:
         """只有能确认全部业务表为空时，才允许开发环境自动加载样例。"""
         return False

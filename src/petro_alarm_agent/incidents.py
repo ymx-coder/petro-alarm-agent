@@ -104,6 +104,7 @@ class IncidentLog:
         self.tools = tools
         try:
             with closing(self._connect()) as db, db:
+                db.execute("PRAGMA journal_mode = WAL")
                 db.execute("""
                     CREATE TABLE IF NOT EXISTS incident_events (
                         alarm_id TEXT NOT NULL, version INTEGER NOT NULL,
@@ -165,7 +166,6 @@ class IncidentLog:
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
         try:
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
         except BaseException:
             conn.close()

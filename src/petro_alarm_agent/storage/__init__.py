@@ -52,6 +52,7 @@ def create_repository(settings: Settings, embedding_client: EmbeddingClient) -> 
         if pg_repo.ping():
             logger.info("已连接 PostgreSQL (pg_trgm + pgvector) 后端。")
             return pg_repo
+        pg_repo.close()
         if settings.storage_backend == "postgres":
             raise RuntimeError("STORAGE_BACKEND=postgres，但无法连接指定的 DATABASE_URL。")
         logger.warning("PostgreSQL 暂不可达，自动降级为离线 SQLite 检索后端。")
