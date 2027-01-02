@@ -123,8 +123,6 @@ class PostgresRepository(PetroRepository):
             # Connection context commits/rolls back; pool.putconn() returns the
             # idle session. SET LOCAL expires with the current transaction.
             with conn:
-                if long:
-                    conn.execute("SET LOCAL statement_timeout = 30000")
                 yield conn
         finally:
             pool.putconn(conn)
@@ -390,6 +388,7 @@ class PostgresRepository(PetroRepository):
 
     def _load_sops(self) -> tuple[list[SOPDocument], list[list[float]]]:
         with self._connect(long=True) as conn, conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = 30000")
             return self._fetch_sops(cur)
 
     def _sop_manifest_matches(
@@ -507,6 +506,7 @@ class PostgresRepository(PetroRepository):
         # 只校验过滤集向量（69），与离线后端同一口径。
         with self._connect(long=True) as conn, conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            cur.execute("SET LOCAL statement_timeout = 30000")
             snapshot = self._fetch_sops(cur)
             vector = self._index.query(
                 query,
